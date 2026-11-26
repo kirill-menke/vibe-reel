@@ -26,7 +26,7 @@
  * then. */
 
 /** the icon-only buttons whose aria-label is their tooltip (outside the player) */
-export const ICON_BUTTONS = '.iconbtn, .avatarbtn, .closebtn, .wrail__btn, .whero__btn, .wrail__edge, .tile__add, .ctxmore';
+export const ICON_BUTTONS = '.iconbtn, .avatarbtn, .closebtn, .wrail__btn, .wrail__edge, .tile__add, .ctxmore';
 const SCROLL_IDLE_MS = 150;
 
 /* cut off sideways (a one-line ellipsis) or below (a grid's two-line clamp) */

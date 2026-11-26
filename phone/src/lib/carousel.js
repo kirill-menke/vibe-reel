@@ -93,14 +93,6 @@ export class HeroCarousel {
   /** Auto-advance: the same transition as a swipe, over ~700 ms. */
   advance() {
     if (this.busy || this.anim || this.n < 2 || !this.node) return;
-    // web: the pointer rests on the hero, keyboard focus is in it or the
-    // Pause button is down (web/src/lib/heroarrows.js) — park the step; the
-    // hold's end runs it a full interval later
-    if (__WEB__) {
-      const self = /** @type {HeroCarousel & { parked?: boolean }} */ (this);
-      self.parked = !!(/** @type {VR.HeroNode & { __held?: () => boolean }} */ (this.node).__held?.());
-      if (self.parked) return;
-    }
     const from = Math.round(this.p), to = from + 1;
     const media = (/** @type {number} */ i) => /** @type {VR.HeroMedia | null} */ (/** @type {VR.HeroNode} */ (this.node).querySelector(`:scope > .homehero__media[data-i="${mod(i, this.n)}"]`));
     // never auto-advance onto a backdrop that isn't decoded yet (a slow
@@ -472,20 +464,18 @@ export function heroArt(node, arg) {
       if (!node.__blurred && img.complete) blurJob(node, bu, img);
       return;
     }
-    // web: nothing while Home is a hidden route; the shown slide's backdrop
-    // first, the rest once it has decoded (see "web: what loads when")
+    // web: nothing while Home is a hidden route (see "web: what loads when")
     if (__WEB__ && webWait(node, () => want === u && set({ url: u, blur: bu, hash }))) return;
     // a first image starts out of focus; a changed one swaps in when decoded
     if (!img?.getAttribute('src')) node.__r = 0;
     node.__failed = false;
     start = performance.now();
     const pre = new Image();
-    if (__WEB__) pre.fetchPriority = webLead.has(node) ? 'high' : 'low';
+    if (__WEB__) pre.fetchPriority = 'high';
     pre.src = u;
     // the small rendition loads alongside: it is usually there first
     blurJob(node, bu, null);
     const apply = (/** @type {boolean} */ ok) => {
-      if (__WEB__ && webLead.has(node)) openGate(node.parentElement);
       if (want !== u) return;
       if (img) img.src = u;
       const c = car();
@@ -732,52 +722,19 @@ function boxBlur(px, w, h, r) {
 /* ------------------------------------------------ web: what loads when ---- */
 /* The phone's Home is the first screen and its hero is all that is on it. On
  * the web Home can be a hidden route under a deep link, and a backdrop is up
- * to 3840 wide, so (web build only — the phone drops all of this):
- *   - a slide under a hidden route (an ancestor with [hidden]) loads nothing
- *     until that route shows;
- *   - the slide on screen loads first, at fetchpriority high; its neighbours
- *     wait until it has decoded (or failed, or GATE_MS passed) and load at low
- *     priority — five backdrops used to start in the same millisecond. */
-const GATE_MS = 4000;
-/** @type {WeakSet<Element>} */
-const webLead = new WeakSet(); // media whose backdrop opens its hero's gate
-/** @type {WeakMap<Element, { open: boolean, waiters: Array<() => void>, timer: ReturnType<typeof setTimeout> | 0 }>} */
-const gates = new WeakMap();
+ * to 3840 wide, so (web build only — the phone drops all of this) the hero's
+ * one slide loads nothing under a hidden route (an ancestor with [hidden])
+ * until that route shows, and then at fetchpriority high. */
 /** @type {WeakMap<Element, Array<() => void>>} */
 const shown = new WeakMap();
 
-/** true: `again` runs later (the route shows / the gate opens)
+/** true: `again` runs once the route shows
  * @param {VR.HeroMedia} m @param {() => void} again @returns {boolean} */
 function webWait(m, again) {
   const route = m.closest('[hidden]');
-  if (route) {
-    whenShown(route, again);
-    return true;
-  }
-  const hero = /** @type {VR.HeroNode | null} */ (m.parentElement);
-  if (!hero) return false;
-  const c = /** @type {HeroCarousel | undefined} */ (/** @type {unknown} */ (hero.__carousel));
-  const cur = c && c.n ? mod(Math.round(c.p), c.n) : 0;
-  let g = gates.get(hero);
-  if (!g) gates.set(hero, (g = { open: false, waiters: [], timer: 0 }));
-  if (Number(m.dataset.i) === cur) {
-    webLead.add(m);
-    return false;
-  }
-  webLead.delete(m);
-  if (g.open) return false;
-  g.waiters.push(again);
-  if (!g.timer) g.timer = setTimeout(() => openGate(hero), GATE_MS);
+  if (!route) return false;
+  whenShown(route, again);
   return true;
-}
-
-/** @param {Element | null} hero */
-function openGate(hero) {
-  const g = hero && gates.get(hero);
-  if (!g || g.open) return;
-  g.open = true;
-  clearTimeout(g.timer);
-  for (const f of g.waiters.splice(0)) f();
 }
 
 /** @param {Element} route @param {() => void} fn @returns {void} */

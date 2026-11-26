@@ -226,8 +226,6 @@
   /* progress: a framed track with a Highlight fill */
   .progress { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
   .progress__fill { forced-color-adjust: none; background: Highlight; }
-  .dots__dot { forced-color-adjust: none; background: GrayText; }
-  .dots__dot--active { background: Highlight; }
   .ring__track { stroke: GrayText; }
   .ring__value { stroke: Highlight; }
 }

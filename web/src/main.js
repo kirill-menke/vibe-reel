@@ -23,7 +23,6 @@ import { initLifecycle } from './lib/lifecycle.js';
 import { initUrl } from './lib/urlsync.svelte.js';
 import { initQualityDefault } from './lib/net.js';
 import { initSearchUrl } from './lib/searchurl.js';
-import { initHeroArrows } from './lib/heroarrows.js';
 import { initTileTips } from './lib/tiletips.js';
 import { initCtxMenu } from './lib/ctxmenu.js';
 import { initPagesA11y } from './lib/pagesa11y.js';
@@ -46,7 +45,6 @@ initLifecycle();
 initUrl(); // the stacks from the URL / history.state, before the first mount
 initQualityDefault(); // 8 Mbit/s through the tunnel, Original at home (unless picked)
 initSearchUrl(); // /search?q=…
-initHeroArrows(); // ◀ ▶ and ←/→ for Home's hero carousel
 initTileTips(); // the whole title of a cut-off tile caption on hover
 initCtxMenu(); // context menus: at the pointer / the ⋯, keyboard, focus return; nested-button keys
 initPagesA11y(); // title pages: download state as a progressbar, initials out of names

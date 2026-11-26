@@ -39,7 +39,7 @@ describe('icon-only buttons', () => {
   });
 
   it('cover the paddles, the avatar, the quick-add and the ⋯', () => {
-    for (const cls of ['wrail__btn', 'whero__btn', 'wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
+    for (const cls of ['wrail__btn', 'wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
   });
 
   it('leave a title the markup set alone (no second tooltip)', () => {

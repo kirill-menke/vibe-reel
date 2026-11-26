@@ -12,7 +12,10 @@
  *    (the visible word stays short — the action row fits one line at 1440).
  *  - Initials drawn under a photo (cast circles, the person page) and the
  *    avatar initial in a row that names the account joined the accessible
- *    names: "JT John Travolta Vincent Vega", "K kirill Signed in" (C-12). */
+ *    names: "JT John Travolta Vincent Vega", "K kirill Signed in" (C-12).
+ *  - Home's hero is one still title on the web (Home.svelte's slides): the
+ *    shared markup's aria-roledescription "carousel" would announce a pager
+ *    that isn't there, so the hero is a plain "Featured" region. */
 
 /** @param {HTMLElement} el */
 export function statusAsProgress(el) {
@@ -38,6 +41,7 @@ export function fixPages(root) {
   for (const el of root.querySelectorAll('.btn--status')) statusAsProgress(/** @type {HTMLElement} */ (el));
   for (const el of root.querySelectorAll('.cast__initials:not([aria-hidden]), .row .avatar:not([aria-hidden])')) el.setAttribute('aria-hidden', 'true');
   for (const el of root.querySelectorAll('.detail__body .action:not([aria-label])')) if (el.textContent?.trim() === 'Cancel') el.setAttribute('aria-label', 'Cancel download');
+  for (const el of root.querySelectorAll('.homehero[aria-roledescription]')) el.removeAttribute('aria-roledescription');
 }
 
 /** @param {MutationRecord[]} recs */

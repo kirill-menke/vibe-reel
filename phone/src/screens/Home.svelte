@@ -475,7 +475,8 @@
 
   /* ------------------------------------------------------------ hero ---- */
   /* In progress first (Continue Watching), then what's new in the library,
-   * five at most. A new series plays its next (first) episode, resolved ahead. */
+   * five at most. A new series plays its next (first) episode, resolved ahead.
+   * The web shows the first one only, standing still: no paging, no motion. */
   const slides = $derived.by(() => {
     // one slide per show: two half-watched episodes of one series made
     // two near-identical slides (the rail below still lists both)
@@ -503,6 +504,7 @@
       have.add(it.Id);
       out.push({ it, kind: 'new' });
     }
+    if (__PHONE__ && __WEB__) return out.slice(0, 1);
     return out;
   });
 

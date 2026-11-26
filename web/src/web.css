@@ -374,7 +374,7 @@ html, body { overflow: hidden; }
     .btn--glass, .btn--surface, .btn--danger):not(:disabled, .wplayer *):hover {
     background-image: linear-gradient(var(--hover-tint), var(--hover-tint));
   }
-  :is(.whero__btn, .wnav__back, .ctxmore--tile):not(:disabled):hover {
+  :is(.wnav__back, .ctxmore--tile):not(:disabled):hover {
     background-image: linear-gradient(var(--hover-tint-media), var(--hover-tint-media));
   }
   /* over the moving picture the player's controls and its cards' buttons

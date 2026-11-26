@@ -27,6 +27,24 @@ test('web: signed-in boot paints Home through the web origin\'s /jf + /ml as "Vi
   assert.equal(st.title, 'VibeReel', 'Home tab title');
   assert.equal(st.modal, null, 'nothing over Home');
 
+  // the hero is one still title: Continue Watching's head, Resume + Details, no pager
+  const hero = await page.waitFor(() => {
+    const h = document.querySelector('[data-route="home"]:not([hidden]) section[aria-label="Featured"]');
+    const cw = document.querySelector('[data-route="home"]:not([hidden]) section[aria-label="Continue Watching"] [aria-label^="Play "]');
+    const resume = [...(h?.querySelectorAll('button') || [])].find((b) => b.innerText.trim() === 'Resume');
+    if (!h || !cw || !resume || resume.disabled) return null;
+    return {
+      h1s: [...h.querySelectorAll('h1')].map((e) => e.textContent.trim()),
+      buttons: [...h.querySelectorAll('button, a[href]')].map((b) => b.getAttribute('aria-label') || b.innerText.trim()),
+      roledesc: h.getAttribute('aria-roledescription'),
+      firstTile: cw.getAttribute('aria-label')
+    };
+  }, { what: 'the Featured hero with an enabled Resume and the Continue Watching rail' });
+  assert.deepEqual(hero.h1s, ['Northern Line'], 'one slide: one title in the hero');
+  assert.equal(hero.firstTile, 'Play Northern Line', 'the hero names the first Continue Watching tile');
+  assert.deepEqual(hero.buttons, ['Resume', 'Details'], 'Resume and Details only — no Pause, Previous, Next');
+  assert.equal(hero.roledesc, null, 'not announced as a carousel');
+
   // desktop emulation: a hovering fine pointer, no touch
   const env = await page.eval(() => ({ hover: matchMedia('(hover: hover) and (pointer: fine)').matches, touch: navigator.maxTouchPoints, w: innerWidth, h: innerHeight }));
   assert.deepEqual(env, { hover: true, touch: 0, w: 1440, h: 900 }, 'desktop page metrics');

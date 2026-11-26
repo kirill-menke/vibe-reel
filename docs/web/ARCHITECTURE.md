@@ -39,7 +39,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 - **Shared markup can't grow.** A new element, attribute or `{#if __WEB__}` block in a phone
   component compiles into the phone bundle even when false. Web-only DOM work therefore
   lives in web-only modules started from `main.js` (MutationObserver / event delegation:
-  `heroarrows.js`, `tiletips.js`, `ctxmenu.js` + `ctxmore.js`, `roving.js`,
+  `tiletips.js`, `ctxmenu.js` + `ctxmore.js`, `roving.js`,
   `pagesa11y.js`), in web variants swapped in by REDIRECTS, and in `__PHONE__ && __WEB__`
   branches of component *scripts*. A shared phone screen may import a web-only module by
   relative path for such a branch; Rollup drops it from the phone bundle only if the module
@@ -269,20 +269,21 @@ opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from
 - Library / Chart / Search empty and error states sit in the page flow, below the chips.
   Search has no iOS Cancel (Esc does it) and Enter keeps the cursor in the field.
 
-## Home hero (`lib/heroarrows.js`, `styles/home.css`)
+## Home hero (`styles/home.css`)
 
-- The hero is a grid: every slide's text shares one cell at its foot, with `padding-top` =
+- One still title: Home.svelte's `slides` keeps only its head on the web (the first
+  Continue Watching item, else a newly added unwatched title), so there is no auto-advance,
+  no drag, no dots and no Pause/Previous/Next. Resume/Play and Details are its controls;
+  the other titles are the rails below. `pagesa11y.js` drops the shared markup's
+  `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
+- The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
   needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.
-- One group in front of the slides — Pause (an `aria-pressed` toggle), Previous, Next — at
-  the right end of the pager row, like a rail's ◀ ▶. Auto-advance holds while the pointer
-  is over the hero, keyboard focus is in it or Pause is down; reduced motion never advances.
-  When a step makes the focused slide inert, focus moves to the same control of the new one.
-- The text column sits on the page gutter (`max-width: min(760px, 52vw)`), the dots on that
-  column; the hero height floor is `min(480px, 78vh)` so 200 % zoom shows the first rail.
-- Images: the backdrop is window-sized (below); the shown slide loads first at
-  `fetchpriority=high`, its neighbours and the blur sources afterwards at low priority, cur±1
-  only; nothing loads while Home is hidden; blurred copies use `ctx.filter`.
+- The text column sits on the page gutter (`max-width: min(760px, 52vw)`); the hero height
+  floor is `min(480px, 78vh)` so 200 % zoom shows the first rail.
+- Images: the backdrop is window-sized (below) and loads at `fetchpriority=high`, the blur
+  source afterwards at low priority; nothing loads while Home is hidden; blurred copies use
+  `ctx.filter`.
 - `[hidden] .home__rail { height: 0 }` keeps Svelte's slide from building NaN keyframes on a
   hidden route.
 
