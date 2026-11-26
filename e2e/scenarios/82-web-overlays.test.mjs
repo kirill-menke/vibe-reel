@@ -39,6 +39,18 @@ test('web popovers: the avatar opens Accounts (alice, Settings, Sign out); Esc c
   assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written');
 });
 
+test('web popovers: the avatar\'s My library row opens /my-library', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  await bootWeb(t);
+  await waitRoute(page, 'home', { h1: 'Northern Line' });
+  await clickOn(page, ACCOUNT_BTN, /alice/, { scope: 'doc' });
+  await dialogUp(page, 'Accounts');
+  await clickOn(page, 'button, a, [role="button"]', /^My library/, { scope: 'dialog' });
+  await waitRoute(page, 'mylibrary', { h1: 'My library', path: '/my-library' });
+  await dialogGone(page, 'Accounts');
+  assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written');
+});
+
 test('web popovers: the bell opens Notifications with the world\'s new seasons; Esc closes it', { app: 'web' }, async (t) => {
   const { page, srv } = t;
   const news = srv.world.ml.news;

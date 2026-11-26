@@ -1,7 +1,8 @@
 <script>
   /* Settings for the web build — the phone's Settings screen
    * (phone/src/screens/Settings.svelte) without what a browser tab doesn't
-   * have (offline downloads, push notifications) and with desktop wording.
+   * have (offline downloads, push notifications), without the My library
+   * row (the avatar's menu is the one way there) and with desktop wording.
    * Every value is the shared one: src/lib/settings.svelte.js (SET /
    * setSetting) and the engine's per-device streaming cap, which
    * lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
@@ -16,8 +17,6 @@
   import { QUALITY_CAPS } from '$lib/player.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
-  import { push as pushRoute } from '$p/lib/router.svelte.js';
-  import { ME, quotaSummary } from '$lib/me.svelte.js';
   import { NET, pickQuality } from '../lib/net.svelte.js';
 
   let solid = $state(false);
@@ -114,13 +113,6 @@
           <Segmented options={QUALITY} value={quality} label="Streaming quality" onchange={pickQuality} />
         </Row>
       </List>
-
-      {#if ME.me}
-        <List group label="Library">
-          <!-- what you added to the server and your quota (GET /api/me; an old reel-api has none) -->
-          <Row title="My library" icon="movies" sub={quotaSummary()} chevron onclick={() => pushRoute('mylibrary')} />
-        </List>
-      {/if}
 
       <List group label="About">
         <Row title="Server" value={host} class="selectable" />
