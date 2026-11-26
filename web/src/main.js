@@ -21,7 +21,7 @@ import './styles/player.css';
 import App from './App.svelte';
 import { initLifecycle } from './lib/lifecycle.js';
 import { initUrl } from './lib/urlsync.svelte.js';
-import { initQualityDefault } from './lib/net.js';
+import { initQuality } from './lib/net.svelte.js';
 import { initSearchUrl } from './lib/searchurl.js';
 import { initTileTips } from './lib/tiletips.js';
 import { initCtxMenu } from './lib/ctxmenu.js';
@@ -43,7 +43,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('devlogin'))
 
 initLifecycle();
 initUrl(); // the stacks from the URL / history.state, before the first mount
-initQualityDefault(); // 8 Mbit/s through the tunnel, Original at home (unless picked)
+initQuality(); // this network's streaming quality: its own pick, else Original at home / 8 Mbit/s away
 initSearchUrl(); // /search?q=…
 initTileTips(); // the whole title of a cut-off tile caption on hover
 initCtxMenu(); // context menus: at the pointer / the ⋯, keyboard, focus return; nested-button keys

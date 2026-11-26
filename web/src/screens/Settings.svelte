@@ -3,10 +3,9 @@
    * (phone/src/screens/Settings.svelte) without what a browser tab doesn't
    * have (offline downloads, push notifications) and with desktop wording.
    * Every value is the shared one: src/lib/settings.svelte.js (SET /
-   * setSetting) and the engine's per-device streaming cap (getQualityCap /
-   * setQualityCap). The cap's default depends on where the browser is
-   * (lib/net.js: 8 Mbit/s through the tunnel, Original at home) until it is
-   * picked here or in the player. */
+   * setSetting) and the engine's per-device streaming cap, which
+   * lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
+   * player holds for the network it was made on). */
   import NavBar from '$p/components/NavBar.svelte';
   import List from '$p/components/List.svelte';
   import Row from '$p/components/Row.svelte';
@@ -14,15 +13,12 @@
   import Segmented from '$p/components/Segmented.svelte';
   import { scrollPast } from '$p/lib/gestures.js';
   import { SET, setSetting, LANGS, SUB_MODES, SUB_SIZE_MIN, SUB_SIZE_MAX, SUB_SIZE_STEP } from '$lib/settings.svelte.js';
-  import { getQualityCap, setQualityCap, QUALITY_CAPS } from '$lib/player.svelte.js';
+  import { QUALITY_CAPS } from '$lib/player.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
   import { push as pushRoute } from '$p/lib/router.svelte.js';
   import { ME, quotaSummary } from '$lib/me.svelte.js';
-  import { via, markQualityChosen } from '../lib/net.js';
-
-  /** @type {{ params?: VR.RouteParams, active?: boolean }} */
-  let { active = false } = $props();
+  import { NET, pickQuality } from '../lib/net.svelte.js';
 
   let solid = $state(false);
 
@@ -37,11 +33,7 @@
   const SIZES = [];
   for (let s = SUB_SIZE_MIN; s <= SUB_SIZE_MAX; s += SUB_SIZE_STEP) SIZES.push(s);
 
-  let quality = $state(getQualityCap());
-  // the player's Quality picker writes the same setting while this page stays mounted
-  $effect(() => {
-    if (active) quality = getQualityCap();
-  });
+  const quality = $derived(NET.cap);
   const mbit = (/** @type {number | 'original'} */ v) => (v === 'original' ? 'Original' : Math.round(v / 1e6) + ' Mbit/s');
   const QUALITY = QUALITY_CAPS.map((v) => ({ value: v, label: mbit(v) }));
   const qualityHint = $derived(
@@ -51,7 +43,13 @@
         ? 'Larger files are converted on the server to 1080p at 8 Mbit/s: HDR plays as SDR and it starts a little slower. Smaller files play as they are.'
         : 'Larger files are converted on the server to 720p at 4 Mbit/s with stereo sound: HDR plays as SDR and it starts a little slower. Smaller files play as they are.'
   );
-  const where = via === 'tunnel' ? ' You’re connected from outside home: the default here is 8 Mbit/s.' : via === 'lan' ? ' You’re on the home network: the default here is Original.' : '';
+  const where = $derived(
+    NET.via === 'tunnel'
+      ? ' You’re connected from outside home: this applies away from home. At home keeps its own choice.'
+      : NET.via === 'lan'
+        ? ' You’re on the home network: this applies at home. Away from home keeps its own choice.'
+        : ''
+  );
 
   const langName = (/** @type {string} */ code) => (LANGS.find(([c]) => c === code) || [code, code])[1];
   const host = (() => {
@@ -113,18 +111,7 @@
     <div class="wsettings__col">
       <List group label="Streaming" foot="{qualityHint}{where}">
         <Row column title="Quality">
-          <!-- any click on a segment is an explicit pick, the selected one too (lib/net.js) -->
-          <div class="wquality" onclickcapture={markQualityChosen} role="presentation">
-            <Segmented
-              options={QUALITY}
-              value={quality}
-              label="Streaming quality"
-              onchange={(v) => {
-                quality = v;
-                setQualityCap(v);
-              }}
-            />
-          </div>
+          <Segmented options={QUALITY} value={quality} label="Streaming quality" onchange={pickQuality} />
         </Row>
       </List>
 

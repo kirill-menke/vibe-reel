@@ -78,7 +78,7 @@ pointer media). Drive it with trusted mouse clicks (`page.click`, `clickOn`)
 and desktop keys (`webKey`); the browser's own Back/Forward is `historyBack` /
 `historyGo` (a real history navigation, so popstate fires as for a user).
 
-The scenarios (`80-web-routes`, `81-web-nav`, `82-web-overlays`) are
+The scenarios (`80-web-routes`, `81-web-nav`, `82-web-overlays`, `83-web-quality`) are
 **UI-agnostic on purpose**: they assert the address, the active route's
 `data-route`, its `<main>` and h1, the tab title, roles + aria-labels
 (`dialog`, `menu`/`menuitem`, `radio`, the player's `role="application"`

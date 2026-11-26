@@ -187,7 +187,7 @@
         </span>
       </button>
     {/each}
-    <p class="vr-empty">Above the cap the server converts the video, and it starts a little slower. This is the Streaming quality setting: it stays until you change it, on every network.</p>
+    <p class="vr-empty">{__WEB__ ? 'Above the cap the server converts the video, and it starts a little slower. This is the Streaming quality setting for the network you’re on: home and away each keep their own.' : 'Above the cap the server converts the video, and it starts a little slower. This is the Streaming quality setting: it stays until you change it, on every network.'}</p>
   </div>
 {/snippet}
 

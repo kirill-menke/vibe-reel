@@ -50,7 +50,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   has no service worker.
 - **Tests.** vitest project `web` (`test/web/**`, phone redirects + `__WEB__: true`); ratchet
   project `web` (ceiling 0). e2e: tests with app `web` (`e2e/scenarios/80-web-routes`,
-  `81-web-nav`, `82-web-overlays`) drive the built web app on its own fake origin
+  `81-web-nav`, `82-web-overlays`, `83-web-quality`) drive the built web app on its own fake origin
   (`node e2e/run.mjs --grep '^web'`; see e2e/README.md "The web target").
 
 ## The shell (`web/src`)
@@ -326,9 +326,16 @@ this repo.
   turns a `/jf` or `/ml` call into a network error, it asks `/net.json` with
   `redirect: 'manual'`. On a redirect to the Access login, it reloads the page so Access
   can sign the user in again, at most once a minute.
-- **`/net.json`** answers `{"via":"lan"}` or `{"via":"tunnel"}`. `lib/net.js` makes the
-  streaming-quality default Original on the LAN and 8 Mbit/s through the tunnel, until the
-  user picks a quality. A missing file (the dev server) means Original.
+- **`/net.json`** answers `{"via":"lan"}` or `{"via":"tunnel"}`. `lib/net.svelte.js` keeps
+  the streaming quality per network (localStorage `reel.web.qualityBy`): home (`lan`, or no
+  `/net.json` as on the dev server) and away (`tunnel`) each hold their own pick, else
+  Original at home and 8 Mbit/s away. At start, and when the tab comes back after more
+  than a minute on the other network, that value becomes the engine's cap
+  (`setQualityCap`); a running stream keeps its cap. Every explicit pick goes through
+  `pickQuality()` for the current network: Settings, the slow-link "Switch to …" button,
+  and (watched at the DOM edge, since the panel is the phone's) the player's Quality
+  column. `NET` (`via`, `cap`) is reactive for Settings, whose Streaming foot names the
+  network a change applies to.
 - reel-api's request guard needs the name in `allowedHosts`, and nginx must pass `Host`
   through.
 

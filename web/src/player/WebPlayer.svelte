@@ -47,7 +47,7 @@
     skipVisible, skipSegment, upNextVisible, playNext, dismissUpNext, retryPlayback, exitPlayer, closePanel, pmSetSub, pmSetQuality, QUALITY_CAPS,
     trailerId
   } from '$lib/player.svelte.js';
-  import { markQualityChosen } from '../lib/net.js';
+  import { pickQuality } from '../lib/net.svelte.js';
   import { holdInert, releaseInert } from '../lib/modal.svelte.js';
   import { SEEK_STEP, VOL_STEP, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
   import { choiceIn, panelStep, trapTab, canRefocus, routeAction } from './focusnav.js';
@@ -1075,7 +1075,7 @@
         {#if slowHint}<p class="pcard__hint">{slowHint}</p>{/if}
         {#if fitCap}
           <div class="pcard__actions">
-            <button class="btn btn--glass btn--sm" type="button" onclick={() => (markQualityChosen(), pmSetQuality(fitCap))}><span>Switch to {fitCap / 1e6} Mbit/s</span></button>
+            <button class="btn btn--glass btn--sm" type="button" onclick={() => (pmSetQuality(fitCap), pickQuality(fitCap))}><span>Switch to {fitCap / 1e6} Mbit/s</span></button>
           </div>
         {/if}
       </div>
