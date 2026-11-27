@@ -26,6 +26,7 @@
 .detail__episodes { padding-top: var(--s-2); min-height: 40vh; }
 .detail__sum { padding: var(--s-1) var(--gutter) var(--s-1); font: var(--t-caption); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .detail__empty { padding: var(--s-4) var(--gutter); font: var(--t-callout); color: var(--text-faint); }
+.detail__newseason { grid-column: 1 / -1; }
 .detail__epskel { display: grid; grid-template-columns: var(--still-w) minmax(0, 1fr); align-items: center; gap: var(--s-3); padding: var(--s-3) var(--gutter); }
 .detail__epskel .skel--thumb { width: var(--still-w); }
 .detail__cardwrap { padding: var(--s-3) var(--gutter); }

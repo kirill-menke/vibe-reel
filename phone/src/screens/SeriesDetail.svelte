@@ -3,7 +3,9 @@
    * Resume/Play of the next-up episode, sticky season pills, episode rows with
    * watch state, and the not-yet-imported episodes of the download queue
    * interleaved as dimmed rows (a season that exists only in the queue gets
-   * its own dim pill with its %). Tap an episode = play it (from its
+   * its own dim pill with its %; a season the news feed knows and nobody has
+   * yet gets a dim pill too: selected, it says when it premieres or offers
+   * "Get season N"). Tap an episode = play it (from its
    * progress); long-press = Play · Mark (un)watched · Mark E1–En · Mark
    * season; long-press a season pill = mark the season. Downloading/queued
    * rows aren't tappable; long-press one = Cancel download (with a confirm
@@ -28,7 +30,8 @@
   import CastRail from '../components/detail/CastRail.svelte';
   import SeasonPills from '../components/detail/SeasonPills.svelte';
   import EpisodeRow from '../components/detail/EpisodeRow.svelte';
-  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, solidPoint, epTitle, lateIn } from '../components/detail/detail.js';
+  import StateMessage from '../components/StateMessage.svelte';
+  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn } from '../components/detail/detail.js';
   import { scrollPast } from '../lib/gestures.js';
   import { safeInsets, reducedMotion, DUR, EASE } from '../lib/safe.js';
   import { cfg } from '$lib/config.js';
@@ -40,6 +43,7 @@
   import { pickTrailer, findShowTrailer, openTrailer } from '$lib/trailer.js';
   import { toast } from '$lib/toast.svelte.js';
   import { act, pendingGroups, matchGroup } from '$lib/activity.svelte.js';
+  import { news, getSeason, newsLine, searchState } from '$lib/news.svelte.js';
   import { isCancelling, packOf, cancelWhat, confirmItems, cancelItem, canCancelPack } from '$lib/cancel.svelte.js';
   import { confirm, confirmMenu } from '../lib/confirm.svelte.js';
   import { mlMetadata } from '$lib/medialib.js';
@@ -59,7 +63,8 @@
   /* ---------------------------------------------------------------- data */
   let seasons = $state(/** @type {Jf.BaseItemDto[]} */ ([]));
   let idx = $state(0);
-  /* a queue-only season (no Jellyfin season yet) is selected: its number */
+  /* a season without a Jellyfin season is selected (queue-only, or one of the
+   * news feed's): its number */
   let pidx = $state(/** @type {number | null} */ (null));
   let eps = $state(/** @type {Jf.BaseItemDto[]} */ ([]));
   /* the season `eps` belongs to (its number, or the queue-only pidx): the
@@ -247,6 +252,10 @@
     return [...new Set(pendEps.map((p) => p.season).filter(/** @type {(n: number | null | undefined) => n is number} */ ((n) => n != null && !have.has(n))))].sort((a, b) => a - b);
   });
 
+  /* seasons the news feed has for this show and the bar has no pill for; the
+   * feed may answer after the page painted, so they come last: no pill moves */
+  const newSeasons = $derived(newsSeasons(news.items, series.ProviderIds?.Tvdb, [...seasons.map((s) => s.IndexNumber), ...pendSeasons]));
+
   /* real episodes + the not-yet-imported ones of the season they belong to */
   const rows = $derived.by(() => {
     /** An episode row (`e`) or a not-yet-imported grab (`p`); `n` orders them.
@@ -391,8 +400,21 @@
       const its = pendEps.filter((p) => p.season === n);
       const pct = its.length ? Math.round((its.reduce((a, p) => a + (p.progress || 0), 0) / its.length) * 100) : 0;
       return { key: 'p' + n, label: 'Season ' + n, active: pidx === n, dim: true, pct };
-    })
+    }),
+    ...newSeasons.map((n) => ({ key: 'n' + n.season, label: 'Season ' + n.season, active: pidx === n.season, dim: true }))
   ]);
+
+  /* the selected pill is a news season: what the page says in place of rows */
+  const newSel = $derived(newSeasons.find((n) => n.season === pidx) || null);
+  const newState = $derived(newSel ? searchState(newSel) : null);
+  const newText = $derived.by(() => {
+    if (!newSel) return '';
+    if (newSel.kind === 'upcoming') return newsLine(newSel) + (newSel.premiere && newSel.monitored ? ' · Downloads when it airs' : '');
+    if (newState === 'searching') return 'Searching…';
+    if (newState === 'none') return 'Nothing found yet';
+    if (newState === 'found') return 'Found — on its way into your library';
+    return newsLine(newSel);
+  });
 
   /* A season picked while the pills are pinned: start its list at the top,
    * right under the pinned pills, instead of mid-way down the new list. */
@@ -623,6 +645,24 @@
       {:else if epErr}
         <div class="detail__cardwrap">
           <LoadError card title="Couldn’t load the episodes" error={epErr} retry={() => loadSeason(idx, true)} />
+        </div>
+      {:else if newSel}
+        {@const it = newSel}
+        <div class="detail__newseason">
+          {#if it.kind === 'aired'}
+            <StateMessage icon="download" title={'Season ' + it.season + ' isn’t in your library yet'} text={newText}>
+              {#snippet actions()}
+                <Button
+                  variant={newState === 'searching' || newState === 'found' ? 'surface' : 'primary'}
+                  busy={newState === 'searching'}
+                  disabled={newState === 'found'}
+                  onclick={() => getSeason(it)}>{newState === 'searching' ? 'Searching' : newState === 'found' ? 'Found' : newState === 'none' ? 'Retry' : 'Get season ' + it.season}</Button
+                >
+              {/snippet}
+            </StateMessage>
+          {:else}
+            <StateMessage icon="clock" title={'Season ' + it.season + ' isn’t out yet'} text={newText} />
+          {/if}
         </div>
       {:else if !rows.length}
         <p class="detail__empty">No episodes in this season yet.</p>

@@ -196,3 +196,51 @@ test('phone detail: series page shows the start season’s episodes, season pill
   hold.remove();
   await detailSettled(page, nl.Name);
 });
+
+test('phone detail: a season the library lacks is the last, dim season pill; Get season 5 is a full-size button that sends POST /api/news/search and then reads Searching', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const aired = w.ml.news.find((n) => n.kind === 'aired');
+  const hs = w.byName('Series', aired.title);
+  await bootPhone(t);
+  await openTab(page, 'Shows');
+  await page.waitFor((name) => {
+    const el = [...document.querySelectorAll('.screen.lib .lib__grid .tile[role="button"]')].find((e) => e.checkVisibility() && e.getAttribute('aria-label') === name);
+    el?.scrollIntoView({ block: 'center' });
+    return !!el;
+  }, { what: 'the show’s tile', timeout: 10000 }, hs.Name);
+  await tapTile(page, hs.Name);
+  await detailSettled(page, hs.Name);
+  await page.waitFor(() => {
+    const r = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility());
+    return r[r.length - 1].querySelector('.pills .pill--dim');
+  }, { what: 'the new season’s pill', timeout: 10000 });
+  let v = await seriesView(page);
+  assert.deepEqual(v.pills.map((p) => p.text), [...hs.childIds.map((id) => w.items.get(id).Name), 'Season 5'], 'the library’s seasons, then the new one');
+  assert.deepEqual(v.pills.filter((p) => p.dim).map((p) => p.text), ['Season 5'], 'only the new one is dim');
+
+  await tapButton(page, '.route', /^Season 5$/);
+  const btn = await page.waitFor(() => {
+    const r = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility());
+    const b = [...r[r.length - 1].querySelectorAll('.detail__episodes button')].find((x) => x.textContent.trim() === 'Get season 5');
+    if (!b || r[r.length - 1].getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)) return null;
+    const box = b.getBoundingClientRect();
+    return { h: box.height, text: b.closest('.detail__episodes').innerText.replace(/\s+/g, ' ').trim() };
+  }, { what: 'Get season 5', timeout: 8000 });
+  assert(btn.h >= 44, 'a 44 pt target: ' + btn.h);
+  assert(btn.text.includes('Season 5 isn’t in your library yet') && /Out since .* · 4 of 8 episodes/.test(btn.text), 'says what is out: ' + btn.text);
+  v = await seriesView(page);
+  assert.equal(v.pills.find((p) => p.active)?.text, 'Season 5', 'the new season is selected');
+  assert.deepEqual(v.rows, [], 'no episode rows for it');
+
+  const s0 = w.ml.searches.length;
+  await tapButton(page, '.route', /^Get season 5$/);
+  const post = await until(() => srv.requests({ origin: 'ml', method: 'POST', path: '/api/news/search' })[0], 'POST /api/news/search');
+  assert.equal(post.status, 202);
+  const search = w.ml.searches[s0];
+  assert(search && search.id === aired.media_id && search.season === 5, 'searched that season: ' + JSON.stringify(search));
+  await page.waitFor(() => {
+    const r = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility());
+    return [...r[r.length - 1].querySelectorAll('.detail__episodes button')].some((x) => x.textContent.trim() === 'Searching' && x.disabled);
+  }, { what: 'the button reads Searching' });
+});

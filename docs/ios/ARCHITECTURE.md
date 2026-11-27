@@ -46,6 +46,13 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   = an older backend = allowed as before) — the pending tile keeps only *Open*, PendingDetail
   drops its *Cancel* action, rows lose their long-press. Undo tokens are per
   requester; a 403 `not_owner` toasts the server's sentence (`errText`).
+- **New seasons on the show's page** (2026-11-27, phone and web): SeriesDetail appends one dim
+  season pill per news item of the show that has neither a Jellyfin season nor a queue-only
+  pill (`newsSeasons()` in `components/detail/detail.js`; last in the bar, so a feed answering
+  late moves no pill). Selected (`pidx` = its number, as for a queue-only season), a StateMessage
+  stands in place of the episode rows: an aired season offers *Get season N* (`getSeason`, the
+  bell's states and Undo toast), an upcoming one says when it premieres and has no button. Once
+  a grab is in the activity feed the queue-only pill of the same number takes over.
 - **My library** (run/design.md §7, route `mylibrary`, `screens/MyLibrary.svelte` +
   `styles/mylibrary.css`, glue `lib/mylib.js`): what the signed-in user added and their quota
   (normal users: ≤ 10 movies + 10 series owned at once, server config) from reel-api

@@ -247,6 +247,19 @@ export function dlOf(p) {
   return { status: p.status === 'downloading' ? 'downloading' : 'queued', p: p.progress || 0 };
 }
 
+/* The seasons of a show that the news feed knows and the page has no pill for
+ * yet (`have`: the numbers of the library's and the queue's seasons), in
+ * season order: an aired one can be requested there, an upcoming one says
+ * when it premieres. */
+/** @param {Reel.NewsItem[]} items @param {string | null | undefined} tvdb @param {Iterable<number | null | undefined>} have @returns {Reel.NewsItem[]} */
+export function newsSeasons(items, tvdb, have) {
+  if (!tvdb) return [];
+  const taken = new Set(have);
+  return items
+    .filter((i) => i.media_id === String(tvdb) && !taken.has(i.season) && !!taken.add(i.season))
+    .sort((a, b) => a.season - b.season);
+}
+
 /* The status button: { pct: '43%' | '', rate: '7.4 MB/s', eta: '1 h 12 min left',
  * rest: rate · eta | 'Queued · waiting for a slot', p }. The ETA reads like the
  * episode rows' ("1 h 12 min left", etaLeft) — one format everywhere, and no
