@@ -1,8 +1,8 @@
 <script>
   /* Route `mylibrary` (run/design.md §7.2): what the signed-in user added and
    * how much room is left — reel-api GET /api/me via the shared me.svelte.js.
-   * Pushed from the Accounts sheet's and Settings' "My library" rows, and from
-   * LookupDetail's "Quota full" button.
+   * Pushed from the Accounts sheet's "My library" row and from LookupDetail's
+   * "Quota full" button.
    *
    * A normal user sees a bar per kind ("3 of 10"; a full one says so), an
    * admin "Admin · No limit". Below, the titles this user added (an admin: the
@@ -16,7 +16,7 @@
    * Asked again whenever the page comes to the top (maxAge 10 s), and when a
    * title's download leaves the feed while the page is up (it landed, or
    * failed: the snapshot's status is stale then). An old reel-api (404) has no
-   * My library: the rows that lead here aren't shown, and a restored route
+   * My library: the row that leads here isn't shown, and a restored route
    * says so instead of spinning. */
   import NavBar from '../components/NavBar.svelte';
   import List from '../components/List.svelte';

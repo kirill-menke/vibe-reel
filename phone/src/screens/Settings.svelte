@@ -23,7 +23,6 @@
   import { onMount } from 'svelte';
   import { push as pushRoute } from '../lib/router.svelte.js';
   import { OFF } from '../lib/offline.svelte.js';
-  import { ME, quotaSummary } from '$lib/me.svelte.js';
 
   /* Notifications (lib/push.js): what this device asked for, corrected by the
    * server's copy once it answers. Switching one on asks iOS for permission
@@ -179,10 +178,6 @@
 
   <List group label="Downloads">
     <Row title="Downloads" icon="download" value={OFF.list.length ? String(OFF.list.filter((e) => e.user === cfg.userId).length) : ''} chevron onclick={() => pushRoute('downloads')} />
-    {#if ME.me}
-      <!-- what you added to the server and your quota (GET /api/me; an old reel-api has none) -->
-      <Row title="My library" icon="movies" sub={quotaSummary()} chevron onclick={() => pushRoute('mylibrary')} />
-    {/if}
   </List>
 
   <List group label="Notifications" foot={pushFoot}>

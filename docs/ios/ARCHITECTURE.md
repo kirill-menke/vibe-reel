@@ -63,7 +63,7 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   (normal users: ≤ 10 movies + 10 series owned at once, server config) from reel-api
   `GET /api/me` through the shared `src/lib/me.svelte.js` (`ME`, `refreshMe`, `quotaFull`,
   `quotaSummary`, `titleStatus`, `deleteTitle`). Entry points: the Accounts sheet (row above
-  Settings) and Settings (Downloads group), each shown only once `/api/me` answered with the
+  Settings; Settings itself has no My library row), shown only once `/api/me` answered with the
   summary as its sub line, and LookupDetail's "Quota full (10/10 movies)" button. The screen:
   a bar per kind ("3 of 10", "· full") or "Admin · No limit", then the user's titles (status
   live from the activity feed), tap = `lookupOpener`, trash = `askDelete` (action sheet:

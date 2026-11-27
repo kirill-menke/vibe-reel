@@ -1,5 +1,5 @@
 /* Phone "My library" (run/design.md §7.1–7.3, §9.7 phone 1, 2, 6): the
- * Accounts sheet (and Settings) get a "My library" row — shown once GET
+ * Accounts sheet gets a "My library" row — shown once GET
  * /api/me answered — with the quota summary ("3 of 10 movies · 10 of 10
  * shows", an admin "Admin · no limit"). It pushes the mylibrary route: a bar
  * per kind ("3 of 10", a full one says so), then the user's own titles
@@ -177,7 +177,7 @@ test('phone my library: nicole — Accounts row with her quota, the screen’s b
     assert.equal(deletes(srv).length, 1, 'still one DELETE');
   });
 
-  await t.step('Settings has the same row, with the new summary', async () => {
+  await t.step('the Accounts sheet has the new summary; Settings has no My library row of its own', async () => {
     await tapIn(page, '.iconbtn', /^Back/);
     await page.waitFor(() => document.querySelector('.tabbarhost:not([hidden])'), { what: 'back on the tab root', timeout: 8000 });
     await topHas(page, '.avatarbtn'); // the pop has settled
@@ -188,9 +188,9 @@ test('phone my library: nicole — Accounts row with her quota, the screen’s b
     await tapIn(page, '.sheethost button', /^Settings/, { scope: 'doc' });
     await page.waitFor(() => !document.querySelector('.sheethost .sheet'), { what: 'Accounts sheet closed' });
     await topHas(page, '[aria-label="Streaming quality"]');
-    await tapIn(page, 'button.row', /^My library/);
-    await topHas(page, '.screen.mylib .list');
-    assert.equal((await screen(page)).rows.length, 12);
+    const titles = await page.eval(() => [...document.querySelectorAll('.route .row__title')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()));
+    assert(titles.includes('Downloads'), 'the Downloads row is there: ' + JSON.stringify(titles));
+    assert(!titles.includes('My library'), 'no My library row in Settings: ' + JSON.stringify(titles));
   });
 });
 
