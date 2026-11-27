@@ -241,7 +241,7 @@ opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from
   `tabindex=-1` (the tile advertises Shift+F10 in `aria-keyshortcuts` and its description);
   on episode rows a permanent Tab stop (the keyboard path to a pending row's Cancel); after
   the season pills, one for the selected season; in Home's hero, one after Details (below).
-- **Tiles** that open a page are `role=link` (Continue Watching / Next Up play, and stay
+- **Tiles** that open a page are `role=link` (Continue Watching tiles play, and stay
   buttons); `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
   Get, a ⋯) stops at that control.
@@ -278,14 +278,22 @@ opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from
   no drag, no dots and no Pause/Previous/Next. Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
-- The hero's title is not repeated below it: home.css leaves the first Continue Watching
-  cell undrawn (it is the hero whenever something is in progress) and the whole rail when
-  that was the only one; the web Rail's ← → skip a cell that isn't drawn. The tile's menu
+- The hero's title is not repeated below it: a `__PHONE__ && __WEB__` effect in
+  Home.svelte marks the cell of the title the hero resumes (`data-hero`), and home.css
+  leaves that cell undrawn, and the whole rail when it was the only one; the web Rail's
+  ← → skip a cell that isn't drawn. The tile's menu
   moved to the hero: `heromore.js` appends a glass ⋯ after Details while the hero resumes a
   title (a Tab stop, "More actions for <title>") and takes a right-click / Shift+F10 on
   the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
   effect in Home.svelte opens the `cw` menu for `slides[0]`. After Remove from Continue
   Watching the next title in progress is the hero and focus lands on its ⋯.
+- One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` puts the next
+  episodes of the other shows being watched (/Shows/NextUp) after the titles in progress
+  in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode
+  has no progress bar, the caption "S1 · E4 · 45m" and the same menu, whose "Remove from
+  Continue Watching" hides it until the show's next episode is another one
+  (`hideFromHome('nextup')`). It is never the hero: with nothing in progress the hero is
+  a newly added title and the rail starts with the next episodes.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
   needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.

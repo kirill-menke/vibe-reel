@@ -4,7 +4,9 @@
    * Data logic ported from the TV's src/screens/Home.svelte:
    *   Continue Watching  /UserItems/Resume
    *   Next Up            /Shows/NextUp, minus series already in Continue Watching
-   *                      (counted before the hide filter, as on the TV)
+   *                      (counted before the hide filter, as on the TV). On the
+   *                      web these episodes close the Continue Watching rail
+   *                      instead of having a rail of their own (paintWeb)
    *   Recently added     /Items/Latest (movies; shows)
    *   Trending           mlTrending via lookup.svelte.js (session cache), tiles open
    *                      through lookupOpener() like the TV's rails / Search
@@ -103,9 +105,29 @@
     homeSnap.shown = true;
     const hidden = hiddenFilter();
     const all = r.resume?.Items || [];
+    if (__PHONE__ && __WEB__) {
+      paintWeb(r, all, hidden);
+      return;
+    }
     resume = keep(resume, all.filter((i) => !hidden.cw(i)));
     const watching = new Set(all.map((i) => i.SeriesId).filter(Boolean));
     nextUp = keep(nextUp, (r.nextup?.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i)));
+    movies = keep(movies, arr(r.movies));
+    shows = keep(shows, arr(r.shows));
+  }
+  /* The web's paint: one Continue Watching rail answers "what do I go on
+   * with" — the titles in progress (the first one is the hero), then the next
+   * episodes of the other shows being watched. `nextUp` stays empty, so the
+   * markup draws no second rail; `nextIds` says which cells of the one rail
+   * are next episodes (no progress, their own caption, hidden per series). */
+  /** @type {Set<string | undefined>} */
+  let nextIds = new Set();
+  /** @param {VR.HomeRaw} r @param {Jf.BaseItemDto[]} all @param {ReturnType<typeof hiddenFilter>} hidden */
+  function paintWeb(r, all, hidden) {
+    const watching = new Set(all.map((i) => i.SeriesId).filter(Boolean));
+    const next = (r.nextup?.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i));
+    nextIds = new Set(next.map((i) => i.Id));
+    resume = keep(resume, all.filter((i) => !hidden.cw(i)).concat(next));
     movies = keep(movies, arr(r.movies));
     shows = keep(shows, arr(r.shows));
   }
@@ -446,6 +468,7 @@
    * Played: true next to its resume point (a rewatched episode: "26 min left" over
    * an empty bar, plus a watched tick on the tile). Show the position anyway. */
   const pct = (/** @type {Jf.BaseItemDto} */ it) => {
+    if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) return 0;
     const p = it.UserData?.PlayedPercentage;
     return p ? Math.min(100, p) / 100 : 0;
   };
@@ -465,7 +488,8 @@
     const rem = ticksToSec(it.RunTimeTicks) - ticksToSec(it.UserData?.PlaybackPositionTicks);
     return rem > 0 ? short(rem) + ' left' : '';
   }
-  const cwTileSub = (/** @type {Jf.BaseItemDto} */ it) => (isEp(it) ? join(se(it), leftShort(it)) : leftShort(it) || String(yearOf(it) || ''));
+  const cwTileSub = (/** @type {Jf.BaseItemDto} */ it) =>
+    __PHONE__ && __WEB__ && nextIds.has(it.Id) ? nuTileSub(it) : isEp(it) ? join(se(it), leftShort(it)) : leftShort(it) || String(yearOf(it) || '');
   const nuTileSub = (/** @type {Jf.BaseItemDto} */ it) => join(se(it), it.RunTimeTicks ? short(ticksToSec(it.RunTimeTicks)) : '');
   const titleOf = (/** @type {Jf.BaseItemDto} */ it) => (isEp(it) ? it.SeriesName || it.Name : it.Name);
   const genreLine = (/** @type {Jf.BaseItemDto} */ it) => join(String(yearOf(it) || ''), it.Genres?.[0]);
@@ -477,7 +501,8 @@
   /* ------------------------------------------------------------ hero ---- */
   /* In progress first (Continue Watching), then what's new in the library,
    * five at most. A new series plays its next (first) episode, resolved ahead.
-   * The web shows the first one only, standing still: no paging, no motion. */
+   * The web shows the first one only, standing still: no paging, no motion;
+   * the next episodes at the end of its rail are never the hero. */
   const slides = $derived.by(() => {
     // one slide per show: two half-watched episodes of one series made
     // two near-identical slides (the rail below still lists both)
@@ -485,6 +510,7 @@
     const out = [];
     const have = new Set();
     for (const it of resume) {
+      if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) break;
       if (out.length >= 3) break;
       const k = it.SeriesId || it.Id;
       if (have.has(k)) continue;
@@ -656,14 +682,14 @@
     if (!lastRaw) return;
     const undo = hideFromHome(kind, item);
     paint(lastRaw);
-    toast('Removed from ' + (kind === 'cw' ? 'Continue Watching' : 'Next Up'), () => {
+    toast('Removed from ' + ((__PHONE__ && __WEB__) || kind === 'cw' ? 'Continue Watching' : 'Next Up'), () => {
       undo();
       if (!lastRaw || dead) return;
       paint(lastRaw);
       // back in its rail: bring it into view (the track kept its scroll offset)
       tick().then(() =>
         document
-          .querySelector(`.home [data-cell="${kind}-${item.Id}"]`)
+          .querySelector(`.home [data-cell="${__PHONE__ && __WEB__ ? 'cw' : kind}-${item.Id}"]`)
           ?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
       );
     });
@@ -692,7 +718,7 @@
         { label: 'Mark as watched', icon: 'check-circle', action: () => markPlayed(item, true) },
         { sep: true },
         {
-          label: kind === 'cw' ? 'Remove from Continue Watching' : 'Remove from Next Up',
+          label: (__PHONE__ && __WEB__) || kind === 'cw' ? 'Remove from Continue Watching' : 'Remove from Next Up',
           icon: 'minus-circle',
           danger: true,
           action: () => removeTile(kind, item)
@@ -708,11 +734,12 @@
 
   /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail */
   function openMenu(kind, item, detail) {
+    if (__PHONE__ && __WEB__ && kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
     ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item) };
   }
 
-  /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes */
   if (__PHONE__ && __WEB__) {
+    /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes */
     $effect(() => {
       const p = page;
       if (!p) return;
@@ -722,6 +749,18 @@
       };
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
+    });
+    /* web: the cell of the title the hero resumes is marked, and
+     * web/src/styles/home.css leaves it undrawn. A cell on its way out
+     * (inert) keeps what it had: the hero's old cell must not show up while
+     * it leaves. */
+    $effect(() => {
+      const s = slides[0];
+      const id = s?.kind === 'cw' ? 'cw-' + s.it.Id : '';
+      void resume;
+      for (const c of /** @type {NodeListOf<HTMLElement>} */ (page?.querySelectorAll('[data-cell^="cw-"]') || [])) {
+        if (!c.inert) c.toggleAttribute('data-hero', c.dataset.cell === id);
+      }
     });
   }
 

@@ -705,19 +705,19 @@ html, body { overflow: hidden; }
 
 /* keyboard focus on a tile (the art ring): styles/look.css */
 
-/* Continue Watching / Next Up tiles play on a click (the others open a page):
+/* Continue Watching tiles play on a click (the others open a page):
    say so with a play button over the art on hover and on keyboard focus.
    It lives in the frame's ::before (the press veil), whose look stays fixed
    so only its opacity fades — swapping the background on hover flashed the
    phone's black veil on the way out. */
-.home__cell:is([data-cell^="cw-"], [data-cell^="nextup-"]) .tile__frame::before {
+.home__cell[data-cell^="cw-"] .tile__frame::before {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='28' fill='%23e6b450'/%3E%3Cpath d='M22 17.5v21a1.2 1.2 0 0 0 1.8 1l16.6-10.5a1.2 1.2 0 0 0 0-2L23.8 16.5a1.2 1.2 0 0 0-1.8 1z' fill='%230a0a0c'/%3E%3C/svg%3E") center / clamp(44px, 16%, 60px) no-repeat,
     rgba(10, 10, 12, 0.32);
 }
-.home__cell:is([data-cell^="cw-"], [data-cell^="nextup-"]) .tile:focus-visible .tile__frame::before { opacity: 1; }
+.home__cell[data-cell^="cw-"] .tile:focus-visible .tile__frame::before { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
-  .home__cell:is([data-cell^="cw-"], [data-cell^="nextup-"]) .tile:hover .tile__frame::before { opacity: 1; }
+  .home__cell[data-cell^="cw-"] .tile:hover .tile__frame::before { opacity: 1; }
 }
 
 /* Search's browse categories: the phone's 2–3 columns made 590-px cards with a

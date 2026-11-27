@@ -142,14 +142,56 @@ test('web Home hero: its ⋯ opens the menu of the title it resumes; Remove from
   const after = await page.waitFor(() => {
     const tiles = [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label'));
     const focus = document.activeElement?.getAttribute('aria-label');
-    return tiles.length === 1 && focus === 'More actions for Northern Harbor' && { tiles, focus };
+    return tiles.length === 3 && focus === 'More actions for Northern Harbor' && { tiles, focus };
   }, { what: 'the rail without the new hero\'s title, focus on the new hero\'s ⋯', timeout: 5000 });
-  assert.deepEqual(after.tiles, ['Play Paper Harbor'], 'the rail shows what is left after the hero');
+  assert.deepEqual(after.tiles, ['Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard'], 'the rail shows what is left after the hero');
 
   await clickOn(page, 'button', /^Undo$/, { scope: 'doc' });
   await waitRoute(page, 'home', { h1: 'Northern Line', path: '/' });
-  await page.waitFor(() => [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).length === 2, { what: 'the rail as before', timeout: 5000 });
-  assert.deepEqual((await home()).tiles, ['Play Northern Harbor', 'Play Paper Harbor'], 'as before the removal');
+  await page.waitFor(() => [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).length === 4, { what: 'the rail as before', timeout: 5000 });
+  assert.deepEqual((await home()).tiles, ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard'], 'as before the removal');
+  assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written to the server');
+});
+
+test('web Home: a next episode sits in Continue Watching without a progress bar; its menu removes it from Continue Watching, Ctrl+Z brings it back', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  await bootWeb(t);
+  await waitRoute(page, 'home', { h1: 'Northern Line', path: '/' });
+  /* the Continue Watching tiles on show: name, caption, whether a progress bar is drawn */
+  const rail = () => page.eval(() =>
+    [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => ({
+      name: e.getAttribute('aria-label'),
+      sub: e.querySelector('.tile__sub')?.textContent.trim(),
+      bar: !!e.querySelector('[role="progressbar"], .tile__progress')
+    })));
+  const names = async () => (await rail()).map((x) => x.name);
+  await page.waitFor(() => document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]').length === 5, { what: 'the rail with the next episodes', timeout: 5000 });
+  const before = await rail();
+  t.log(JSON.stringify(before));
+  assert.deepEqual(before.map((x) => x.name), ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard']);
+  assert.deepEqual(before.map((x) => x.bar), [true, true, false, false], 'a next episode has no progress bar');
+  assert.match(before[2].sub, /^S2 · E1 · \d+m$/, 'a next episode says which one and how long, not how much is left');
+  assert.equal(await page.eval(() => [...document.querySelectorAll('[data-route="home"] h2')].some((h) => h.textContent.trim() === 'Next Up')), false, 'no Next Up rail');
+
+  await clickOn(page, '[role="button"]', /^Play Paper Kingdom$/, { button: 'right' });
+  await page.waitFor(() => {
+    const m = [...document.querySelectorAll('[role="menu"]')].find((x) => x.checkVisibility());
+    return m && [...m.querySelectorAll('[role="menuitem"]')].length && true;
+  }, { what: 'a context menu', timeout: 5000 });
+  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching'], 'the rail\'s menu, in the rail\'s words');
+
+  // from the keyboard: End → Remove
+  await webKey(page, 'End');
+  await webKey(page, 'Enter');
+  await page.waitFor(() => [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).length === 3, { what: 'the rail without it', timeout: 5000 });
+  assert.deepEqual(await names(), ['Play Northern Harbor', 'Play Paper Harbor', 'Play Electric Orchard'], 'only that episode left the rail');
+  assert.equal(await page.eval(() => [...document.querySelectorAll('[role="status"], .toast')].some((e) => e.checkVisibility() && /Removed from Continue Watching/.test(e.textContent))), true, 'the toast names the rail');
+  assert((await webState(page)).h1s.includes('Northern Line'), 'the hero stays');
+
+  // Undo from the keyboard
+  await webKey(page, 'z', { ctrl: true });
+  await page.waitFor(() => [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).length === 4, { what: 'the rail as before', timeout: 5000 });
+  assert.deepEqual(await names(), ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard'], 'Undo puts it back in its place');
   assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written to the server');
 });
 

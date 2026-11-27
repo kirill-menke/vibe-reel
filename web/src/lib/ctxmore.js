@@ -18,8 +18,8 @@
  *   - Home's hero: a glass round after Details, a Tab stop (heromore.js).
  *
  * Tile semantics (C-06), on every tile:
- *   - a tile that opens a page is a link (role=link); Continue Watching / Next
- *     Up tiles, which play, stay buttons. A link may hold the quick-add "+"
+ *   - a tile that opens a page is a link (role=link); Continue Watching
+ *     tiles, which play, stay buttons. A link may hold the quick-add "+"
  *     (a button's children are presentational: Chart exposed 493 "buttons" for
  *     250 titles, the "+" not reachable as its own control).
  *   - aria-describedby: what the name (aria-label = the title, or "Play X")
@@ -74,7 +74,7 @@ function hint() {
 /** Role + description of a tile (see the header). @param {HTMLElement} node */
 export function describeTile(node) {
   if (kindOf(node) !== 'tile' || node.closest('.ctx')) return;
-  if (node.getAttribute('role') === 'button' && !node.closest('[data-cell^="cw-"], [data-cell^="nextup-"]')) node.setAttribute('role', 'link');
+  if (node.getAttribute('role') === 'button' && !node.closest('[data-cell^="cw-"]')) node.setAttribute('role', 'link');
   const ids = [];
   // the caption's sub line first, then what the art says
   for (const sel of ['.tile__sub', '.tile__badge', '.tile__rank', '.tile__queued', '.tile__corner']) {
