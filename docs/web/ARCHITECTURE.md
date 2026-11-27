@@ -347,6 +347,10 @@ is not wired on the web): a click of any length stays a click.
   "Mark as watched" (neutral), then "Watched" (gold, `aria-pressed=true`). A script branch on
   the action's label in MovieDetail and SeriesDetail; the phone keeps "Watched" in both states.
   The pills keep their words on one line and the row wraps in a narrow window (`web.css`).
+- A show's action row has no "From start" (the phone's third action, `!__WEB__` in
+  SeriesDetail's `actions`): it restarted the current episode, not the show. An episode in
+  progress is started over from its row's menu, "Play from beginning"
+  (`e2e/scenarios/88-web-restart.test.mjs`). A movie's page keeps its From start.
 - Long titles wrap anywhere; the title column is 22ch (34ch and three lines for a long one);
   the season bar's glass sits on `.detail__pills` itself (0.94 alpha when pinned). Settings'
   pickers use Chrome's customizable select (`appearance: base-select`) for a dark menu.
