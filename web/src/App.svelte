@@ -2,7 +2,8 @@
   /* The desktop shell: the top navigation (WebNav) instead of the tab bar,
    * every route of every tab stack (only the active top shown — scroll and
    * loaded data survive Back for free, as on the phone), sheets as popovers /
-   * dialogs, the player (WebPlayer, always mounted), Login, toast, confirm
+   * dialogs, the player (WebPlayer, a chunk of its own, mounted for good once
+   * it has arrived: player/lazy.svelte.js), Login, toast, confirm
    * dialog and offline banner. Navigation state is the phone router's
    * (phone/src/lib/router.svelte.js); the address bar follows it
    * (lib/urlsync.svelte.js). No page transitions beyond a short fade — a
@@ -19,7 +20,6 @@
   import OfflineBanner from '$p/components/OfflineBanner.svelte';
   import ActionSheet from '$p/components/ActionSheet.svelte';
   import WebNav from './components/WebNav.svelte';
-  import WebPlayer from './player/WebPlayer.svelte';
   import { conn, checkServer } from '$p/lib/conn.svelte.js';
   import { cfg } from '$lib/config.js';
   import { api, onAuthLost } from '$lib/api.js';
@@ -33,6 +33,7 @@
   import { MODAL, holdInert, releaseInert } from './lib/modal.svelte.js';
   import { isTyping, isUndoKey, isMac, navInset } from './lib/shellkeys.js';
   import { initFocusGuard } from './lib/focusguard.js';
+  import { PLAYER, loadPlayer, playerWanted } from './player/lazy.svelte.js';
 
   /* ------------------------------------------------------------ polling ---- */
   /* activity (download badges) and the bell's feed: only while the tab is
@@ -475,6 +476,14 @@
     };
     tick().then(find);
   }
+
+  /* ------------------------------------------------------------ player ---- */
+  /* its interface arrives beside the first screen, not before it (player/lazy.svelte.js) */
+  const Player = $derived(PLAYER.comp);
+  loadPlayer();
+  $effect(() => {
+    if (R.modal === 'player' && !PLAYER.comp) playerWanted();
+  });
 </script>
 
 <svelte:window onkeydowncapture={onKey} onkeydown={(e) => (onSlash(e), onUndo(e))} />
@@ -518,7 +527,7 @@
   </div>
 {/if}
 
-<WebPlayer open={R.modal === 'player'} />
+{#if Player}<Player open={R.modal === 'player'} />{/if}
 
 {#if R.modal === 'login'}
   <div class="loginhost wloginhost"><Login /></div>
