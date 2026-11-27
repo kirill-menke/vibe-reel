@@ -114,8 +114,9 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   rides up over the backdrop no further than the nav's foot; under 640 px the live download
   state drops its width floor; under 480 px an episode's still takes a third of the card.
 - `screens.js` / `sheets.js` hold the phone's registries, minus Downloads and the offline
-  sheet. Settings is the web's own; it has no My library row: the avatar's menu is the one
-  way there.
+  sheet. Settings is the web's own; it has no My library row (the avatar's menu is the one
+  way there) and no subtitle size row (the player's Audio & Subtitles panel is the one
+  place that sets `SET.subSize`, with the subtitle on screen).
 - `lib/urlsync.svelte.js` mirrors the phone router into the address bar and history:
   `/movies`, `/shows`, `/search?q=`, `/movie/<id>`, `/show/<id>`, `/item/<id>`,
   `/person/<id>`, `/lookup/<type>/<id>?t=<title>&y=<year>`, `/search/chart/<key>?t=`,

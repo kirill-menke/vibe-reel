@@ -2,7 +2,9 @@
   /* Settings for the web build — the phone's Settings screen
    * (phone/src/screens/Settings.svelte) without what a browser tab doesn't
    * have (offline downloads, push notifications), without the My library
-   * row (the avatar's menu is the one way there) and with desktop wording.
+   * row (the avatar's menu is the one way there), without the subtitle
+   * size row (the player's Audio & Subtitles panel sets it where the
+   * subtitle is on screen) and with desktop wording.
    * Every value is the shared one: src/lib/settings.svelte.js (SET /
    * setSetting) and the engine's per-device streaming cap, which
    * lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
@@ -13,7 +15,7 @@
   import Switch from '$p/components/Switch.svelte';
   import Segmented from '$p/components/Segmented.svelte';
   import { scrollPast } from '$p/lib/gestures.js';
-  import { SET, setSetting, LANGS, SUB_MODES, SUB_SIZE_MIN, SUB_SIZE_MAX, SUB_SIZE_STEP } from '$lib/settings.svelte.js';
+  import { SET, setSetting, LANGS, SUB_MODES } from '$lib/settings.svelte.js';
   import { QUALITY_CAPS } from '$lib/player.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
@@ -27,10 +29,6 @@
     { value: 'always', label: 'Always' }
   ];
   const modeHint = $derived((SUB_MODES.find(([v]) => v === SET.subMode) || SUB_MODES[0])[2]);
-
-  /** @type {number[]} */
-  const SIZES = [];
-  for (let s = SUB_SIZE_MIN; s <= SUB_SIZE_MAX; s += SUB_SIZE_STEP) SIZES.push(s);
 
   const quality = $derived(NET.cap);
   const mbit = (/** @type {number | 'original'} */ v) => (v === 'original' ? 'Original' : Math.round(v / 1e6) + ' Mbit/s');
@@ -99,11 +97,6 @@
       <List group label="Subtitles" foot={modeHint}>
         <Row column title="Show subtitles">
           <Segmented options={MODES} value={SET.subMode} label="Show subtitles" onchange={(v) => setSetting('subMode', v)} />
-        </Row>
-        <Row class="setrow" title="Size" value="{SET.subSize}%" chevron>
-          <select class="setrow__select" aria-label="Subtitle size" value={String(SET.subSize)} onchange={(e) => setSetting('subSize', Number(e.currentTarget.value))}>
-            {#each SIZES as s (s)}<option value={String(s)}>{s}%{s === 100 ? ' (default)' : ''}</option>{/each}
-          </select>
         </Row>
       </List>
     </div>
