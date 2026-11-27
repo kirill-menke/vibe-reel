@@ -2,7 +2,8 @@
   /* Home — hero carousel + rails (design screens/02-home*.html).
    *
    * Data logic ported from the TV's src/screens/Home.svelte:
-   *   Continue Watching  /UserItems/Resume
+   *   Continue Watching  /UserItems/Resume: the latest one is the hero's first
+   *                      slide, the rail lists the others (`rail`)
    *   Next Up            /Shows/NextUp, minus series already in Continue Watching
    *                      (counted before the hide filter, as on the TV). On the
    *                      web these episodes close the Continue Watching rail
@@ -42,7 +43,7 @@
   import StateMessage from '../components/StateMessage.svelte';
   import ContextMenu from '../components/ContextMenu.svelte';
   import { R } from '../lib/router.svelte.js';
-  import { scrollPast, pullStretch } from '../lib/gestures.js';
+  import { scrollPast, pullStretch, longpress } from '../lib/gestures.js';
   import { onLibraryChange, rebase, whenSettled, keepScroll } from '../lib/freshness.svelte.js';
   import { reducedMotion, rm, rmOut, DUR, easeSheet } from '../lib/safe.js';
   import { avgColor, blurFor } from '../lib/blurhash.js';
@@ -414,6 +415,7 @@
   onDestroy(
     onReconnect(
       (why, away) => {
+        if (why === 'visible') go(0); // back in front: the hero is on the title to resume
         if (failed && !retrying) return retry();
         if ((stale || failedKeys.size) && !inflight && !conn.offline) return loadFailed();
         if (why === 'visible' && /** @type {number} */ (away) > 10 * 60 * 1000) {
@@ -438,7 +440,7 @@
     const n = R.playerClosed;
     if (n === seenClosed) return;
     seenClosed = n;
-    untrack(load);
+    untrack(() => (go(0), load()));
   });
 
   /* back on the Home tab after a while (another client may have played on) */
@@ -447,6 +449,16 @@
     untrack(() => {
       if (painted && !loading && Date.now() - lastLoad > 60000) load();
     });
+  });
+
+  /* the Home tab shown again: the hero is on its first slide, the title to
+   * resume (a page pushed from Home and left again keeps the slide) */
+  let seenTab = R.tab;
+  $effect(() => {
+    const t = R.tab;
+    if (t === seenTab) return;
+    seenTab = t;
+    if (t === 'home') untrack(() => go(0));
   });
 
   /* ------------------------------------------------------------ text ---- */
@@ -499,23 +511,21 @@
   const posterOf = (/** @type {Jf.BaseItemDto} */ it) => imgUrl(it, 'Primary', { h: 540 }); // = Tile's own pick for a poster
 
   /* ------------------------------------------------------------ hero ---- */
-  /* In progress first (Continue Watching), then what's new in the library,
-   * five at most. A new series plays its next (first) episode, resolved ahead.
-   * The web shows the first one only, standing still: no paging, no motion;
-   * the next episodes at the end of its rail are never the hero. */
+  /* The latest title in progress first (it is not in the rail below: `rail`),
+   * then what's new in the library, five in all. A new series plays its next
+   * (first) episode, resolved ahead. The web shows the first one only,
+   * standing still: no paging, no motion; the next episodes at the end of
+   * its rail are never the hero. */
   const slides = $derived.by(() => {
-    // one slide per show: two half-watched episodes of one series made
-    // two near-identical slides (the rail below still lists both)
     /** @type {VR.HomeSlide[]} */
     const out = [];
+    // nothing in progress comes again as "new": the rail has it (by show:
+    // a new slide of a series plays the episode the rail offers)
     const have = new Set();
     for (const it of resume) {
       if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) break;
-      if (out.length >= 3) break;
-      const k = it.SeriesId || it.Id;
-      if (have.has(k)) continue;
-      have.add(k);
-      out.push({ it, kind: 'cw' });
+      if (!out.length) out.push({ it, kind: 'cw' });
+      have.add(it.SeriesId || it.Id);
     }
     // interleave movies and shows so two of the same kind don't sit together
     const mix = [];
@@ -534,15 +544,21 @@
     if (__PHONE__ && __WEB__) return out.slice(0, 1);
     return out;
   });
+  /* Continue Watching without the title the hero resumes: it shows once.
+   * By id, not by place: the hero's is the first one that isn't hidden. */
+  const heroId = $derived(slides[0]?.kind === 'cw' ? slides[0].it.Id : null);
+  const rail = $derived(heroId ? resume.filter((i) => i.Id !== heroId) : resume);
 
   let cur = $state(0);
   /** @type {string | null} */
   let curId = null;
-  // keep the shown item across a refetch (its index may move)
+  /* A hero resting on its first slide stays there whatever that slide becomes
+   * (a title started elsewhere takes the place); one swiped further keeps
+   * the item it shows across a refetch (its index may move). */
   $effect.pre(() => {
     const list = slides;
     untrack(() => {
-      const i = curId ? list.findIndex((s) => s.it.Id === curId) : -1;
+      const i = cur && curId ? list.findIndex((s) => s.it.Id === curId) : 0;
       cur = i >= 0 ? i : Math.min(cur, Math.max(0, list.length - 1));
       curId = list[cur]?.it.Id || null;
     });
@@ -737,6 +753,10 @@
     if (__PHONE__ && __WEB__ && kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
     ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item) };
   }
+  /* phone: a long press on the hero's text opens the menu of the title it
+   * resumes, the one its tile would have. The web's is the hero's ⋯ below. */
+  /** @type {import('svelte/action').Action<HTMLElement, VR.LongPressOptions>} */
+  const heroPress = __WEB__ ? () => {} : longpress;
 
   if (__PHONE__ && __WEB__) {
     /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes */
@@ -749,18 +769,6 @@
       };
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
-    });
-    /* web: the cell of the title the hero resumes is marked, and
-     * web/src/styles/home.css leaves it undrawn. A cell on its way out
-     * (inert) keeps what it had: the hero's old cell must not show up while
-     * it leaves. */
-    $effect(() => {
-      const s = slides[0];
-      const id = s?.kind === 'cw' ? 'cw-' + s.it.Id : '';
-      void resume;
-      for (const c of /** @type {NodeListOf<HTMLElement>} */ (page?.querySelectorAll('[data-cell^="cw-"]') || [])) {
-        if (!c.inert) c.toggleAttribute('data-hero', c.dataset.cell === id);
-      }
     });
   }
 
@@ -864,7 +872,13 @@
         {#each slides as s, i (s.it.Id)}
           {@const it = s.it}
           {@const on = i === dom}
-          <div class="hero__body homehero__body" data-i={i} aria-hidden={!on} inert={!on || undefined}>
+          <div
+            class="hero__body homehero__body"
+            data-i={i}
+            aria-hidden={!on}
+            inert={!on || undefined}
+            use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d), disabled: s.kind !== 'cw' }}
+          >
             <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : 'New in your library'}</p>
             <h1 class="hero__title">{titleOf(it)}</h1>
             <p class="hero__meta">{isEp(it) ? it.Name : genreLine(it) || ' '}</p>
@@ -907,10 +921,10 @@
     <!-- every rail: a new tile grows in, a removed one shrinks away, the rest
          glide (flip); a rail that empties folds its height, one that comes
          back unfolds (local transitions: nothing runs at first paint) -->
-    {#if resume.length}
+    {#if rail.length}
       <div class="home__rail" transition:slide={{ duration: rmOut(DUR.base), easing: easeSheet }}>
         <Rail title="Continue Watching">
-          {#each resume as it (it.Id)}
+          {#each rail as it (it.Id)}
             {@const img = thumbOf(it)}
             <div class="home__cell" data-cell="cw-{it.Id}" animate:flip={{ duration: rm(DUR.push), easing: easeSheet }} in:grow out:shrink>
               <Tile

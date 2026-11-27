@@ -291,15 +291,16 @@ is not wired on the web): a click of any length stays a click.
   no drag, no dots and no Pause/Previous/Next. Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
-- The hero's title is not repeated below it: a `__PHONE__ && __WEB__` effect in
-  Home.svelte marks the cell of the title the hero resumes (`data-hero`), and home.css
-  leaves that cell undrawn, and the whole rail when it was the only one; the web Rail's
-  ← → skip a cell that isn't drawn. The tile's menu
+- The hero's title is not repeated below it: Home.svelte's `rail` (shared with the phone) is
+  `resume` without the item of the hero's `cw` slide, so that title has no cell, and the
+  rail is not there at all when it was the only one. The tile's menu
   moved to the hero: `heromore.js` appends a glass ⋯ after Details while the hero resumes a
   title (a Tab stop, "More actions for <title>") and takes a right-click / Shift+F10 on
   the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
   effect in Home.svelte opens the `cw` menu for `slides[0]`. After Remove from Continue
-  Watching the next title in progress is the hero and focus lands on its ⋯.
+  Watching the next title in progress is the hero (its cell shrinks out of the rail) and
+  focus lands on its ⋯. The phone's way to that menu, a hold on the hero's text
+  (`heroPress`), is a no-op action in the web build.
 - One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` puts the next
   episodes of the other shows being watched (/Shows/NextUp) after the titles in progress
   in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode

@@ -298,6 +298,13 @@ semantics:
   A context menu lifts its preview out of the pressed element by itself (`pressSource`, no wiring).
   **Destructive confirmations use `confirm()` (lib/confirm.svelte.js → the action sheet)**, never a
   second context menu with a disabled caption row: a menu chooses, an action sheet confirms.
+- Home shows the title to resume once: the hero's first slide is the latest title in progress
+  (one `cw` slide, then up to four new arrivals, none of them a title in progress), and
+  Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). That
+  title's tile menu opens with a hold on the hero's text (`heroPress`; `.holding` dims the
+  text, home.css). The hero goes back to its first slide when the Home tab is shown again,
+  the app returns to the foreground or the player closes, and a hero resting there stays on
+  the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

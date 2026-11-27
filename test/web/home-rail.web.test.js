@@ -1,8 +1,8 @@
 /* Home on the web: one Continue Watching rail (Home.svelte's paintWeb). The
  * titles in progress come first, the next episodes of the other shows being
  * watched (/Shows/NextUp) after them; there is no Next Up rail. The hero is
- * the first title in progress, whose cell is marked (data-hero, left undrawn
- * by web/src/styles/home.css) — a next episode is never the hero.
+ * the first title in progress, which the rail leaves out (Home.svelte's
+ * `rail`) — a next episode is never the hero.
  *
  * Home.svelte is mounted in the web build against a fake Jellyfin
  * (mockFetch), as test/phone/home.freshness.test.js mounts the phone's. */
@@ -63,7 +63,6 @@ const rails = (/** @type {Element} */ t) => [...t.querySelectorAll('section.rail
 const cells = (/** @type {Element} */ t) =>
   [...t.querySelectorAll('section[aria-label="Continue Watching"] [data-cell]')].map((c) => ({
     cell: c.getAttribute('data-cell'),
-    hero: c.hasAttribute('data-hero'),
     name: c.querySelector('[aria-label^="Play "]')?.getAttribute('aria-label'),
     sub: c.querySelector('.tile__sub')?.textContent,
     bar: !!c.querySelector('.tile__progress')
@@ -91,9 +90,8 @@ describe('web Home: one Continue Watching rail', () => {
     expect(rails(t).filter((r) => r === 'Continue Watching' || r === 'Next Up')).toEqual(['Continue Watching']);
     expect(t.querySelector('[data-cell^="nextup-"]')).toBe(null);
     expect(cells(t)).toEqual([
-      { cell: 'cw-cw1', hero: true, name: 'Play Started Movie', sub: '23m left', bar: true },
-      { cell: 'cw-cw2', hero: false, name: 'Play Show A', sub: 'S1 · E2 · 23m left', bar: true },
-      { cell: 'cw-nu1', hero: false, name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false }
+      { cell: 'cw-cw2', name: 'Play Show A', sub: 'S1 · E2 · 23m left', bar: true },
+      { cell: 'cw-nu1', name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false }
     ]);
     expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
   });
@@ -107,8 +105,8 @@ describe('web Home: one Continue Watching rail', () => {
     });
     expect(rails(t)[0]).toBe('Continue Watching');
     expect(cells(t)).toEqual([
-      { cell: 'cw-nu1', hero: false, name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false },
-      { cell: 'cw-nu3', hero: false, name: 'Play Show C', sub: 'S2 · E1 · 45m', bar: false }
+      { cell: 'cw-nu1', name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false },
+      { cell: 'cw-nu3', name: 'Play Show C', sub: 'S2 · E1 · 45m', bar: false }
     ]);
     expect(heroText(t)).toEqual({ eyebrow: 'New in your library', title: 'Latest Show One', button: 'Play' });
     expect(t.querySelector('.hero__progress')).toBe(null);
@@ -123,7 +121,13 @@ describe('web Home: one Continue Watching rail', () => {
         episode({ Id: 'nu3', Name: 'Another Next', SeriesId: 'sc', SeriesName: 'Show C', IndexNumber: 1 })
       ]
     });
-    expect(cells(t).map((c) => [c.cell, c.hero])).toEqual([['cw-cw3', true], ['cw-nu3', false]]);
+    expect(cells(t).map((c) => c.cell)).toEqual(['cw-nu3']);
     expect(heroText(t).title).toBe('Other Movie');
+  });
+
+  it('one title in progress and no next episode: it is the hero and there is no Continue Watching rail', async () => {
+    const t = await home({ resume: [movie({ Id: 'cw1', Name: 'Started Movie', UserData: HALF })] });
+    expect(rails(t)).not.toContain('Continue Watching');
+    expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
   });
 });

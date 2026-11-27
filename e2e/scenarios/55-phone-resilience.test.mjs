@@ -93,7 +93,7 @@ async function evict(page) {
 test('phone resilience: a /jf outage raises the offline banner (Retry keeps it while down); the 20 s timer clears it and the failed grid retries itself; offline/online events', { app: 'phone', timeout: 90000, allowErrors: NET_ERRORS }, async (t) => {
   const { page, srv } = t;
   await bootPhone(t);
-  await cwCount(page, 3, 'Home live');
+  await cwCount(page, 2, 'Home live');
   assert.equal(await banner(page), null, 'no banner while the server answers');
 
   // the server goes away (connection dropped, no answer): the next screen fetch fails
@@ -137,7 +137,7 @@ test('phone resilience: Home paints the last snapshot with /jf down ("Showing wh
   const w = srv.world;
   await bootPhone(t);
   const uid = await page.eval(() => localStorage.getItem('reel.userId'));
-  await cwCount(page, 3, 'Home live with 3 Continue Watching tiles');
+  await cwCount(page, 2, 'Home live with 2 Continue Watching tiles under the hero');
   const live = await rails(page);
   t.log('live rails ' + JSON.stringify(live));
   // saveHome is debounced 1.5 s after the live load
@@ -147,7 +147,7 @@ test('phone resilience: Home paints the last snapshot with /jf down ("Showing wh
   }, { what: 'reel.homeSnap saved', timeout: 6000 }, 'reel.homeSnap.' + uid);
   t.log('snapshot ' + JSON.stringify(snap));
 
-  // meanwhile one of them is finished elsewhere: the live answer has 2 now
+  // meanwhile one of them is finished elsewhere: the live answer has 1 now
   const cw = [...w.userData.entries()].filter(([k, v]) => k.startsWith(uid + ':') && v.PlaybackPositionTicks > 0 && !v.Played).map(([k]) => w.items.get(k.split(':')[1])).filter((it) => it?.Type === 'Movie');
   assert(cw.length >= 1, 'a resumable movie in the seed');
   Object.assign(w.userData.get(uid + ':' + cw[0].Id), { PlaybackPositionTicks: 0, Played: true, PlayCount: 1 });
@@ -156,7 +156,7 @@ test('phone resilience: Home paints the last snapshot with /jf down ("Showing wh
   const down = srv.fault({ origin: 'jf' }, { status: 503, text: 'Service Unavailable' });
   const n0 = srv.log.length;
   await page.reload();
-  await cwCount(page, 3, 'Continue Watching painted from the snapshot', 5000);
+  await cwCount(page, 2, 'Continue Watching painted from the snapshot', 5000);
   const painted = await rails(page);
   t.log('snapshot rails ' + JSON.stringify(painted));
   for (const k of Object.keys(live)) if (/Continue Watching|Next Up/.test(k)) assert.equal(painted[k], live[k], k + ' painted as last session');
@@ -169,7 +169,7 @@ test('phone resilience: Home paints the last snapshot with /jf down ("Showing wh
   down.remove();
   await tapIn(page, '.banner button', /^Retry$/, { scope: 'doc' });
   await waitBanner(page, false, 8000);
-  await cwCount(page, 2, 'the live answer replaced the snapshot (2 tiles)', 10000);
+  await cwCount(page, 1, 'the live answer replaced the snapshot (1 tile)', 10000);
 });
 
 test('phone resilience: state restore — an evicted app comes back on its route stack; a swipe-away starts on Home; a title gone from the library is cut with a toast', { app: 'phone', timeout: 90000, allowErrors: GONE_404 }, async (t) => {

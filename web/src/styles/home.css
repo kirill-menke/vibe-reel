@@ -45,17 +45,6 @@
 }
 .wapp .home .hero__actions { flex-wrap: wrap; }
 
-/* ---- Continue Watching: the hero's title isn't repeated ---------------------
-   The hero is the rail's first item whenever something is in progress
-   (Home.svelte's slides) and Home.svelte marks that cell (data-hero), so the
-   rail shows the others: the rest in progress, then the next episodes — and
-   isn't there at all when the hero's was the only one (height 0: Svelte's
-   slide reads it, see the last rule of this file). A cell on its way out
-   keeps its mark: while the hero's old cell shrinks, the next one is the
-   hero's already. Its menu is the hero's ⋯ (lib/heromore.js). */
-.wapp .home [data-cell][data-hero] { display: none; }
-.wapp .home .home__rail:has([data-hero]):not(:has([data-cell]:not([data-hero]))) { display: none; height: 0; }
-
 /* ---- Home as a hidden route ------------------------------------------------
    Home stays mounted under every other route (display: none) and its rails
    fold in and out with Svelte's `slide`, which reads the rail's computed

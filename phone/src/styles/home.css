@@ -65,6 +65,10 @@
 .homehero .hero__title,
 .homehero .hero__meta,
 .homehero .hero__progress { text-shadow: 0 1px 14px color-mix(in srgb, var(--bg) 70%, transparent); }
+/* A hold on the text of the title to resume (its menu, Home.svelte's
+   heroPress): the text dims toward the lift, as a held tile's artwork does.
+   Opacity of the children: lib/carousel.js owns the block's own. */
+.homehero__body.holding > :not(.hero__actions) { opacity: 0.55; transition: opacity var(--dur-hold) var(--ease-in); }
 
 /* Pull-down at the top (gestures.js pullStretch): backdrops, skeleton and
    scrim stretch upward from their bottom edge into the rubber-band gap, so

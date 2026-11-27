@@ -1,7 +1,7 @@
 /* Phone PWA smoke: signed-in boot on the one-origin /jf + /ml setup, Home's
  * rails from the fake, a tab switch by touch. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootPhone, tabs, tabBarArmed } from '../lib/phone.mjs';
+import { bootPhone, tabs, tabBarArmed, tapIn } from '../lib/phone.mjs';
 
 async function phoneRails(page) {
   return page.eval(() =>
@@ -21,7 +21,7 @@ test('phone: signed-in boot shows Home rails through /jf and /ml; tabs switch by
   const R = await phoneRails(page);
   t.log(JSON.stringify(R));
   const cw = R.find((r) => r.title === 'Continue Watching');
-  assert(cw && cw.n === 3, 'Continue Watching has the 3 resumable items: ' + JSON.stringify(R));
+  assert(cw && cw.n === 2, 'Continue Watching has the 2 resumable items the hero does not show: ' + JSON.stringify(R));
 
   // every Jellyfin call went through the phone origin's /jf prefix, reel-api through /ml
   const jf = srv.requests({ origin: 'jf' });
@@ -43,6 +43,61 @@ test('phone: signed-in boot shows Home rails through /jf and /ml; tabs switch by
   }, { what: 'movie grid tiles', timeout: 10000 });
   assert(grid > 20, 'movie grid rendered');
   assert(srv.requests({ origin: 'jf', path: '/Items' }).some((e) => /IncludeItemTypes=Movie/.test(e.search)), 'Movies grid queried /Items');
+});
+
+/* The title to resume shows once: it is the hero's first slide and the rail
+ * lists the others. Its tile's menu is a hold on the hero's text. */
+const homeNow = (page) => page.eval(() => ({
+  hero: [...document.querySelectorAll('.homehero__body')].filter((b) => !b.inert).map((b) => b.querySelector('.hero__eyebrow').textContent.trim() + ': ' + b.querySelector('.hero__title').textContent.trim())[0],
+  resumeSlides: [...document.querySelectorAll('.homehero__body .hero__eyebrow')].filter((e) => /Continue watching/.test(e.textContent)).length,
+  slides: [...document.querySelectorAll('.homehero__body .hero__title')].map((e) => e.textContent.trim()),
+  rail: [...document.querySelectorAll('.rail')]
+    .filter((r) => r.checkVisibility() && /^Continue Watching/.test(r.querySelector('.rail__title')?.textContent.trim() || ''))
+    .flatMap((r) => [...r.querySelectorAll('[data-cell]:not([inert]) [aria-label^="Play "]')].map((e) => e.getAttribute('aria-label')))
+}));
+const homeIs = (page, hero, rail, what) => page.waitFor((hero, rail) => {
+  const h = [...document.querySelectorAll('.homehero__body')].filter((b) => !b.inert).map((b) => b.querySelector('.hero__title').textContent.trim())[0];
+  const n = [...document.querySelectorAll('.rail')]
+    .filter((r) => r.checkVisibility() && /^Continue Watching/.test(r.querySelector('.rail__title')?.textContent.trim() || ''))
+    .flatMap((r) => [...r.querySelectorAll('[data-cell]:not([inert])')]).length;
+  return h === hero && n === rail;
+}, { what, timeout: 10000 }, hero, rail);
+
+test('phone Home: the title the hero resumes is not in the rail; a hold on the hero opens its menu, Remove makes the next title the hero, Undo brings it back', { app: 'phone' }, async (t) => {
+  const { page, srv } = t;
+  await bootPhone(t);
+  await homeIs(page, 'Northern Line', 2, 'the hero resumes Northern Line, two more in the rail');
+  const h = await homeNow(page);
+  t.log(JSON.stringify(h));
+  assert.equal(h.hero, 'Continue watching: Northern Line');
+  assert.equal(h.resumeSlides, 1, 'one resume slide; the others are new arrivals');
+  assert.equal(h.slides.length, 5, 'five slides');
+  assert.deepEqual(h.rail, ['Play Northern Harbor', 'Play Paper Harbor'], 'the rail lists the other titles in progress');
+  for (const s of h.slides) assert(!h.rail.includes('Play ' + s), 'no slide repeats a rail tile: ' + s);
+
+  // a hold on the hero's title: the menu the tile had
+  const p = await page.eval(() => {
+    const b = document.querySelector('.homehero__body:not([inert]) .hero__title').getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  });
+  await page.press(p.x, p.y, 750);
+  const items = await page.waitFor(() => {
+    const m = [...document.querySelectorAll('.ctx [role="menuitem"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim());
+    return m.length ? m : null;
+  }, { what: 'the hero\'s menu', timeout: 5000 });
+  assert.deepEqual(items, ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching']);
+  assert.equal(await page.eval(() => document.querySelector('.ctx').getAttribute('aria-label')), 'Northern Line', 'the menu is the hero title\'s');
+  assert.equal(srv.requests({ origin: 'jf' }).filter((e) => /PlaybackInfo/.test(e.path)).length, 0, 'the hold did not start playback');
+  await page.waitFor(() => [...document.querySelectorAll('.ctx__menu')].every((m) => m.getAnimations().every((a) => a.playState !== 'running')), { what: 'menu settled', timeout: 5000 });
+
+  await tapIn(page, '.ctx [role="menuitem"]', /^Remove from Continue Watching$/, { scope: 'doc' });
+  await homeIs(page, 'Northern Harbor', 1, 'the next title in progress is the hero, one left in the rail');
+  assert.deepEqual((await homeNow(page)).rail, ['Play Paper Harbor']);
+
+  await page.waitFor(() => document.querySelector('.toast .toast__action')?.checkVisibility(), { what: 'toast with Undo', timeout: 5000 });
+  await page.tapSel('.toast .toast__action');
+  await homeIs(page, 'Northern Line', 2, 'as before the removal');
+  assert.deepEqual(srv.requests({ origin: 'jf' }).filter((e) => e.method !== 'GET' && /Played|UserData|PlaybackInfo/.test(e.path)).map((e) => e.method + ' ' + e.path), [], 'nothing written to the server');
 });
 
 /* F-011: TabBar's click swallow (meant for the click that follows a lens drop)

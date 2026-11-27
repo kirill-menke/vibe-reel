@@ -165,7 +165,7 @@ test('web Home: a next episode sits in Continue Watching without a progress bar;
       bar: !!e.querySelector('[role="progressbar"], .tile__progress')
     })));
   const names = async () => (await rail()).map((x) => x.name);
-  await page.waitFor(() => document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]').length === 5, { what: 'the rail with the next episodes', timeout: 5000 });
+  await page.waitFor(() => document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]').length === 4, { what: 'the rail with the next episodes', timeout: 5000 });
   const before = await rail();
   t.log(JSON.stringify(before));
   assert.deepEqual(before.map((x) => x.name), ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard']);

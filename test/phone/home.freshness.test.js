@@ -218,6 +218,87 @@ describe('the Home hero stays on the title it opened on', () => {
   });
 });
 
+const CW2 = () => movie({ Id: 'cw2', Name: 'Live Resume Two', UserData: { PlaybackPositionTicks: 3e9, PlayedPercentage: 10, Played: false } });
+const cwCells = (target) => [...target.querySelectorAll('[data-cell^="cw-"]')].map((c) => c.dataset.cell);
+const liveTitle = (target) => [...target.querySelectorAll('.homehero__body')].filter((b) => !b.inert).map((b) => b.querySelector('.hero__title').textContent);
+
+describe('the title the hero resumes shows once', () => {
+  it('the rail lists the other titles in progress, and none of them comes again as a "new" slide', async () => {
+    await setup();
+    srv.resume.push(CW2());
+    srv.latestMovies.unshift(movie({ Id: 'cw2', Name: 'Live Resume Two' })); // in progress and newly added
+    const target = await loaded('Home', { active: true });
+    expect(liveTitle(target)).toEqual(['Live Resume One']);
+    expect(cwCells(target)).toEqual(['cw-cw2']);
+    const slides = [...target.querySelectorAll('.homehero__body')].map((b) => b.querySelector('.hero__eyebrow').textContent + ': ' + b.querySelector('.hero__title').textContent);
+    expect(slides).toEqual(['Continue watching: Live Resume One', 'New in your library: Latest Show One', 'New in your library: Latest Movie One']);
+  });
+
+  it('one title in progress: it is the hero, there is no Continue Watching rail, and Resume starts it', async () => {
+    await setup();
+    net.on('POST', /\/PlaybackInfo/, net.hang());
+    const target = await loaded('Home', { active: true });
+    expect(cwCells(target)).toEqual([]);
+    expect([...target.querySelectorAll('section.rail')].map((s) => s.getAttribute('aria-label'))).not.toContain('Continue Watching');
+    const resume = [...target.querySelectorAll('.homehero__body:not([inert]) .hero__actions button')].find((b) => b.textContent.trim() === 'Resume');
+    resume.click();
+    await clock.tick(500);
+    expect(net.callsTo(/\/Items\/cw1\/PlaybackInfo/).length).toBeGreaterThan(0);
+  });
+
+  it('a hold on the hero’s text opens the menu its tile had', async () => {
+    await setup();
+    srv.resume.push(CW2());
+    const target = await loaded('Home', { active: true });
+    const body = target.querySelector('.homehero__body:not([inert])');
+    const down = new Event('pointerdown', { bubbles: true });
+    Object.assign(down, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 400 });
+    body.querySelector('.hero__title').dispatchEvent(down);
+    await clock.tick(400);
+    expect(document.querySelector('.ctx')).toBe(null); // not yet: 500 ms
+    await clock.tick(200);
+    m.svelte.flushSync();
+    const items = () => [...document.querySelectorAll('.ctx [role="menuitem"]')];
+    expect(items().map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Go to movie', 'Mark as watched', 'Remove from Continue Watching']);
+    expect(document.querySelector('.ctx').getAttribute('aria-label')).toBe('Live Resume One');
+    body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  });
+
+  it('a "new" slide has no menu', async () => {
+    await setup();
+    srv.resume = [];
+    const target = await loaded('Home', { active: true });
+    expect(liveTitle(target)).toEqual(['Latest Show One']);
+    const down = new Event('pointerdown', { bubbles: true });
+    Object.assign(down, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 400 });
+    target.querySelector('.homehero__body:not([inert]) .hero__title').dispatchEvent(down);
+    await clock.tick(800);
+    m.svelte.flushSync();
+    expect(document.querySelector('.ctx')).toBe(null);
+  });
+
+  it('swiped to a new arrival, then away to another tab and back: the hero is on the title to resume again', async () => {
+    await setup();
+    const target = await loaded('Home', { active: true });
+    const hero = target.querySelector('.homehero');
+    hero.__carousel.cb.onsettle(1); // a swipe settled on the second slide
+    m.svelte.flushSync();
+    expect(liveTitle(target)).toEqual(['Latest Show One']);
+    // a refetch keeps the slide the user swiped to
+    srv.played.UserData.PlaybackPositionTicks = 9e9;
+    await clock.tick(90 * SEC);
+    m.svelte.flushSync();
+    expect(liveTitle(target)).toEqual(['Latest Show One']);
+
+    m.router.switchTab('movies');
+    m.svelte.flushSync();
+    m.router.switchTab('home');
+    m.svelte.flushSync();
+    expect(liveTitle(target)).toEqual(['Live Resume One']);
+    expect(hero.__carousel.p).toBe(0);
+  });
+});
+
 /* ------------------------------------------------------- Library: changes ---- */
 
 describe('a poster grid shows watched ticks, not positions', () => {
@@ -309,6 +390,7 @@ describe('Home and its snapshot', () => {
   it('next start: painted from the snapshot in the mount itself, before any answer; a Continue Watching tap waits for the live item', async () => {
     // session 1: a live load writes the snapshot
     await setup();
+    srv.resume.push(CW2());
     await mountScreen('Home', { active: true });
     await clock.tick(2000);
     const raw = localStorage.getItem('reel.homeSnap.u1');
@@ -320,33 +402,35 @@ describe('Home and its snapshot', () => {
 
     // session 2: the same user, the server slow to answer the rails
     await setup({ storage: { 'reel.homeSnap.u1': raw }, hang: true });
+    srv.resume.push(CW2());
     const gate = {};
     const live = new Promise((res) => (gate.open = res));
     net.on('GET', /./, () => live.then(() => ({ Items: [], TotalRecordCount: 0 })));
-    net.on('GET', '/UserItems/Resume', () => live.then(() => ({ Items: srv.resume, TotalRecordCount: 1 })));
+    net.on('GET', '/UserItems/Resume', () => live.then(() => ({ Items: srv.resume, TotalRecordCount: 2 })));
     net.on('GET', '/Shows/NextUp', () => live.then(() => ({ Items: srv.nextup, TotalRecordCount: 1 })));
     net.on('GET', '/Items/Latest', (req) => live.then(() => (kindOf(req) === 'Movie' ? srv.latestMovies : srv.latestShows)));
     net.on('GET', /\/api\/trending\?type=/, []);
     net.on('POST', /\/PlaybackInfo/, net.hang());
     const target = await mountScreen('Home', { active: true });
-    // synchronously after mount: the snapshot's tiles, no answer has landed
+    // synchronously after mount: the snapshot's hero and tiles, no answer has landed
     expect(text(target)).toContain('Continue Watching');
-    expect(target.querySelector('[data-cell="cw-cw1"]')).not.toBe(null);
+    expect(liveTitle(target)).toEqual(['Live Resume One']);
+    expect(cwCells(target)).toEqual(['cw-cw2']);
     expect(m.snap.homeSnap.shown).toBe(true);
 
     // a tap on the snapshot tile: nothing plays from a MediaSources-less copy
-    target.querySelector('[data-cell="cw-cw1"] [role="button"]').click();
+    target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
     await clock.tick(1000);
     expect(net.callsTo(/\/PlaybackInfo/)).toEqual([]);
-    expect(target.querySelector('[data-cell="cw-cw1"] .is-pressed')).not.toBe(null);
+    expect(target.querySelector('[data-cell="cw-cw2"] .is-pressed')).not.toBe(null);
 
     // the live answer lands → the start goes ahead with the live item
     gate.open();
     await clock.tick(1000);
-    const pi = net.callsTo(/\/Items\/cw1\/PlaybackInfo/);
+    const pi = net.callsTo(/\/Items\/cw2\/PlaybackInfo/);
     expect(pi.length).toBeGreaterThan(0);
     // with the live copy: its MediaSource (the snapshot copy has none to name)
-    expect(pi[0].body.MediaSourceId).toBe(srv.resume[0].MediaSources[0].Id);
+    expect(pi[0].body.MediaSourceId).toBe(srv.resume[1].MediaSources[0].Id);
   });
 
   it('another user’s snapshot is never painted', async () => {
