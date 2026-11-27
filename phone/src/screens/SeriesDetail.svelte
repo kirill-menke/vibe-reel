@@ -1,7 +1,8 @@
 <script>
   /* A series' page — the phone layout of the TV's SeriesDetail: hero with
    * Resume/Play of the next-up episode, sticky season pills, episode rows with
-   * watch state, and the not-yet-imported episodes of the download queue
+   * watch state, Cast, More Like This (other shows of the library), and the
+   * not-yet-imported episodes of the download queue
    * interleaved as dimmed rows (a season that exists only in the queue gets
    * its own dim pill with its %; a season the news feed knows and nobody has
    * yet gets a dim pill too: selected, it says when it premieres or offers
@@ -17,6 +18,8 @@
   import { onDestroy, untrack, tick } from 'svelte';
   import NavBar from '../components/NavBar.svelte';
   import Button from '../components/Button.svelte';
+  import Rail from '../components/Rail.svelte';
+  import Tile from '../components/Tile.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import TechBadges from '../components/TechBadges.svelte';
   import Skeleton from '../components/Skeleton.svelte';
@@ -35,10 +38,10 @@
   import { scrollPast } from '../lib/gestures.js';
   import { safeInsets, reducedMotion, DUR, EASE } from '../lib/safe.js';
   import { cfg } from '$lib/config.js';
-  import { api, errText, imgUrl, pickSize, seasonsPath, nextUpPath, episodesPaths, startSeason, itemPath, prefetch } from '$lib/api.js';
+  import { api, qs, errText, imgUrl, pickSize, seasonsPath, nextUpPath, episodesPaths, startSeason, itemPath, prefetch } from '$lib/api.js';
   import { yearOf } from '$lib/format.js';
   import { P, playEpisode, playItem } from '$lib/player.svelte.js';
-  import { S } from '$lib/nav.svelte.js';
+  import { S, openItem } from '$lib/nav.svelte.js';
   import { setPlayed } from '$lib/played.js';
   import { pickTrailer, findShowTrailer, openTrailer } from '$lib/trailer.js';
   import { toast } from '$lib/toast.svelte.js';
@@ -214,9 +217,20 @@
     }
   }
 
+  /* More Like This: asked once, after the seasons and the next-up episode
+   * are on their way; no Fields, as on the movie page (a poster Tile reads
+   * only what /Similar returns anyway). A failure leaves the rail out. */
+  let similar = $state.raw(/** @type {Jf.BaseItemDto[]} */ ([]));
+  function loadSimilar() {
+    /** @type {Promise<Jf.QueryResult>} */ (api('/Items/' + series.Id + '/Similar' + qs({ userId: cfg.userId, Limit: 12 })))
+      .then((r) => !dead && (similar = r.Items || []))
+      .catch(() => {});
+  }
+
   untrack(() => {
     loadSeasons();
     loadNext();
+    loadSimilar();
   });
 
   /* Detail re-read the series after the player closed: refresh the lists too */
@@ -702,6 +716,11 @@
   {/if}
 
   <CastRail {people} />
+  {#if similar.length}
+    <Rail title="More Like This">
+      {#each similar as s (s.Id)}<Tile item={s} onclick={() => openItem(s.Id, s.Type)} />{/each}
+    </Rail>
+  {/if}
 </main>
 <NavBar title={series.Name} {solid} />
 

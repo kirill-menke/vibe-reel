@@ -12,7 +12,7 @@
  * the player stays on its loading card — requests and UI state are asserted,
  * not frames. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootPhone, topRoute, openTab } from '../lib/phone.mjs';
+import { bootPhone, topRoute, openTab, tapIn } from '../lib/phone.mjs';
 import { sleep } from '../lib/page.mjs';
 import { until } from '../lib/player.mjs';
 import { TICKS } from '../server/seed.mjs';
@@ -195,6 +195,58 @@ test('phone detail: series page shows the start season’s episodes, season pill
   assert.equal(stop.body.ItemId, e1.Id);
   hold.remove();
   await detailSettled(page, nl.Name);
+});
+
+test('phone detail: a show’s page ends with More Like This under the cast; a tap on its tile pushes that show’s page, and a show with nothing similar has no rail', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  await bootPhone(t);
+  const nl = w.byName('Series', 'Northern Line');
+  const eo = w.byName('Series', 'Electric Orchard'); // shares Drama with Northern Line
+  const pk = w.byName('Series', 'Paper Kingdom'); // Comedy: no other show has it
+  const rail = () => page.eval(() => {
+    const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+    const el = top.querySelector('.rail[aria-label="More Like This"]');
+    if (!el) return null;
+    const before = el.previousElementSibling;
+    return {
+      heading: el.querySelector('.rail__title')?.textContent.trim(),
+      after: before?.getAttribute('aria-label') || before?.querySelector('h2')?.textContent.trim() || null,
+      tiles: [...el.querySelectorAll('.tile[role="button"]')].map((x) => {
+        const b = x.getBoundingClientRect();
+        return { name: x.getAttribute('aria-label'), w: b.width, h: b.height };
+      })
+    };
+  });
+
+  await openTab(page, 'Shows');
+  await page.waitFor(() => document.querySelectorAll('.screen.lib .lib__grid .tile[role="button"]').length >= 6, { what: 'shows grid', timeout: 10000 });
+  await tapTile(page, pk.Name);
+  await detailSettled(page, pk.Name);
+  const none = await until(() => srv.requests({ origin: 'jf', path: '/Items/' + pk.Id + '/Similar' })[0], '/Similar of Paper Kingdom', 8000);
+  assert.equal(none.status, 200);
+  await sleep(300);
+  assert.equal(await rail(), null, 'nothing similar: no rail');
+  await page.eval(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.iconbtn[aria-label^="Back"]').click());
+  await page.waitFor(() => !document.querySelector('.zoom-art') && [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1)?.querySelector('.lib__grid'), { what: 'back on the Shows grid', timeout: 10000 });
+  await sleep(300);
+
+  await tapTile(page, nl.Name);
+  const from = await detailSettled(page, nl.Name);
+  await page.waitFor(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.rail[aria-label="More Like This"] .tile'), { what: 'the More Like This rail', timeout: 10000 });
+  const v = await rail();
+  t.log(JSON.stringify(v));
+  assert.equal(v.heading, 'More Like This');
+  assert.deepEqual(v.tiles.map((x) => x.name), [eo.Name], 'the other show that shares a genre');
+  assert(/cast/i.test(v.after || ''), 'the rail follows the cast: ' + v.after);
+  assert(v.tiles[0].w >= 44 && v.tiles[0].h >= 44, 'the tile is a full touch target');
+  const sim = srv.requests({ origin: 'jf', path: '/Items/' + nl.Id + '/Similar' });
+  assert.equal(sim.length, 1, 'one /Similar request');
+  assert.equal(new URLSearchParams(sim[0].search).get('Fields'), null, 'no Fields');
+
+  await tapIn(page, '.rail[aria-label="More Like This"] .tile[role="button"]', new RegExp('^' + eo.Name + '$'));
+  const to = await detailSettled(page, eo.Name);
+  assert(to !== from, 'a new page on the stack, titled ' + eo.Name);
 });
 
 test('phone detail: a season the library lacks is the last, dim season pill; Get season 5 is a full-size button that sends POST /api/news/search and then reads Searching', { app: 'phone', timeout: 60000 }, async (t) => {

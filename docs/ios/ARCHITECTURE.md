@@ -53,6 +53,11 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   stands in place of the episode rows: an aired season offers *Get season N* (`getSeason`, the
   bell's states and Undo toast), an upcoming one says when it premieres and has no button. Once
   a grab is in the activity feed the queue-only pill of the same number takes over.
+- **More Like This on the show's page** (2026-11-27, phone and web): SeriesDetail ends, under
+  the cast, with the same rail as MovieDetail: up to 12 library shows from
+  `/Items/<seriesId>/Similar` (no Fields), asked once at mount beside the seasons and the
+  next-up episode. An empty answer or a failed request leaves the rail out; a tile opens that
+  show (`openItem`). Tests: `53-phone-detail`, `85-web-similar`.
 - **My library** (run/design.md §7, route `mylibrary`, `screens/MyLibrary.svelte` +
   `styles/mylibrary.css`, glue `lib/mylib.js`): what the signed-in user added and their quota
   (normal users: ≤ 10 movies + 10 series owned at once, server config) from reel-api
