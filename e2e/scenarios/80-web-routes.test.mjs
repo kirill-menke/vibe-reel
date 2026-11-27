@@ -27,22 +27,23 @@ test('web: signed-in boot paints Home through the web origin\'s /jf + /ml as "Vi
   assert.equal(st.title, 'VibeReel', 'Home tab title');
   assert.equal(st.modal, null, 'nothing over Home');
 
-  // the hero is one still title: Continue Watching's head, Resume + Details, no pager
+  // the hero is one still title: Continue Watching's head, Resume + Details + its ⋯, no pager;
+  // the rail under it shows the other titles in progress, not the hero's again
   const hero = await page.waitFor(() => {
     const h = document.querySelector('[data-route="home"]:not([hidden]) section[aria-label="Featured"]');
-    const cw = document.querySelector('[data-route="home"]:not([hidden]) section[aria-label="Continue Watching"] [aria-label^="Play "]');
+    const cw = [...document.querySelectorAll('[data-route="home"]:not([hidden]) section[aria-label="Continue Watching"] [aria-label^="Play "]')];
     const resume = [...(h?.querySelectorAll('button') || [])].find((b) => b.innerText.trim() === 'Resume');
-    if (!h || !cw || !resume || resume.disabled) return null;
+    if (!h || !cw.length || !resume || resume.disabled || !h.querySelector('[aria-haspopup="menu"]')) return null;
     return {
       h1s: [...h.querySelectorAll('h1')].map((e) => e.textContent.trim()),
       buttons: [...h.querySelectorAll('button, a[href]')].map((b) => b.getAttribute('aria-label') || b.innerText.trim()),
       roledesc: h.getAttribute('aria-roledescription'),
-      firstTile: cw.getAttribute('aria-label')
+      tiles: cw.filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label'))
     };
   }, { what: 'the Featured hero with an enabled Resume and the Continue Watching rail' });
   assert.deepEqual(hero.h1s, ['Northern Line'], 'one slide: one title in the hero');
-  assert.equal(hero.firstTile, 'Play Northern Line', 'the hero names the first Continue Watching tile');
-  assert.deepEqual(hero.buttons, ['Resume', 'Details'], 'Resume and Details only — no Pause, Previous, Next');
+  assert.deepEqual(hero.tiles, ['Play Northern Harbor', 'Play Paper Harbor'], 'the rail shows the other titles in progress, not the hero\'s');
+  assert.deepEqual(hero.buttons, ['Resume', 'Details', 'More actions for Northern Line'], 'Resume, Details and the title\'s menu — no Pause, Previous, Next');
   assert.equal(hero.roledesc, null, 'not announced as a carousel');
 
   // desktop emulation: a hovering fine pointer, no touch

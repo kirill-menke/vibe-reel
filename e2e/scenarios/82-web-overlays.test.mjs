@@ -109,6 +109,50 @@ test('web context menu: a right-click on a tile opens its menu (Open, Mark as wa
   assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written');
 });
 
+test('web Home hero: its ⋯ opens the menu of the title it resumes; Remove from Continue Watching makes the next title the hero, Undo brings the first back', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  await bootWeb(t);
+  await waitRoute(page, 'home', { h1: 'Northern Line', path: '/' });
+  const menuUp = () => page.waitFor(() => {
+    const m = [...document.querySelectorAll('[role="menu"]')].find((x) => x.checkVisibility());
+    return m && [...m.querySelectorAll('[role="menuitem"]')].length && true;
+  }, { what: 'a context menu', timeout: 5000 });
+  /* the Continue Watching tiles on show, and what has focus */
+  const home = () => page.eval(() => ({
+    tiles: [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label')),
+    focus: document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName
+  }));
+
+  await clickOn(page, 'button', /^More actions for Northern Line$/);
+  await menuUp();
+  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching'], 'the menu its tile had');
+  assert.equal(await page.eval(() => document.querySelector('[aria-label="More actions for Northern Line"]').getAttribute('aria-expanded')), 'true', 'the ⋯ says its menu is open');
+
+  // Esc: closed, focus back on the ⋯
+  await webKey(page, 'Escape');
+  await page.waitFor(() => ![...document.querySelectorAll('[role="menu"]')].some((x) => x.checkVisibility()), { what: 'the menu closed', timeout: 5000 });
+  assert.equal((await home()).focus, 'More actions for Northern Line', 'focus returns to the ⋯');
+
+  // from the keyboard: Enter on the ⋯, End → Remove
+  await webKey(page, 'Enter');
+  await menuUp();
+  await webKey(page, 'End');
+  await webKey(page, 'Enter');
+  await waitRoute(page, 'home', { h1: 'Northern Harbor', path: '/' });
+  const after = await page.waitFor(() => {
+    const tiles = [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label'));
+    const focus = document.activeElement?.getAttribute('aria-label');
+    return tiles.length === 1 && focus === 'More actions for Northern Harbor' && { tiles, focus };
+  }, { what: 'the rail without the new hero\'s title, focus on the new hero\'s ⋯', timeout: 5000 });
+  assert.deepEqual(after.tiles, ['Play Paper Harbor'], 'the rail shows what is left after the hero');
+
+  await clickOn(page, 'button', /^Undo$/, { scope: 'doc' });
+  await waitRoute(page, 'home', { h1: 'Northern Line', path: '/' });
+  await page.waitFor(() => [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).length === 2, { what: 'the rail as before', timeout: 5000 });
+  assert.deepEqual((await home()).tiles, ['Play Northern Harbor', 'Play Paper Harbor'], 'as before the removal');
+  assert.deepEqual(writes(srv).map((e) => e.method + ' ' + e.path), [], 'nothing written to the server');
+});
+
 test('web trailer: Trailer on a movie plays the fixture through MSE in the player (titled "… · Trailer"); Esc closes it back onto the page; nothing reaches Jellyfin\'s play reports', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;

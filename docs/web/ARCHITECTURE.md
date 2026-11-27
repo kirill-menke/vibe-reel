@@ -39,7 +39,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 - **Shared markup can't grow.** A new element, attribute or `{#if __WEB__}` block in a phone
   component compiles into the phone bundle even when false. Web-only DOM work therefore
   lives in web-only modules started from `main.js` (MutationObserver / event delegation:
-  `tiletips.js`, `ctxmenu.js` + `ctxmore.js`, `roving.js`,
+  `tiletips.js`, `ctxmenu.js` + `ctxmore.js` + `heromore.js`, `roving.js`,
   `pagesa11y.js`), in web variants swapped in by REDIRECTS, and in `__PHONE__ && __WEB__`
   branches of component *scripts*. A shared phone screen may import a web-only module by
   relative path for such a branch; Rollup drops it from the phone bundle only if the module
@@ -239,7 +239,7 @@ opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from
 - **The ⋯:** on tiles a glass button at the art's top-right, shown on hover / focus-within,
   `tabindex=-1` (the tile advertises Shift+F10 in `aria-keyshortcuts` and its description);
   on episode rows a permanent Tab stop (the keyboard path to a pending row's Cancel); after
-  the season pills, one for the selected season.
+  the season pills, one for the selected season; in Home's hero, one after Details (below).
 - **Tiles** that open a page are `role=link` (Continue Watching / Next Up play, and stay
   buttons); `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
@@ -270,13 +270,21 @@ opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from
 - Library / Chart / Search empty and error states sit in the page flow, below the chips.
   Search has no iOS Cancel (Esc does it) and Enter keeps the cursor in the field.
 
-## Home hero (`styles/home.css`)
+## Home hero (`styles/home.css`, `lib/heromore.js`)
 
 - One still title: Home.svelte's `slides` keeps only its head on the web (the first
   Continue Watching item, else a newly added unwatched title), so there is no auto-advance,
   no drag, no dots and no Pause/Previous/Next. Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
+- The hero's title is not repeated below it: home.css leaves the first Continue Watching
+  cell undrawn (it is the hero whenever something is in progress) and the whole rail when
+  that was the only one; the web Rail's ← → skip a cell that isn't drawn. The tile's menu
+  moved to the hero: `heromore.js` appends a glass ⋯ after Details while the hero resumes a
+  title (a Tab stop, "More actions for <title>") and takes a right-click / Shift+F10 on
+  the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
+  effect in Home.svelte opens the `cw` menu for `slides[0]`. After Remove from Continue
+  Watching the next title in progress is the hero and focus lands on its ⋯.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
   needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.

@@ -141,7 +141,7 @@ function returnTarget(o) {
 
 /** The source's list and place in it, for a neighbour when an item removes it. @param {HTMLElement} src */
 function peersOf(src) {
-  const list = src.parentElement?.closest('.rail__track, .grid, .episodes, .pills, .notifs') || null;
+  const list = src.parentElement?.closest('.rail__track, .grid, .episodes, .pills, .notifs, .homehero') || null;
   const sel = src.classList.contains('ctxmore') ? '.ctxmore' : src.classList[0] ? '.' + src.classList[0] : src.tagName;
   const idx = list ? [...list.querySelectorAll(sel)].indexOf(src) : -1;
   return { list, sel, idx };

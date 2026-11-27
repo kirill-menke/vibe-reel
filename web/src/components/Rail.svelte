@@ -65,10 +65,12 @@
   /* A cell's own stop: the track's child itself when it takes focus (a cast
    * member's button), else the first focusable inside it (Home and Search wrap
    * a tile in a .home__cell). A nested control — the quick-add "+", the ⋯ —
-   * comes after its tile in the cell and is never the cell's stop. */
+   * comes after its tile in the cell and is never the cell's stop. A cell that
+   * isn't drawn (Continue Watching's first, which is Home's hero) has none. */
   const STOP = 'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])';
   /** @param {Element | undefined} cell @returns {HTMLElement | null} */
-  const stopOf = (cell) => /** @type {HTMLElement | null} */ (!cell ? null : cell.matches(STOP) ? cell : cell.querySelector(STOP));
+  const stopOf = (cell) =>
+    /** @type {HTMLElement | null} */ (!cell || (cell.checkVisibility && !cell.checkVisibility()) ? null : cell.matches(STOP) ? cell : cell.querySelector(STOP));
   /** the target's cell when the target is that cell's stop @param {EventTarget | null} t */
   function cellOf(t) {
     const tr = track;

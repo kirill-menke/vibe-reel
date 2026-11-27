@@ -15,6 +15,7 @@
  *     "Cancel download…".
  *   - season pills: one button after the pills, for the selected season
  *     ("More actions for Season 2"), hidden when that season has no menu.
+ *   - Home's hero: a glass round after Details, a Tab stop (heromore.js).
  *
  * Tile semantics (C-06), on every tile:
  *   - a tile that opens a page is a link (role=link); Continue Watching / Next
@@ -91,8 +92,8 @@ export function describeTile(node) {
   else node.removeAttribute('aria-describedby');
 }
 
-/** @param {'tile' | 'episode' | 'season'} kind @param {boolean} tabbable */
-function makeButton(kind, tabbable) {
+/** @param {'tile' | 'episode' | 'season' | 'hero'} kind @param {boolean} tabbable */
+export function makeButton(kind, tabbable) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'ctxmore ctxmore--' + kind;

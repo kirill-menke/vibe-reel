@@ -745,6 +745,20 @@
     ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item) };
   }
 
+  /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes */
+  if (__PHONE__ && __WEB__) {
+    $effect(() => {
+      const p = page;
+      if (!p) return;
+      const open = (/** @type {Event} */ e) => {
+        const s = slides[0];
+        if (s?.kind === 'cw') openMenu('cw', s.it, /** @type {CustomEvent<VR.LongPressDetail>} */ (e).detail);
+      };
+      p.addEventListener('vr-heromenu', open);
+      return () => p.removeEventListener('vr-heromenu', open);
+    });
+  }
+
   /* ------------------------------------------------ downloads / lookup ---- */
   /** @param {Jf.BaseItemDto} item */
   function libDownload(item) {

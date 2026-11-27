@@ -69,6 +69,14 @@
 .detail__pills:has(> .ctxmore) > .pills { flex: 0 1 auto; min-width: 0; padding-right: var(--s-2); }
 .detail__pills > .ctxmore--season { margin-right: var(--gutter); color: var(--text-dim); background: var(--surface-2); }
 
+/* Home's hero: a glass round as tall as the Details pill before it */
+.hero__actions > .ctxmore--hero {
+  width: var(--btn-h); height: var(--btn-h);
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  transition: background-color var(--dur-fast) linear;
+}
+
 /* hover: web.css §5 (a tile's glass ⋯ takes the over-media tint, the
    others the plain one) */
 .ctxmore[aria-expanded="true"] { color: var(--text); }
