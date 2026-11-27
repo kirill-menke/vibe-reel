@@ -276,13 +276,18 @@ is not wired on the web): a click of any length stays a click.
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its
   `role=alert` is removed, so Retry doesn't chatter); Search's count goes through the polite
-  one, and Search keeps an h1 while results show.
+  one, and Search's h1 is a visually hidden one (the page shows no title).
 - `gridkeys-slices.js`: long Library and Chart grids mount in idle-time slices (≤ 8 ms) plus
   a frame slice only when the viewport nears the end, instead of a slice every frame. A cold
   first page waits ≤ 1 s for the activity feed's first answer, so downloading titles are in
   the first paint (no grid-wide shift when the pending tile lands).
 - Library / Chart / Search empty and error states sit in the page flow, below the chips.
-  Search has no iOS Cancel (Esc does it) and Enter keeps the cursor in the field.
+- Search has one layout: `Search.svelte`'s `searching` is always true under `__WEB__`, so
+  the field is the sticky head of the page under the navigation, with the charts or the
+  results below it, and there is no large title. Focus, blur, Esc and Tab move nothing
+  (the phone's search mode and its `morph()` animation don't run). No iOS Cancel; Esc
+  clears the query, or on an empty field hands focus to the page; Enter keeps the cursor
+  in the field. `e2e/scenarios/87-web-search.test.mjs` holds the positions.
 
 ## Home hero (`styles/home.css`, `lib/heromore.js`)
 

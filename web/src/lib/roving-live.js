@@ -12,9 +12,9 @@
  *   search   "22 results" / "Searching…" / "No results for “x”" were a
  *            polite region rendered together with its first text; they go
  *            through the polite region instead, which exists from the start.
- *            While searching, the Search page has lost its "Search" title
- *            (the phone's search mode slides it away): a visually hidden h1
- *            stands in, and the result count is the results' heading (h2).
+ *            The Search page has no visible title on the web (the field
+ *            heads the page): a visually hidden h1 names it, and the result
+ *            count is the results' heading (h2).
  *   Home     the phone's hero has an h1 per slide — the page's only h1, and
  *            a different one every few seconds. A visually hidden h1 "Home"
  *            names the page for good, and the slide titles count as h2s. */
@@ -77,15 +77,13 @@ export function syncLive() {
     count.setAttribute('role', 'heading');
     count.setAttribute('aria-level', '2');
   }
-  // the stand-in title, first in the page, while the real one is away
+  // the page's title, first in it: Search shows none on the web
   if (!searchH1 || searchH1.parentElement !== main) {
     searchH1 = document.createElement('h1');
     searchH1.className = 'sr-only';
     searchH1.textContent = 'Search';
     main.prepend(searchH1);
   }
-  const hasTitle = [...main.querySelectorAll('h1')].some((h) => h !== searchH1);
-  if (searchH1.hidden !== hasTitle) searchH1.hidden = hasTitle;
 
   const state = main.querySelector(':scope > .state');
   const msg = count?.textContent?.trim() || (state && !state.classList.contains('state--error') ? cardText(state) : '');

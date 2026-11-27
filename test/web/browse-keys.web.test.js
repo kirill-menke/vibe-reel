@@ -242,7 +242,7 @@ describe('live regions (roving-live.js)', () => {
     expect(alert.textContent).toBe('Couldn’t load movies. The server had a problem (HTTP 500)');
   });
 
-  it('Search: a stand-in h1, the count as the results heading, said politely', async () => {
+  it('Search: a hidden h1 names the page, the count is the results heading, said politely', async () => {
     document.body.innerHTML =
       '<div class="route" data-route="search"><main class="screen srch"><form class="search"></form><p class="search__count" aria-live="polite">3 results</p><div class="grid srch__grid"></div></main></div>';
     await frame();
@@ -252,6 +252,7 @@ describe('live regions (roving-live.js)', () => {
     const h1 = main.firstElementChild;
     expect(h1.tagName).toBe('H1');
     expect(h1.textContent).toBe('Search');
+    expect(h1.className).toBe('sr-only');
     expect(h1.hidden).toBe(false);
     const count = main.querySelector('.search__count');
     expect(count.hasAttribute('aria-live')).toBe(false);
@@ -259,12 +260,5 @@ describe('live regions (roving-live.js)', () => {
     expect(count.getAttribute('aria-level')).toBe('2');
     const polite = document.querySelector('.wlive[aria-live="polite"]');
     expect(polite.textContent).toBe('3 results');
-    // the real title back: the stand-in hides
-    const real = document.createElement('h1');
-    real.textContent = 'Search';
-    main.querySelector('form').before(real);
-    await frame();
-    await frame();
-    expect(h1.hidden).toBe(true);
   });
 });

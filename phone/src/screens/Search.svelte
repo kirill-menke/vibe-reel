@@ -47,7 +47,9 @@
   let dead = false;
 
   const q = $derived(term.trim());
-  const searching = $derived(engaged || !!term);
+  // the web has no search mode to enter or leave: the field heads the page,
+  // and focus moves nothing
+  const searching = $derived(__WEB__ || engaged || !!term);
 
   /* ---- the lookup (exactly the TV's: debounce, seq, an AbortController per
    * lookup so superseded ones free their connection) ---- */
@@ -193,7 +195,7 @@
   let running = [];
   /** @param {() => void} fn @param {number | null} [restoreY] */
   function morph(fn, restoreY) {
-    if (morphing || !el || !formEl || !fieldEl || !active || reducedMotion()) {
+    if (__WEB__ || morphing || !el || !formEl || !fieldEl || !active || reducedMotion()) {
       fn();
       return;
     }
