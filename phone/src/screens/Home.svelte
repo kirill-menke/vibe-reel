@@ -65,7 +65,8 @@
   /* ------------------------------------------------------------ data ---- */
   const uid = cfg.userId;
   const IMG = 'Primary,Backdrop,Thumb';
-  const LATEST_FIELDS = 'Genres,ProductionYear,PremiereDate,ProviderIds,RunTimeTicks,Overview';
+  // what a Recently Added tile and a "new" hero slide show; no Overview: nothing here prints one
+  const LATEST_FIELDS = 'Genres,ProductionYear,PremiereDate,ProviderIds,RunTimeTicks';
   const U = {
     resume: '/UserItems/Resume' + qs({ userId: uid, Limit: 16, MediaTypes: 'Video', Fields: ITEM_FIELDS, EnableImageTypes: IMG }),
     nextup:

@@ -325,7 +325,10 @@ scroll ~1 % dropped frames, no leaks over repeated tab/detail cycles. Rules that
 - **Fields** — phone tiles don't read `MediaSources` (~11 KB/movie): Library's `listPath` asks
   `UserData,ProductionYear,PremiereDate,ProviderIds` + `EnableImageTypes=Primary&ImageTypeLimit=1`
   (126 movies 1.3 MB → 0.11 MB), `/Similar` sends no Fields (19.8 → 4.1 KB), Person only
-  `People`, digested to `role` on arrival. Don't use `GRID_FIELDS` for phone tiles.
+  `People`, digested to `role` on arrival. Don't use `GRID_FIELDS` for phone tiles. Home's two
+  Recently Added requests (`LATEST_FIELDS`) carry no `Overview`: nothing on Home prints one
+  (−10 % of both answers against the e2e fake's one-line overviews; the play-state rails keep
+  `ITEM_FIELDS`, a tap plays from that item).
 - **`R.playerClosed`** isn't bumped for a trailer close (`R.playerQuiet`, kept by
   `lib/playclose.svelte.js`). Listeners mark themselves stale and refresh when showing (Detail's
   pattern); Library adds a 5-min re-read on return for what freshness can't see (an older title

@@ -290,6 +290,22 @@ describe('Home and its snapshot', () => {
     expect(m.snap.homeSnap.shown).toBe(true);
   });
 
+  it('Recently Added asks only for what its tiles and hero slides show: no Overview, no MediaSources', async () => {
+    await setup();
+    await mountScreen('Home', { active: true });
+    await clock.tick(500);
+    const fields = (c) => new URLSearchParams(c.query).get('Fields').split(',');
+    const asked = [...latest('Movie'), ...latest('Series')].map(fields);
+    expect(asked).toHaveLength(2);
+    for (const f of asked) {
+      expect(f).toEqual(expect.arrayContaining(['Genres', 'ProviderIds']));
+      expect(f).not.toContain('Overview');
+      expect(f).not.toContain('MediaSources');
+    }
+    // the play-state rails keep both: a tap plays from the item, and the player prints its overview
+    expect(fields(reqs('/UserItems/Resume')[0])).toEqual(expect.arrayContaining(['Overview', 'MediaSources']));
+  });
+
   it('next start: painted from the snapshot in the mount itself, before any answer; a Continue Watching tap waits for the live item', async () => {
     // session 1: a live load writes the snapshot
     await setup();
