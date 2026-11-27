@@ -264,9 +264,34 @@ describe('the title the hero resumes shows once', () => {
     body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   });
 
+  it('nothing in progress: the hero is the next episode, it is no Next Up tile, and a hold opens that tile’s menu', async () => {
+    await setup();
+    srv.resume = [];
+    srv.nextup.push(episode({ Id: 'nu2', Name: 'Live Next Two', SeriesId: 'ls1' })); // of a newly added show
+    const target = await loaded('Home', { active: true });
+    const slides = [...target.querySelectorAll('.homehero__body')].map((b) => b.querySelector('.hero__eyebrow').textContent + ': ' + b.querySelector('.hero__meta').textContent);
+    expect(slides[0]).toBe('Next episode: Live Next One');
+    expect(slides.slice(1).every((s) => s.startsWith('New in your library: '))).toBe(true);
+    const body = target.querySelector('.homehero__body:not([inert])');
+    expect(body.querySelector('[role="progressbar"]')).toBe(null);
+    expect([...body.querySelectorAll('.hero__actions button')].map((b) => b.textContent.trim())).toEqual(['Play', 'Details']);
+    expect([...target.querySelectorAll('[data-cell^="nextup-"]')].map((c) => c.dataset.cell)).toEqual(['nextup-nu2']);
+    expect(cwCells(target)).toEqual([]);
+
+    const down = new Event('pointerdown', { bubbles: true });
+    Object.assign(down, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 400 });
+    body.querySelector('.hero__title').dispatchEvent(down);
+    await clock.tick(600);
+    m.svelte.flushSync();
+    expect([...document.querySelectorAll('.ctx [role="menuitem"]')].map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Next Up']);
+    body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+  });
+
   it('a "new" slide has no menu', async () => {
     await setup();
     srv.resume = [];
+    srv.nextup = [];
+    net.on('GET', /\/Shows\/ls1\/Episodes/, () => ({ Items: [] })); // the new show's first episode, looked up for Play
     const target = await loaded('Home', { active: true });
     expect(liveTitle(target)).toEqual(['Latest Show One']);
     const down = new Event('pointerdown', { bubbles: true });

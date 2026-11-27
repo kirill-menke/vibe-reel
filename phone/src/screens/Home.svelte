@@ -110,9 +110,16 @@
       paintWeb(r, all, hidden);
       return;
     }
-    resume = keep(resume, all.filter((i) => !hidden.cw(i)));
+    const cw = all.filter((i) => !hidden.cw(i));
     const watching = new Set(all.map((i) => i.SeriesId).filter(Boolean));
-    nextUp = keep(nextUp, (r.nextup?.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i)));
+    const next = (r.nextup?.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i));
+    /* nothing in progress: the first next episode is the hero's (`slides`,
+     * kind 'next'), not a tile of Next Up. It rides in `resume`, marked by
+     * `nextIds` as on the web, and the rail leaves the hero's title out. */
+    const lead = cw.length ? [] : next.slice(0, 1);
+    nextIds = new Set(lead.map((i) => i.Id));
+    resume = keep(resume, cw.concat(lead));
+    nextUp = keep(nextUp, lead.length ? next.slice(1) : next);
     movies = keep(movies, arr(r.movies));
     shows = keep(shows, arr(r.shows));
   }
@@ -120,7 +127,8 @@
    * with" — the titles in progress (the first one is the hero), then the next
    * episodes of the other shows being watched. `nextUp` stays empty, so the
    * markup draws no second rail; `nextIds` says which cells of the one rail
-   * are next episodes (no progress, their own caption, hidden per series). */
+   * are next episodes (no progress, their own caption, hidden per series).
+   * On the phone it holds at most the one episode the hero plays next. */
   /** @type {Set<string | undefined>} */
   let nextIds = new Set();
   /** @param {VR.HomeRaw} r @param {Jf.BaseItemDto[]} all @param {ReturnType<typeof hiddenFilter>} hidden */
@@ -514,19 +522,21 @@
   /* ------------------------------------------------------------ hero ---- */
   /* The latest title in progress first (it is not in the rail below: `rail`),
    * then what's new in the library, five in all. A new series plays its next
-   * (first) episode, resolved ahead. The web shows the first one only,
-   * standing still: no paging, no motion; with nothing in progress it is the
-   * first next episode of its rail (kind 'next'), and a new title only when
-   * there is none either. */
+   * (first) episode, resolved ahead. With nothing in progress the first one
+   * is the next episode of the show watched last (kind 'next'), and a new
+   * title only when there is none either. The web shows the first one only,
+   * standing still: no paging, no motion. */
   const slides = $derived.by(() => {
     /** @type {VR.HomeSlide[]} */
     const out = [];
     // nothing in progress comes again as "new": the rail has it (by show:
-    // a new slide of a series plays the episode the rail offers)
+    // a new slide of a series plays the episode the rail offers), and
+    // neither does the show of the phone's next episode
     const have = new Set();
     for (const it of resume) {
-      if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) {
+      if (nextIds.has(it.Id)) {
         if (!out.length) out.push({ it, kind: 'next' });
+        if (!__WEB__) have.add(it.SeriesId);
         break;
       }
       if (!out.length) out.push({ it, kind: 'cw' });
@@ -755,13 +765,28 @@
 
   /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail */
   function openMenu(kind, item, detail) {
-    if (__PHONE__ && __WEB__ && kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
+    if (kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
     ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item) };
   }
   /* phone: a long press on the hero's text opens the menu of the title it
-   * resumes, the one its tile would have. The web's is the hero's ⋯ below. */
+   * resumes or plays next, the one its tile would have. The web's is the
+   * hero's ⋯ below. The shared markup holds the press to 'cw' slides; what
+   * counts is read at the press: every slide but a new arrival takes it. */
   /** @type {import('svelte/action').Action<HTMLElement, VR.LongPressOptions>} */
-  const heroPress = __WEB__ ? () => {} : longpress;
+  const heroPress = __WEB__
+    ? () => {}
+    : (node, o) => {
+        const arm = () => a.update?.({ ...o, disabled: slides[Number(node.dataset.i)]?.kind === 'new' });
+        node.addEventListener('pointerdown', arm); // before longpress's own listener
+        const a = longpress(node, o);
+        return {
+          update: (n) => void (o = n),
+          destroy() {
+            node.removeEventListener('pointerdown', arm);
+            a.destroy?.();
+          }
+        };
+      };
 
   if (__PHONE__ && __WEB__) {
     /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes or plays next */

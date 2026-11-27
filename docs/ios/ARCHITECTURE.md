@@ -300,8 +300,11 @@ semantics:
   second context menu with a disabled caption row: a menu chooses, an action sheet confirms.
 - Home shows the title to resume once: the hero's first slide is the latest title in progress
   (one `cw` slide, then up to four new arrivals, none of them a title in progress), and
-  Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). That
-  title's tile menu opens with a hold on the hero's text (`heroPress`; `.holding` dims the
+  Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). With
+  nothing in progress the first slide is the first Next Up episode instead (kind `next`: "Next
+  episode", Play, no bar); `paint` takes it out of Next Up and its show is no new arrival's
+  slide. That title's tile menu opens with a hold on the hero's text (`heroPress`, which
+  re-arms the long press at each touch for every slide but a new arrival; `.holding` dims the
   text, home.css). The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on
   the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
