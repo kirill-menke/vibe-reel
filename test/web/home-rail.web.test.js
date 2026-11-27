@@ -1,12 +1,13 @@
 /* Home on the web: one Continue Watching rail (Home.svelte's paintWeb). The
  * titles in progress come first, the next episodes of the other shows being
  * watched (/Shows/NextUp) after them; there is no Next Up rail. The hero is
- * the first title in progress, which the rail leaves out (Home.svelte's
- * `rail`) — a next episode is never the hero.
+ * the first title in progress, else the first next episode, and the rail
+ * leaves the hero's item out (Home.svelte's `rail`); a newly added title is
+ * the hero only when there is neither.
  *
  * Home.svelte is mounted in the web build against a fake Jellyfin
  * (mockFetch), as test/phone/home.freshness.test.js mounts the phone's. */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { freshImport } from '../helpers/modules.js';
 import { mockFetch } from '../helpers/fetch.js';
 import { useClock } from '../helpers/time.js';
@@ -45,6 +46,7 @@ async function home({ resume = [], nextup = [], storage = {} }) {
   net.on('GET', (/** @type {any} */ req) => req.path === '/Items', (/** @type {any} */ req) => ({ Items: [{ Id: 'top-' + param(req, 'IncludeItemTypes') }], TotalRecordCount: 1 }));
   net.on('GET', '/UserItems/Resume', () => ({ Items: resume, TotalRecordCount: resume.length }));
   net.on('GET', '/Shows/NextUp', () => ({ Items: nextup, TotalRecordCount: nextup.length }));
+  net.on('GET', (/** @type {any} */ req) => /^\/Shows\/[^/]+\/Episodes$/.test(req.path), () => ({ Items: [], TotalRecordCount: 0 }));
   net.on('GET', '/Items/Latest', (/** @type {any} */ req) => (param(req, 'IncludeItemTypes') === 'Movie' ? latestMovies : latestShows));
   net.on('GET', /\/api\/trending\?type=/, []);
   net.on('GET', (/** @type {any} */ req) => /^\/Items\/[^/]+$/.test(req.path) && req.path !== '/Items/Latest', (/** @type {any} */ req) => [...latestMovies, ...latestShows].find((i) => i.Id === req.path.split('/')[2]) || net.status(404));
@@ -96,7 +98,7 @@ describe('web Home: one Continue Watching rail', () => {
     expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
   });
 
-  it('with nothing in progress the next episodes are the rail, all of them drawn, and the hero is a new title to Play', async () => {
+  it('with nothing in progress the first next episode is the hero to Play, with its number and length and no progress bar; the rail holds the others', async () => {
     const t = await home({
       nextup: [
         episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
@@ -104,10 +106,42 @@ describe('web Home: one Continue Watching rail', () => {
       ]
     });
     expect(rails(t)[0]).toBe('Continue Watching');
-    expect(cells(t)).toEqual([
-      { cell: 'cw-nu1', name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false },
-      { cell: 'cw-nu3', name: 'Play Show C', sub: 'S2 · E1 · 45m', bar: false }
-    ]);
+    expect(cells(t)).toEqual([{ cell: 'cw-nu3', name: 'Play Show C', sub: 'S2 · E1 · 45m', bar: false }]);
+    expect(heroText(t)).toEqual({ eyebrow: 'Next episode', title: 'Show B', button: 'Play' });
+    expect(t.querySelector('.hero__meta')?.textContent).toBe('The Next One');
+    expect(t.querySelector('.hero__progress')?.textContent?.trim()).toBe('S1 · E4 · 45 min');
+    expect(t.querySelector('.hero__progress .progress, .hero__progress [role="progressbar"]')).toBe(null);
+  });
+
+  it('the hero’s menu on a next episode is the rail’s; Remove from Continue Watching makes the following next episode the hero', async () => {
+    const t = await home({
+      nextup: [
+        episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
+        episode({ Id: 'nu3', Name: 'Another Next', SeriesId: 'sc', SeriesName: 'Show C', IndexNumber: 1 }),
+        episode({ Id: 'nu4', Name: 'A Third', SeriesId: 'sd', SeriesName: 'Show D', IndexNumber: 2 })
+      ]
+    });
+    const body = /** @type {HTMLElement} */ (t.querySelector('.hero__body'));
+    body.dispatchEvent(new CustomEvent('vr-heromenu', { bubbles: true, detail: { x: 0, y: 0, rect: body.getBoundingClientRect(), node: body } }));
+    m.svelte.flushSync();
+    const items = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[role="menuitem"]')]);
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching']);
+    // the cells that leave slide out: let each animation end at once (happy-dom never ends one)
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (/** @type {any[]} */ ...a) {
+      const an = animate.apply(/** @type {any} */ (this), /** @type {any} */ (a));
+      queueMicrotask(() => an.finish());
+      return an;
+    });
+    items[3].click();
+    await vi.advanceTimersByTimeAsync(1000);
+    m.svelte.flushSync();
+    expect(heroText(t)).toEqual({ eyebrow: 'Next episode', title: 'Show C', button: 'Play' });
+    expect(cells(t).map((c) => c.cell)).toEqual(['cw-nu4']);
+  });
+
+  it('with nothing in progress and no next episode the hero is a new title to Play, without the ⋯’s row', async () => {
+    const t = await home({});
     expect(heroText(t)).toEqual({ eyebrow: 'New in your library', title: 'Latest Show One', button: 'Play' });
     expect(t.querySelector('.hero__progress')).toBe(null);
   });

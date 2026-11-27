@@ -287,15 +287,17 @@ is not wired on the web): a click of any length stays a click.
 ## Home hero (`styles/home.css`, `lib/heromore.js`)
 
 - One still title: Home.svelte's `slides` keeps only its head on the web (the first
-  Continue Watching item, else a newly added unwatched title), so there is no auto-advance,
-  no drag, no dots and no Pause/Previous/Next. Resume/Play and Details are its controls;
+  Continue Watching item, else the first next episode, else a newly added unwatched
+  title), so there is no auto-advance, no drag, no dots and no Pause/Previous/Next.
+  Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
 - The hero's title is not repeated below it: Home.svelte's `rail` (shared with the phone) is
-  `resume` without the item of the hero's `cw` slide, so that title has no cell, and the
-  rail is not there at all when it was the only one. The tile's menu
+  `resume` without the item of the hero's `cw` or `next` slide, so that title has no cell,
+  and the rail is not there at all when it was the only one. The tile's menu
   moved to the hero: `heromore.js` appends a glass ⋯ after Details while the hero resumes a
-  title (a Tab stop, "More actions for <title>") and takes a right-click / Shift+F10 on
+  title or plays a next episode (the markup's `.hero__progress` row; a Tab stop, "More
+  actions for <title>") and takes a right-click / Shift+F10 on
   the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
   effect in Home.svelte opens the `cw` menu for `slides[0]`. After Remove from Continue
   Watching the next title in progress is the hero (its cell shrinks out of the rail) and
@@ -306,8 +308,15 @@ is not wired on the web): a click of any length stays a click.
   in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode
   has no progress bar, the caption "S1 · E4 · 45m" and the same menu, whose "Remove from
   Continue Watching" hides it until the show's next episode is another one
-  (`hideFromHome('nextup')`). It is never the hero: with nothing in progress the hero is
-  a newly added title and the rail starts with the next episodes.
+  (`hideFromHome('nextup')`).
+- With nothing in progress the hero is the first next episode (slide kind `next`, made only
+  inside `__PHONE__ && __WEB__`): /Shows/NextUp puts the show watched last first. Eyebrow
+  "Next episode", the show's name, the episode's name, "S1 · E4 · 45 min" in the
+  `.hero__progress` row without a bar, Play (the `cw` path: `playFromHome`), Details and
+  the ⋯ with the next episode's menu; Remove from Continue Watching or Mark as watched
+  hands the hero to the following next episode. A newly added title is the hero only when
+  there is neither a title in progress nor a next episode. The phone never makes this
+  slide: its hero keeps resume, then new arrivals, and its own Next Up rail.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
   needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.

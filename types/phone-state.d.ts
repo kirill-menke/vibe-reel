@@ -514,9 +514,9 @@ declare namespace VR {
     shows?: HomeRailAnswer | null;
   }
 
-  /** Home.svelte hero slide: an in-progress item ('cw') or something new in the library ('new'). */
+  /** Home.svelte hero slide: an in-progress item ('cw'), on the web the next episode when nothing is in progress ('next'), or something new in the library ('new'). */
   interface HomeSlide {
     it: Jf.BaseItemDto;
-    kind: string;
+    kind: 'cw' | 'next' | 'new';
   }
 }

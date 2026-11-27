@@ -503,6 +503,7 @@
   const cwTileSub = (/** @type {Jf.BaseItemDto} */ it) =>
     __PHONE__ && __WEB__ && nextIds.has(it.Id) ? nuTileSub(it) : isEp(it) ? join(se(it), leftShort(it)) : leftShort(it) || String(yearOf(it) || '');
   const nuTileSub = (/** @type {Jf.BaseItemDto} */ it) => join(se(it), it.RunTimeTicks ? short(ticksToSec(it.RunTimeTicks)) : '');
+  const nextSub = (/** @type {Jf.BaseItemDto} */ it) => join(se(it), it.RunTimeTicks ? dur(ticksToSec(it.RunTimeTicks)) : '');
   const titleOf = (/** @type {Jf.BaseItemDto} */ it) => (isEp(it) ? it.SeriesName || it.Name : it.Name);
   const genreLine = (/** @type {Jf.BaseItemDto} */ it) => join(String(yearOf(it) || ''), it.Genres?.[0]);
   const thumbOf = (/** @type {Jf.BaseItemDto} */ it) => imgUrl(it, 'Thumb', { w: 760 }) || imgUrl(it, 'Backdrop', { w: 760 }) || imgUrl(it, 'Primary', { w: 760 });
@@ -514,8 +515,9 @@
   /* The latest title in progress first (it is not in the rail below: `rail`),
    * then what's new in the library, five in all. A new series plays its next
    * (first) episode, resolved ahead. The web shows the first one only,
-   * standing still: no paging, no motion; the next episodes at the end of
-   * its rail are never the hero. */
+   * standing still: no paging, no motion; with nothing in progress it is the
+   * first next episode of its rail (kind 'next'), and a new title only when
+   * there is none either. */
   const slides = $derived.by(() => {
     /** @type {VR.HomeSlide[]} */
     const out = [];
@@ -523,7 +525,10 @@
     // a new slide of a series plays the episode the rail offers)
     const have = new Set();
     for (const it of resume) {
-      if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) break;
+      if (__PHONE__ && __WEB__ && nextIds.has(it.Id)) {
+        if (!out.length) out.push({ it, kind: 'next' });
+        break;
+      }
       if (!out.length) out.push({ it, kind: 'cw' });
       have.add(it.SeriesId || it.Id);
     }
@@ -544,9 +549,9 @@
     if (__PHONE__ && __WEB__) return out.slice(0, 1);
     return out;
   });
-  /* Continue Watching without the title the hero resumes: it shows once.
-   * By id, not by place: the hero's is the first one that isn't hidden. */
-  const heroId = $derived(slides[0]?.kind === 'cw' ? slides[0].it.Id : null);
+  /* Continue Watching without the title the hero resumes or plays next: it
+   * shows once. By id, not by place: the hero's is the first one that isn't hidden. */
+  const heroId = $derived(slides[0] && slides[0].kind !== 'new' ? slides[0].it.Id : null);
   const rail = $derived(heroId ? resume.filter((i) => i.Id !== heroId) : resume);
 
   let cur = $state(0);
@@ -651,7 +656,7 @@
   /** @param {VR.HomeSlide} s */
   async function heroPlay(s) {
     if (conn.offline) return;
-    if (s.kind === 'cw') {
+    if (s.kind !== 'new') {
       // the live copy (lastRaw's): a kept slide item may be an older object
       if (!stale) return playLive(s.it, (x) => playFromHome(x, 'hero'));
       heroWait = s.it.Id; // the Resume spinner while the live item lands
@@ -759,13 +764,13 @@
   const heroPress = __WEB__ ? () => {} : longpress;
 
   if (__PHONE__ && __WEB__) {
-    /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes */
+    /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes or plays next */
     $effect(() => {
       const p = page;
       if (!p) return;
       const open = (/** @type {Event} */ e) => {
         const s = slides[0];
-        if (s?.kind === 'cw') openMenu('cw', s.it, /** @type {CustomEvent<VR.LongPressDetail>} */ (e).detail);
+        if (s && s.kind !== 'new') openMenu('cw', s.it, /** @type {CustomEvent<VR.LongPressDetail>} */ (e).detail);
       };
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
@@ -879,13 +884,15 @@
             inert={!on || undefined}
             use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d), disabled: s.kind !== 'cw' }}
           >
-            <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : 'New in your library'}</p>
+            <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : s.kind === 'next' ? 'Next episode' : 'New in your library'}</p>
             <h1 class="hero__title">{titleOf(it)}</h1>
             <p class="hero__meta">{isEp(it) ? it.Name : genreLine(it) || ' '}</p>
             {#if s.kind === 'cw'}
               <div class="hero__progress">
                 <ProgressBar p={pct(it)} /><span>{cwSub(it)}</span>
               </div>
+            {:else if s.kind === 'next'}
+              <div class="hero__progress"><span>{nextSub(it)}</span></div>
             {/if}
             <div class="hero__actions">
               <Button

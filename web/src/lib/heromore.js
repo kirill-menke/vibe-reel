@@ -1,10 +1,12 @@
-/* The ⋯ of Home's hero. On the web the hero is the first title in progress
- * and the Continue Watching rail leaves that title out (styles/home.css), so
- * its tile's menu — Play from beginning, Go to show, Mark as watched, Remove
- * from Continue Watching — opens from the hero instead:
+/* The ⋯ of Home's hero. On the web the hero is the first title in progress,
+ * else the first next episode, and the Continue Watching rail leaves that
+ * title out (styles/home.css), so its tile's menu — Play from beginning, Go
+ * to show, Mark as watched, Remove from Continue Watching — opens from the
+ * hero instead:
  *
  *   - a glass ⋯ after Details ("More actions for <title>", a Tab stop), only
- *     while the hero resumes something (a newly added title has no menu);
+ *     while the hero resumes something or plays a next episode (the markup's
+ *     `.hero__progress` row; a newly added title has no menu);
  *   - a right-click on the hero's text, Shift+F10 / the Menu key on one of
  *     its buttons.
  *
