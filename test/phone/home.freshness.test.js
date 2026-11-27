@@ -195,6 +195,29 @@ describe('Home revalidates only the rails a change touches', () => {
   });
 });
 
+/* ------------------------------------------------------------ Home: hero ---- */
+
+describe('the Home hero stays on the title it opened on', () => {
+  it('30 s without a touch: still the first slide, its buttons the live ones, nothing asked for', async () => {
+    await setup();
+    const target = await loaded('Home', { active: true });
+    const hero = target.querySelector('.homehero');
+    expect(hero.querySelectorAll('.homehero__body').length).toBe(3); // cw1, ls1, lm1
+    const live = () => [...hero.querySelectorAll('.homehero__body')].filter((b) => !b.inert).map((b) => b.querySelector('.hero__title').textContent);
+    expect(live()).toEqual(['Live Resume One']);
+    // every backdrop loads at once (happy-dom never reports one as complete)
+    for (const img of hero.querySelectorAll('img')) Object.defineProperty(img, 'complete', { value: true });
+    const before = net.calls.filter((c) => !isMarker(c)).length;
+
+    await clock.tick(30 * SEC);
+    m.svelte.flushSync();
+    expect(hero.__carousel.p).toBe(0);
+    expect(hero.__carousel.anim).toBe(null);
+    expect(live()).toEqual(['Live Resume One']);
+    expect(net.calls.filter((c) => !isMarker(c)).length).toBe(before);
+  });
+});
+
 /* ------------------------------------------------------- Library: changes ---- */
 
 describe('a poster grid shows watched ticks, not positions', () => {

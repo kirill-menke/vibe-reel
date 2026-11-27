@@ -76,8 +76,7 @@ export const DUR = {
   /* the tile → page zoom (zoom.js; App's unzoom outro): its own choreography,
    * a touch longer than a push because the art travels further */
   zoom: 460,
-  zoomOut: 420,
-  hero: 6000 // --dur-hero: Home hero auto-advance interval (a timer, not a motion)
+  zoomOut: 420
 };
 
 /* The design's curves as WAAPI easing strings (tokens.css). */

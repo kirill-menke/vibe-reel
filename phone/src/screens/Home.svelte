@@ -415,7 +415,7 @@
     const n = R.playerClosed;
     if (n === seenClosed) return;
     seenClosed = n;
-    untrack(() => (load(), (autoRuns = 0)));
+    untrack(load);
   });
 
   /* back on the Home tab after a while (another client may have played on) */
@@ -529,18 +529,13 @@
     warm(cur);
     warm((cur + 1) % n);
   }
-  /* At rest, backdrops are held for the settled slide and its two neighbours
-   * only — the slides a swipe or auto-advance can reach next, decoded ahead
-   * (no flash). The rest give theirs back (url null): a decoded 1920 backdrop
-   * is ~8 MB, and every slide ever shown used to stay (~41 MB for five).
-   * While auto-advance is still cycling every slide keeps its backdrop: the
-   * ±1 window there re-requested and re-decoded each returning backdrop
-   * (~60 ms main thread each at 4× throttle, +3.7 points CPU over the first
-   * minute on Home, measured) for memory the rounds would claim back anyway. */
+  /* Backdrops are held for the settled slide and its two neighbours only —
+   * the slides a swipe can reach next, decoded ahead (no flash). The rest
+   * give theirs back (url null): a decoded 1920 backdrop is ~8 MB, and every
+   * slide ever shown used to stay (~41 MB for five). */
   const near = $derived.by(() => {
     const n = slides.length, k = new Set();
-    const all = !__WEB__ && cycling(); // web: ±1 always (a backdrop there is up to 3840 wide)
-    for (let d = 0; d < n; d++) if (all || d <= 1 || d === n - 1) k.add(slides[(cur + d) % n]?.it.Id);
+    for (let d = 0; d < n; d++) if (d <= 1 || d === n - 1) k.add(slides[(cur + d) % n]?.it.Id);
     return k;
   });
   const heroBg = (/** @type {Jf.BaseItemDto} */ it) => imgUrl(it, 'Backdrop', { w: __WEB__ ? pickSize(innerWidth, [1920, 2880, 3840]) : 1920 }) || imgUrl(it, 'Primary', { h: 1080 });
@@ -550,49 +545,19 @@
   /* The carousel follows the finger (lib/carousel.js): p moves continuously,
    * the backdrops blur/crossfade and the text crossfades as a function of it.
    * `cur` is the settled slide; `dom` the one nearer to p, whose buttons are
-   * the only live ones mid-drag. */
+   * the only live ones mid-drag. Only a swipe moves it: the hero holds
+   * Resume, so it stays on the slide it opened on (the first) until then. */
   let dom = $state(0);
-  let touching = $state(false);
   const car = new HeroCarousel({
-    onsettle: (i, auto) => (go(i), auto && autoRuns++),
-    ondominant: (i) => (dom = i),
-    onbusy: (b) => ((touching = b), b && (autoRuns = 0))
+    onsettle: go,
+    ondominant: (i) => (dom = i)
   });
   $effect(() => {
     const n = slides.length, c = cur; // slides: repaint after a reorder too
     untrack(() => car.set(n, c));
   });
 
-  /* auto-advance every --dur-hero (6 s) with the same transition (~700 ms),
-   * paused while touching / off screen / menu or sheet up / reduced motion —
-   * and over after two full rounds nobody touched (as the TV's marquee
-   * settles after MQ_LOOPS): every glide is ~580 ms of main thread at 4× CPU
-   * throttling, and an untouched Home on the hero kept the page at ~10 % CPU
-   * for as long as it stayed open. A touch on the hero (swipe or tap), a
-   * return to Home (tab, app in front again) or the player closing re-arms it. */
-  const AUTO_ROUNDS = 2;
-  let autoRuns = $state(0); // auto-advances since the last re-arm
   let ctx = $state(/** @type {{ kind: string; item: Jf.BaseItemDto; rect: DOMRect; items: VR.CtxItem[]; } | null} */ (null));
-  let pageHidden = $state(typeof document !== 'undefined' && document.hidden);
-  $effect(() => {
-    const vis = () => (pageHidden = document.hidden);
-    document.addEventListener('visibilitychange', vis);
-    return () => document.removeEventListener('visibilitychange', vis);
-  });
-  $effect(() => {
-    if (active && !pageHidden) autoRuns = 0;
-  });
-  // auto-advance has rounds left on a showing Home (near, above, reads it)
-  const cycling = () => active && !pageHidden && !reducedMotion() && slides.length > 1 && autoRuns < AUTO_ROUNDS * slides.length;
-  $effect(() => {
-    void cur;
-    // also held while a sheet is up (it moved behind the bell/accounts sheet)
-    // and once the hero has scrolled away under the solid top bar
-    if (!active || pageHidden || touching || ctx || R.sheet || solid || slides.length < 2 || reducedMotion()) return;
-    if (autoRuns >= AUTO_ROUNDS * slides.length) return;
-    const t = setTimeout(() => car.advance(), DUR.hero);
-    return () => (clearTimeout(t), car.hold());
-  });
 
   /* The full item a "new" slide plays: a movie's own item (the Latest answer
    * carries no MediaSources), a series' next (first) episode. Resolved ahead

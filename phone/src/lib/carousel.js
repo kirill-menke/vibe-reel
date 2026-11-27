@@ -2,8 +2,9 @@
  *
  * The position is one float `p` (slide index; p = 2.4 is 40 % of the way from
  * slide 2 to slide 3). Every visual is a pure function of p, so a drag, the
- * snap after it, auto-advance and a touch that catches a running transition
- * all share one path and nothing can jump: whatever moves p, `paint()` draws.
+ * snap after it and a touch that catches a running snap all share one path
+ * and nothing can jump: whatever moves p, `paint()` draws. Only a swipe moves
+ * p: the hero never advances by itself.
  *
  * For i0 = floor(p), f = p − i0, slide i0 is the *base* (below) and i0 + 1 the
  * *incoming* one (above). The base goes sharp → blurred and drifts; the
@@ -20,7 +21,7 @@
  * built off the critical path ("the blurred copies" below): one canvas per
  * task, in idle time, never while a finger is down or a transition runs, not
  * in the first boot seconds unless a focus-in waits for them. A slide without
- * them yet crosses over as a plain (sharp) crossfade; auto-advance waits.
+ * them yet crosses over as a plain (sharp) crossfade.
  * A transition only moves the opacity and transform of these layers, which
  * the compositor does without repainting; an animated `filter: blur()` on a
  * full-width image re-runs the blur every frame.
@@ -45,10 +46,9 @@
 import { easeSheet, easeInout, easeOut, reducedMotion, DUR } from './safe.js';
 import { drawBlurhash } from './blurhash.js';
 
-// easeSheet (--ease-sheet): release / snap · easeInout (--ease-inout): auto-advance
+// easeSheet (--ease-sheet): release / snap · easeInout (--ease-inout): the snap under reduced motion
 const LOCK = 8; // px before the gesture picks an axis
 const FLICK = 350; // px/s: a release faster than this goes where it was thrown
-const AUTO_MS = DUR.spring; // 700: the auto-advance glide (on --ease-inout)
 const QUICK_HIT = 100; // ms: a placeholder up for less than this was a cache hit — no focus-in
 /** @type {VR.Easing} */
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -58,7 +58,7 @@ const smooth = (x) => ((x = clamp01(x)), x * x * (3 - 2 * x));
 const mod = (a, n) => ((a % n) + n) % n;
 
 export class HeroCarousel {
-  /** @param {{ onsettle?: (i:number, auto:boolean)=>void, ondominant?: (i:number)=>void, onbusy?: (b:boolean)=>void }} cb */
+  /** @param {{ onsettle?: (i:number)=>void, ondominant?: (i:number)=>void }} cb */
   constructor(cb = {}) {
     this.cb = cb;
     this.n = 0;
@@ -66,8 +66,8 @@ export class HeroCarousel {
     /** @type {VR.HeroNode | null} */
     this.node = null;
     this.raf = 0;
-    /** @type {{ from: number, to: number, t0: number, dur: number, ease: VR.Easing, auto: boolean } | null} */
-    this.anim = null; // { from, to, t0, dur, ease }
+    /** @type {{ from: number, to: number, t0: number, dur: number, ease: VR.Easing } | null} */
+    this.anim = null;
     this.dom = -1;
     this.busy = false;
     this.hot = -1;
@@ -90,33 +90,6 @@ export class HeroCarousel {
     this.paint();
   }
 
-  /** Auto-advance: the same transition as a swipe, over ~700 ms. */
-  advance() {
-    if (this.busy || this.anim || this.n < 2 || !this.node) return;
-    const from = Math.round(this.p), to = from + 1;
-    const media = (/** @type {number} */ i) => /** @type {VR.HeroMedia | null} */ (/** @type {VR.HeroNode} */ (this.node).querySelector(`:scope > .homehero__media[data-i="${mod(i, this.n)}"]`));
-    // never auto-advance onto a backdrop that isn't decoded yet (a slow
-    // network): wait for it rather than fade into the placeholder
-    const m = media(to);
-    const img = m?.querySelector('img');
-    // …nor onto one still coming into focus (its readiness r < 1)
-    let wait = (img && !img.complete) || (m && !m.__failed && (m.__r ?? 1) < 1 && img?.getAttribute('src'));
-    // …nor before both ends have their blurred copies (asked for now)
-    if (!reducedMotion()) for (const x of [media(from), m]) if (x && needBlur(x)) wait = true;
-    if (wait) {
-      // loaded or failed (no width → placeholder) both count
-      clearTimeout(this.retry);
-      this.retry = setTimeout(() => this.advance(), 500);
-      return;
-    }
-    this.animate(to, reducedMotion() ? DUR.rm : AUTO_MS, easeInout, true);
-  }
-
-  /** Drop a pending auto-advance retry (the page paused auto-advance). */
-  hold() {
-    clearTimeout(this.retry);
-  }
-
   /** The action (`use:car.attach`) on the hero element.
    * @param {VR.HeroNode} node @returns {import('svelte/action').ActionReturn} */
   attach(node) {
@@ -134,11 +107,10 @@ export class HeroCarousel {
       x0 = lx = e.clientX;
       y0 = e.clientY;
       axis = null;
-      /* A touch that catches the hero in motion (auto-advance, a snap) only
-       * stops it, as a UIScrollView does: the click that follows would land on
-       * whichever slide's buttons happen to be live — mid-transition that is
-       * a slide still nearly invisible (measured: 420 ms into an auto-advance
-       * the tap started slide 1's Resume at 28 % opacity). */
+      /* A touch that catches the hero in motion (the snap after a swipe)
+       * only stops it, as a UIScrollView does: the click that follows would
+       * land on whichever slide's buttons happen to be live — mid-transition
+       * that can be a slide still nearly invisible. */
       if (this.anim || Math.abs(this.p - Math.round(this.p)) > 1e-3) swallow = performance.now() + 600;
       this.cancelAnim(); // catch a running transition where it is
       this.setBusy(true);
@@ -228,9 +200,9 @@ export class HeroCarousel {
     this.animate(to, Math.min(560, Math.max(220, dur * 1000)), easeSheet);
   }
 
-  /** @param {number} to @param {number} dur ms @param {VR.Easing} ease @param {boolean} [auto] */
-  animate(to, dur, ease, auto = false) {
-    this.anim = { from: this.p, to, t0: performance.now(), dur, ease, auto };
+  /** @param {number} to @param {number} dur ms @param {VR.Easing} ease */
+  animate(to, dur, ease) {
+    this.anim = { from: this.p, to, t0: performance.now(), dur, ease };
     this.frame();
   }
 
@@ -271,7 +243,6 @@ export class HeroCarousel {
     this.anim = null;
     for (const m of this.focusing) m.__r = 1;
     this.focusing.clear();
-    clearTimeout(this.retry);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
   }
@@ -286,7 +257,7 @@ export class HeroCarousel {
         const t = Math.min(1, (now - a.t0) / a.dur);
         this.p = a.from + (a.to - a.from) * a.ease(Math.max(0, t));
         if (t >= 1) {
-          this.settle(a.to, a.auto);
+          this.settle(a.to);
           if (more) this.frame();
           return;
         }
@@ -296,14 +267,13 @@ export class HeroCarousel {
     });
   }
 
-  /** `auto`: the settle ends an auto-advance (Home counts them).
-   * @param {number} to @param {boolean} [auto] */
-  settle(to, auto = false) {
+  /** @param {number} to */
+  settle(to) {
     this.anim = null;
     const i = mod(to, this.n || 1);
     this.p = i;
     this.paint();
-    this.cb.onsettle?.(i, auto);
+    this.cb.onsettle?.(i);
     kickBlurs(); // copies held back by the transition
   }
 
@@ -311,7 +281,6 @@ export class HeroCarousel {
   setBusy(b) {
     if (this.busy === b) return;
     this.busy = b;
-    this.cb.onbusy?.(b);
     if (!b) kickBlurs();
   }
 
@@ -516,7 +485,7 @@ export function heroArt(node, arg) {
  * pixels to decode; the copies are 96 / 240 px — the look is the same), every
  * canvas is CPU-side (willReadFrequently: no GPU readback), one canvas per
  * task, scheduled in idle time:
- *   urgent     a focus-in or an auto-advance waits for it   → next idle slot
+ *   urgent     a focus-in waits for it                      → next idle slot
  *   current    the settled slide                            → after BOOT_QUIET
  *   neighbour  the rest                                     → after BOOT_QUIET
  * never while a finger is down or a transition runs (the carousel kicks the
@@ -561,19 +530,6 @@ function blurJob(m, bu, big) {
     );
   }
   return j;
-}
-
-/* the copies are missing: ask for them now (auto-advance) → true */
-/** @param {VR.HeroMedia} m @returns {boolean} */
-function needBlur(m) {
-  /** @type {HTMLImageElement | null} */
-  const img = m.querySelector('img');
-  if (m.__blurred || m.__failed || !img?.getAttribute('src')) return false;
-  const j = jobs.get(m) || blurJob(m, m.__blurUrl, img.complete ? img : null);
-  if (!j) return false;
-  j.urgent = true;
-  kickBlurs();
-  return true;
 }
 
 /* resolves once the copies are drawn, or after `ms` */

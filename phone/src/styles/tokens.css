@@ -167,7 +167,6 @@
   --dur-base:   260ms;   /* controls show/hide, toasts */
   --dur-push:   380ms;   /* page push / pop */
   --dur-sheet:  440ms;   /* Login modal present (router sheets present on --dur-spring) */
-  --dur-hero:   6000ms;  /* hero auto-advance interval (not an animation) */
   --dur-hide:   3500ms;  /* player controls auto-hide delay */
   --ease-out:    cubic-bezier(0.22, 0.9, 0.3, 1);
   --ease-in:     cubic-bezier(0.4, 0, 1, 1);

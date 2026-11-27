@@ -331,8 +331,8 @@ scroll ~1 % dropped frames, no leaks over repeated tab/detail cycles. Rules that
 - **Home hero** — blur copies come from a 480 px Jellyfin variant (`heroBlur`), one canvas per
   idle task, not in the first 3 s, never during a touch or glide (Chrome re-decoded the 1920
   `<img>` for canvas despite `decode()`: ~120 ms/slide at 4×; `createImageBitmap` was worse in
-  WebKit). Auto-advance stops after 2 untouched rounds (touch, return to Home, foreground or a
-  player close re-arms it): idle Home CPU 9 % → 0.1 %. Only cur ±1 slides hold a backdrop. Rails
+  WebKit). The hero never advances by itself (it holds Resume; only a swipe moves it), so an
+  idle Home sits at ~0.1 % CPU. Only cur ±1 slides hold a backdrop. Rails
   are `$state.raw` + per-item signatures; failed rails retry alone; no full reload after 10 min
   away (freshness covers it).
 - **Detail** — NextUp is prefetched with the seasons (`nextUpPath()`); ActionBar's each walks
