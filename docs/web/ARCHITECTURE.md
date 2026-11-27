@@ -228,8 +228,9 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 
 The phone's ContextMenu is reused unchanged and turned into a desktop menu by a web-only
 layer. The web `longpress` wrapper — the hook on every Tile, EpisodeRow and season pill —
-opens it on a right-click, on Shift+F10 / the Menu key, on a mouse hold and from a visible
-⋯, and records where the open came from.
+opens it on a right-click, on Shift+F10 / the Menu key and from a visible ⋯, and records
+where the open came from. Holding the mouse button opens nothing (the phone's press-and-hold
+is not wired on the web): a click of any length stays a click.
 
 - **Placement:** at the pointer, or against the ⋯ / the source for a keyboard open,
   flipped at the edges and clamped to an 8 px margin. No lifted preview and no blurred

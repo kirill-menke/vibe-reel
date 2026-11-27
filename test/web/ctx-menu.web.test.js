@@ -340,8 +340,30 @@ describe('the web longpress wrapper', () => {
     expect(t.querySelector('.ctxmore')).toBe(null);
     const ev2 = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     t.dispatchEvent(ev2);
-    expect(ev2.defaultPrevented).toBe(true); // the phone's own handler still blocks the browser menu
+    expect(ev2.defaultPrevented).toBe(true); // a node without a menu still blocks the browser's
     expect(got).toHaveLength(2);
     act.destroy();
+  });
+
+  it('holding the mouse button opens nothing, and the click that follows goes through', () => {
+    vi.useFakeTimers();
+    try {
+      const t = tile(wapp());
+      const got = vi.fn();
+      const clicked = vi.fn();
+      t.addEventListener('click', clicked);
+      const act = longpress(t, { onlongpress: got });
+      t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse', pointerId: 1, clientX: 40, clientY: 50 }));
+      vi.advanceTimersByTime(2000);
+      expect(got).not.toHaveBeenCalled();
+      expect(t.classList.contains('holding')).toBe(false);
+      expect(document.querySelector('.ctx')).toBe(null);
+      t.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse', pointerId: 1, clientX: 40, clientY: 50 }));
+      t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(clicked).toHaveBeenCalledTimes(1);
+      act.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

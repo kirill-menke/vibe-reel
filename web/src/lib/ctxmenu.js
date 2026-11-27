@@ -3,7 +3,7 @@
  * #app as `.ctx`) is reused as it is; this layer, started from main.js,
  * makes it a desktop menu without touching the shared component:
  *
- *  - where: at the pointer for a right-click / mouse hold, against the ⋯
+ *  - where: at the pointer for a right-click, against the ⋯
  *    button for a click on it or a keyboard open (Shift+F10, the Menu key),
  *    flipped and clamped into the viewport with an 8-px margin. The lifted
  *    preview and the blurred scrim are the phone's look; on the desktop the
@@ -174,8 +174,8 @@ function expanded(on, o) {
   }
 }
 
-/** A noted open, or (a menu nobody noted — e.g. a hold on a node gestures.js
- * didn't wrap) one made up from the focused element. @returns {CtxOpen} */
+/** A noted open, or (a menu nobody noted) one made up from the focused
+ * element. @returns {CtxOpen} */
 function takeOpen() {
   const p = pending && performance.now() - pending.at < 2000 ? pending : null;
   pending = null;
