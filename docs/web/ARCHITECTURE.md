@@ -290,6 +290,19 @@ is not wired on the web): a click of any length stays a click.
   `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
   Get, a ⋯) stops at that control.
+- **Play on a grid poster (`lib/tileplay.js`, look in `styles/browse.css`).** In the Movies
+  and Shows grids a tile of a title in the library gets a round gold Play button (36 px,
+  the art's bottom-left, above the resume bar) on hover / focus-within; it is made on the
+  first pointer or focus entry, named "Play X" / "Resume X" (the tooltip), `tabindex=-1`,
+  and hidden under `(hover: none)`. A click on it moves focus to the tile (the player gives
+  it back there) and starts the title; the rest of the tile
+  still opens the page; the keyboard has the same action as the first item of the tile's
+  menu ("Resume" / "Play"). Library.svelte's `__WEB__` branch decides and plays
+  (`playTile`): a movie resumes past 30 s unless watched, a show plays its NextUp episode
+  (no NextUp → its page); no button and no item on a pending tile or a show with nothing
+  left to watch. `exitPlayer()` returns to the grid, where it was, when the page under the
+  player is a Library root (its `__PHONE__ && __WEB__` branch) instead of opening the
+  title's page.
 - `gestures.js` also makes `pullStretch` a no-op: a desktop scroller never rubber-bands.
 
 ## Keyboard patterns and live regions (`lib/roving.js`, `gridkeys.js`, `roving-live.js`)

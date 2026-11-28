@@ -158,7 +158,10 @@
   import StateMessage from '../components/StateMessage.svelte';
   import LoadError from '../components/LoadError.svelte';
   import ContextMenu from '../components/ContextMenu.svelte';
-  import { api, cached, revalidate, errText } from '$lib/api.js';
+  import { api, cached, revalidate, errText, itemPath, nextUpPath } from '$lib/api.js';
+  import { ticksToSec } from '$lib/format.js';
+  import { S } from '$lib/nav.svelte.js';
+  import { P, playItem, playEpisode } from '$lib/player.svelte.js';
   import { viewOf, sortOf, setView, isFiltered, clearFilters } from '$lib/libview.svelte.js';
   import { pendingGroups, providerId } from '$lib/activity.svelte.js';
   import { isCancelling } from '$lib/cancel.svelte.js';
@@ -172,6 +175,7 @@
   import { fadeIn } from '../lib/safe.js';
   import { onLibraryChange, rebase, whenSettled, keepScroll } from '../lib/freshness.svelte.js';
   import { sliceAhead, settleFirst } from '../../../web/src/lib/gridkeys-slices.js';
+  import { tilePlay } from '../../../web/src/lib/tileplay.js';
 
   let { params = {}, active = false } = $props();
 
@@ -573,13 +577,18 @@
     if (menu.pend) return pendingMenu(menu.pend); // a title still downloading: Open · Cancel download…
     const it = menu.item;
     const played = !!it.UserData?.Played;
-    return [
+    const list = [
       { label: 'Open', icon: 'info', action: () => open(it) },
       { sep: true },
       played
         ? { label: 'Mark as unwatched', icon: 'eye-off', action: () => toggleWatched(it) }
         : { label: 'Mark as watched', icon: 'check-circle', action: () => toggleWatched(it) }
     ];
+    if (__WEB__) {
+      const label = playLabel(it);
+      if (label) list.unshift({ label, icon: 'play', action: () => playTile(it) });
+    }
+    return list;
   });
 
   /** @param {Jf.BaseItemDto} item */
@@ -606,6 +615,66 @@
   /** @param {Jf.BaseItemDto} item */
   function open(item) {
     openItem(item.Id, item.Type);
+  }
+
+  /* ---- the web: Play without the title's page — a button on the poster under
+   * the pointer (web/src/lib/tileplay.js) and the first item of the tile's
+   * menu. A movie resumes as its page would; a show plays what its page's
+   * Play would, the next episode. ---- */
+  /** 'Resume' / 'Play', or '' for a show with nothing left to watch (its page offers Play again)
+   * @param {Jf.BaseItemDto} item */
+  function playLabel(item) {
+    const ud = item.UserData || {};
+    if (shows) return ud.Played && !ud.UnplayedItemCount ? '' : 'Play';
+    return ticksToSec(ud.PlaybackPositionTicks) > 30 && !ud.Played ? 'Resume' : 'Play';
+  }
+
+  let starting = false;
+  /** @param {Jf.BaseItemDto} item */
+  async function playTile(item) {
+    if (starting) return;
+    starting = true;
+    const epoch = S.epoch; // another page while the item loads → don't start
+    const gone = () => dead || !active || S.epoch !== epoch;
+    try {
+      if (shows) {
+        // the series too: its genres pick the episode's audio track, as from its page
+        const [series, next] = await Promise.all([
+          /** @type {Promise<Jf.BaseItemDto>} */ (api(itemPath(item.Id))),
+          /** @type {Promise<Jf.QueryResult>} */ (api(nextUpPath(item.Id)))
+        ]);
+        if (gone()) return;
+        const ep = next.Items?.[0];
+        if (!ep) return open(item);
+        P.detailItem = series;
+        P.series = series;
+        await playEpisode(ep.Id, () => !gone());
+      } else {
+        /** @type {Jf.BaseItemDto} */
+        const full = await api(itemPath(item.Id));
+        if (gone()) return;
+        const sec = ticksToSec(full.UserData?.PlaybackPositionTicks);
+        playItem(full, sec > 30 && !full.UserData?.Played ? Math.floor(sec) : 0);
+      }
+    } catch (e) {
+      if (!gone()) toast('Couldn’t start “' + item.Name + '” — ' + errText(/** @type {VR.ApiError} */ (e)));
+    } finally {
+      starting = false;
+    }
+  }
+
+  if (__WEB__) {
+    /** @param {number} i the tile's place in the grid: the pending titles lead it */
+    const at = (i) => shownItems[i - fresh.length];
+    /** @param {number} i @returns {string} "Resume The Silent Harbor", '' for a tile without the button */
+    const labelAt = (i) => {
+      const it = at(i);
+      const label = it ? playLabel(it) : '';
+      return label && label + ' ' + it.Name;
+    };
+    $effect(() => {
+      if (el) return tilePlay(el, labelAt, (i) => at(i) && playTile(at(i)));
+    });
   }
 
   /* Tiles mount in slices, one per frame, sized to the device: each slice is

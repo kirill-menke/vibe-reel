@@ -199,6 +199,18 @@ describe('one feed at a time', () => {
     expect(stopped(h)).toEqual(['ps-1']);
   });
 
+  /* Play on a poster of the Movies / Shows grid (Library.svelte playTile): the
+   * grid is the page under the player, and closing must not open the title's
+   * page over it */
+  it('started over a Library grid: closing lowers the player and opens no page', async () => {
+    const h = await startWeb();
+    h.S.base = 'library';
+    h.player.exitPlayer();
+    expect(h.S.screen).not.toBe('player');
+    expect(h.S.base).not.toBe('detail');
+    expect(h.S.detailId).not.toBe(h.id);
+  });
+
   it('an audio switch: a new PlaybackInfo with that track, a new feed at the same spot, the old one stopped and its session Stopped', async () => {
     const src = source([vstream(), audio({ IsDefault: true }), audio({ Language: 'deu', Codec: 'ac3' })]);
     const h = await startWeb({ item: movie({ MediaSources: [src] }) });
