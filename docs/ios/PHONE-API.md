@@ -10,7 +10,9 @@ this is the overview.
 - `push(name, params, {animate=true})`, `pop({animate=true})`, `popToRoot()`, `switchTab(tab)`,
   `resetTab(tab)`, `top(tab?)`, `beneath(tab?)`, `stack(tab?)`, `openSheet(name, params)`,
   `closeSheet()`, `openPlayer()`/`closePlayer()` (modal only — to end playback call the engine's
-  `exitPlayer()`), `openLoginModal(adding)`, `closeLoginModal()`, `markBooted()`.
+  `exitPlayer()`), `openLoginModal(adding)`, `closeLoginModal()`, `markBooted()`,
+  `setDivert(fn)` (web build only: `fn(name, params)` is asked before every push and
+  returns true when it opened the page in another tab; the phone bundle has no such branch).
   `window.__router` exposes it for CDP tests.
 - Route names: `home, movies, shows, search, chart, detail {id,type}, person {id,name},
   lookup {item}, pending {key}, settings, downloads, mylibrary`. Sheets: `accounts, notifications, filter {tab},

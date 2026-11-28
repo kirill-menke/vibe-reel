@@ -3,6 +3,8 @@
  * shell, web/src/App.svelte).
  *  - a click on a tile pushes the title's URL; the browser's Back and Forward
  *    walk it; a reload keeps the page (history.state) and what lies behind it;
+ *  - a middle click or Ctrl+Enter on a tile opens the title's URL in a new
+ *    tab (web/src/lib/newtab.js) and leaves the page as it is;
  *  - a deep link gets its section's root behind it, so Back stays in the app;
  *  - signed out, every URL shows Login ("Sign in · VibeReel"); a wrong
  *    password is refused with a message under the field; a sign-in lands on
@@ -45,6 +47,37 @@ test('web nav: a deep link has its section\'s root behind it — Back lands on /
   await historyBack(page);
   await waitRoute(page, 'shows', { h1: 'Shows', path: '/shows' });
   assert.equal((await webState(page)).title, 'Shows · VibeReel');
+});
+
+test('web nav: a middle click and Ctrl+Enter on a tile open /movie/<id> in a new tab; the page, its address and its focus stay', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  const m = movie(srv.world, 0);
+  await bootWeb(t, { path: '/movies' });
+  await waitRoute(page, 'movies', { h1: 'Movies' });
+  // the new tab itself is the browser's: record what the app asks it for
+  await page.eval(() => {
+    window.__opened = [];
+    window.open = (...a) => (window.__opened.push(a), null);
+  });
+  const opened = () => page.eval(() => window.__opened);
+  const want = ['/movie/' + m.Id, '_blank', 'noopener'];
+
+  await clickOn(page, '[role="link"]', new RegExp('^' + m.Name), { button: 'middle' });
+  assert.deepEqual(await opened(), [want], 'a middle click asks for the title\'s URL in a new tab');
+  let st = await waitRoute(page, 'movies', { h1: 'Movies', path: '/movies' });
+  assert.equal(st.menu, false, 'no menu');
+
+  await page.eval((name) => [...document.querySelectorAll('[data-route="movies"] [role="link"]')].find((e) => e.getAttribute('aria-label') === name).focus(), m.Name);
+  await webKey(page, 'Enter', { ctrl: true });
+  assert.deepEqual(await opened(), [want, want], 'Ctrl+Enter on the focused tile asks for it again, once');
+  st = await waitRoute(page, 'movies', { h1: 'Movies', path: '/movies' });
+  assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-label')), m.Name, 'focus stays on the tile');
+  assert.equal((await page.s.send('Page.getNavigationHistory')).entries.filter((e) => /\/movie\//.test(e.url)).length, 0, 'no history entry was added');
+
+  // a plain click still opens the page here
+  await clickOn(page, '[role="link"]', new RegExp('^' + m.Name));
+  await waitRoute(page, 'detail', { h1: m.Name, path: '/movie/' + m.Id });
+  assert.equal((await opened()).length, 2, 'and no third tab');
 });
 
 test('web nav: an unknown path falls back to Home (the SPA fallback serves index.html)', { app: 'web' }, async (t) => {

@@ -29,6 +29,7 @@ import { initHeroMore } from './lib/heromore.js';
 import { initPagesA11y } from './lib/pagesa11y.js';
 import { initRoving } from './lib/roving.js';
 import { initConfirmTab } from './lib/confirmtab.js';
+import { initNewTab } from './lib/newtab.js';
 
 /* Cloudflare Access: an expired session turns API calls into network errors
  * — wrap fetch first, before anything can fetch (lib/access.js). */
@@ -52,5 +53,6 @@ initHeroMore(); // Home's hero: the ⋯ of the title it resumes
 initPagesA11y(); // title pages: download state as a progressbar, initials out of names
 initRoving(); // arrow keys in radio groups, tab lists and poster grids; live regions
 initConfirmTab(); // Tab / Shift+Tab walk the confirm's answers as drawn (Keep, Delete) and stay inside it
+initNewTab(); // Ctrl/⌘+click, middle click and Ctrl/⌘+Enter open a tile's page in a new tab
 
 export default mount(App, { target: /** @type {HTMLElement} */ (document.getElementById('app')) });

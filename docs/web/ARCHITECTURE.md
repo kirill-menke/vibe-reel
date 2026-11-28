@@ -126,6 +126,16 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   without `?t=` is titled by its key), and the player gets a history entry of its own, so
   the browser's Back closes it; Forward onto the entry of a player that has closed steps
   back over it. The tab title names the page from its h1 and follows it until it lands.
+- `lib/newtab.js` gives the page-opening elements a link's gestures: Ctrl+click (⌘+click
+  on a Mac), a middle click and Ctrl/⌘+Enter open the page in a new tab; the current
+  page, its scroll position and its focus stay. Matched: `.tile[role=link]`, `.cast`,
+  `.catcard`, `.detail__series`; not a control nested inside (the quick-add "+", the ⋯),
+  and not with Shift or Alt. The gesture arms an intent and lets the element's own click
+  run; the next `push()` goes to `window.open(urlOf(…), '_blank', 'noopener')` instead of
+  the stack (`setDivert` in the phone router, inside a `__WEB__` branch). A tile that looks
+  its title up first is covered while the intent holds: 5 s, or until the next press,
+  key, Back or Forward. The tiles are not anchors, so there is no "Copy link address"
+  and no Shift+click window.
 - `lib/lifecycle.js`: switching tab or window leaves a playing video alone. Only `pagehide`
   stops playback, with Stopped sent as `keepalive`. Back after an absence of more than
   60 s, it rechecks the server and the token.
@@ -248,7 +258,8 @@ is not wired on the web): a click of any length stays a click.
   on episode rows a permanent Tab stop (the keyboard path to a pending row's Cancel); after
   the season pills, one for the selected season; in Home's hero, one after Details (below).
 - **Tiles** that open a page are `role=link` (Continue Watching tiles play, and stay
-  buttons); `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
+  buttons) and open in a new tab by a link's gestures (`lib/newtab.js`, above);
+  `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
   Get, a ⋯) stops at that control.
 - `gestures.js` also makes `pullStretch` a no-op: a desktop scroller never rubber-bands.

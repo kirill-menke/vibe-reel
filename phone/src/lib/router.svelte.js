@@ -204,7 +204,17 @@ function setStack(tab, list) {
   R.stacks = { ...R.stacks, [tab]: list };
 }
 
-/* push(name, params, { animate = true }) → the new Route */
+/* The web opens a page in another tab instead (web/src/lib/newtab.js): asked
+ * before every push, and true means the page went there. */
+/** @type {((name: VR.RouteName, params: VR.RouteParams) => boolean) | null} */
+let divert = null;
+/** @param {(name: VR.RouteName, params: VR.RouteParams) => boolean} fn */
+export function setDivert(fn) {
+  divert = fn;
+}
+
+/* push(name, params, { animate = true }) → the new Route (on the web the
+ * current one, when the page opened in another tab) */
 /**
  * @param {VR.RouteName} name
  * @param {VR.RouteParams} [params]
@@ -213,6 +223,10 @@ function setStack(tab, list) {
  */
 export function push(name, params = {}, { animate = true } = {}) {
   const from = top();
+  if (__WEB__ && divert && divert(name, params)) {
+    takeOrigin(name, from.key); // the click led elsewhere: the next push does not zoom out of its tile
+    return from;
+  }
   rememberFocus(from.key);
   const r = mk(name, params);
   let list = [...stack(), r];
