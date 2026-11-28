@@ -43,10 +43,11 @@ import { cfg } from '$lib/config.js';
 import { api, qs, TICKS, errText, itemPath, imgUrl } from '$lib/api.js';
 import { deviceProfile, pickSource } from '$lib/tracks.js';
 import { startTracks } from '$lib/trackprefs.js';
-import { playFeedStream, QUALITY_CAPS, videoEl } from '$lib/player.svelte.js';
+import { playFeedStream, feedNext, QUALITY_CAPS, videoEl } from '$lib/player.svelte.js';
 import { createSegFeeder, parsePlaylist, feedCanPlay, feedSupported } from '$lib/segfeed.js';
 import { toast } from '$lib/toast.svelte.js';
 import { S } from './nav.svelte.js';
+import { nextSaved } from './dlgroups.js';
 
 const CACHE = 'vibereel-offline-v1';
 const INDEX = 'reel.offline';
@@ -801,15 +802,23 @@ export async function artUrl(id, parts = ['art', 'still', 'poster']) {
 
 /* ---------------- playing an offline copy ---------------- */
 
-/** @param {string} id */
-export async function playOffline(id) {
+/* The latest playOffline(): an older one that is still reading gives up. */
+let playSeq = 0;
+
+/** Plays a finished copy. When the episode after it is saved too, the player
+ * gets it as `next` (Up Next, the lock screen's Next) and rolls on with
+ * `within`: the player is up already and there is no tap to prime the video.
+ * @param {string} id @param {{ within?: boolean }} [opts]
+ * @returns {Promise<boolean>} true once the copy was handed to the player */
+export async function playOffline(id, { within = false } = {}) {
   const e = entryOf(id);
-  if (!e || e.state !== 'done' || S.screen === 'player') return;
+  if (!e || e.state !== 'done' || (S.screen === 'player') !== within) return false;
+  const seq = ++playSeq;
   // the awaits below can land somewhere else (Back, another tap): give up then
   const epoch = S.epoch;
   const user = e.user;
   // inside the tap: lets the play() after the awaits below make sound (iOS)
-  const v = videoEl();
+  const v = within ? null : videoEl();
   if (v && !v.getAttribute('src')) {
     try {
       v.load();
@@ -831,7 +840,7 @@ export async function playOffline(id) {
   const man = await readManifest(e);
   if (!man) {
     toast('This download is damaged — delete it and download again');
-    return;
+    return false;
   }
   /** @type {VR.PlayerStream[]} */
   const streams = [];
@@ -845,10 +854,17 @@ export async function playOffline(id) {
   }
   const source = { ...man.source, MediaStreams: streams };
   const art = await artUrl(id, e.type === 'Episode' ? ['still', 'art', 'poster'] : ['art', 'still', 'poster']);
-  // the cast drops TypeScript's narrowing from the check above: the awaits since then can open the player
-  if (epoch !== S.epoch || /** @type {VR.PhoneScreen} */ (S.screen) === 'player' || !entryOf(id, user)) {
-    if (art) URL.revokeObjectURL(art);
-    return;
+  // the episode after this one, when it is saved too: Up Next rolls on to it
+  const after = nextSaved(OFF.list, e);
+  const afterMan = after ? await readManifest(after) : null;
+  const afterArt = after && afterMan ? await artUrl(after.id, ['still', 'art', 'poster']) : null;
+  const free = () => {
+    for (const u of [art, afterArt]) if (u) URL.revokeObjectURL(u);
+  };
+  // the awaits since the checks above can close or open the player, or start another copy
+  if (epoch !== S.epoch || seq !== playSeq || (/** @type {VR.PhoneScreen} */ (S.screen) === 'player') !== within || !entryOf(id, user)) {
+    free();
+    return false;
   }
   const item = { ...man.item, _art: art };
   const t = startTracks(source, man.item);
@@ -884,13 +900,16 @@ export async function playOffline(id) {
     // every pause and every trip to the background (iOS may kill the app there)
     checkpoint: (pos, d) => record(id, user, pos, d),
     exit: (pos, d, started) => {
-      if (art) setTimeout(() => URL.revokeObjectURL(art), 5000);
+      setTimeout(free, 5000);
       // Closed before the first frame: `pos` is only the start we asked for
       // (or 0) — the saved spot and a pending sync stay exactly as they were.
       if (!started) return;
       if (record(id, user, pos, d)) syncPositions();
     }
   });
+  // Id null: the player must not ask the server for this one (its warm-up of the next item)
+  if (after && afterMan) feedNext({ item: { ...afterMan.item, Id: null, _art: afterArt }, play: () => playOffline(after.id, { within: true }) });
+  return true;
 }
 
 /* Where an offline copy got to, for syncPositions(). */

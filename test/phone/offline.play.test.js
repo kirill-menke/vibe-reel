@@ -543,3 +543,75 @@ describe('playOffline()', () => {
     expect((await startOffline(h)).subIndex).toBe(-1);
   });
 });
+
+/* Saved episodes in a row: the copy that plays names the episode saved after
+ * it to the player (feedNext), which shows Up Next and calls play() to roll
+ * on. The player's half is in test/phone/player.feed.edges.test.js. */
+describe('playOffline(): the episode saved after this one', () => {
+  const epEntry = (n, o = {}) => entry({ id: 'e' + n, dir: 'u1.e' + n, type: 'Episode', title: 'Part ' + n, line: 'Harbor · S1E' + n, series: 'Harbor', seriesId: 'ser1', ...o });
+  const epMan = (n) => manifest({ item: { Id: 'e' + n, Name: 'Part ' + n, Type: 'Episode', SeriesName: 'Harbor', SeriesId: 'ser1', ParentIndexNumber: 1, IndexNumber: n, RunTimeTicks: 3000 * T, Genres: [], Overview: '' } });
+
+  async function bootRow(entries, { art = [] } = {}) {
+    const h = await bootOffline({ index: entries, stubFeeder: true });
+    h.player.feedNext = vi.fn();
+    for (const e of entries) seedCopy(h, { dir: e.dir, man: epMan(+e.id.slice(1)), art });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);   // away from the server
+    return h;
+  }
+
+  it('hands the player the next saved episode: what Up Next shows, with its saved still and no id to ask the server for', async () => {
+    const h = await bootRow([epEntry(1), epEntry(2)], { art: ['still'] });
+    expect(await h.off.playOffline('e1')).toBe(true);
+    expect(h.player.playFeedStream.mock.calls[0][0].item.Name).toBe('Part 1');
+    expect(h.player.feedNext).toHaveBeenCalledTimes(1);
+    const next = h.player.feedNext.mock.calls[0][0];
+    expect(next.item).toMatchObject({ Id: null, Name: 'Part 2', SeriesName: 'Harbor', ParentIndexNumber: 1, IndexNumber: 2, RunTimeTicks: 3000 * T });
+    expect(next.item._art).toMatch(/^blob:/);
+    expect(h.net.calls).toEqual([]);
+  });
+
+  it('play() starts that copy inside the open player, and the one before is kept as watched', async () => {
+    const h = await bootRow([epEntry(1), epEntry(2), epEntry(3)]);
+    await h.off.playOffline('e1');
+    const first = h.player.playFeedStream.mock.calls[0][0];
+    h.S.screen = 'player';
+    serverItem(h, 'e1', () => h.net.status(500));   // the position's sync: no server to take it
+    first.exit(3000, 3000, true);   // the player's roll-on: where the first one ended
+    expect(await h.player.feedNext.mock.calls[0][0].play()).toBe(true);
+    expect(h.player.playFeedStream).toHaveBeenCalledTimes(2);
+    expect(h.player.playFeedStream.mock.calls[1][0].item.Name).toBe('Part 2');
+    expect(h.video.load).toHaveBeenCalledTimes(1);   // primed by the tap only, never under a playing video
+    expect(h.off.entryOf('e1')).toMatchObject({ played: true, pos: 0, sync: true });
+    // and the row goes on: the second copy names the third
+    expect(h.player.feedNext.mock.calls[1][0].item.Name).toBe('Part 3');
+  });
+
+  it('nothing follows the last saved episode or an episode before a gap', async () => {
+    const h = await bootRow([epEntry(1), epEntry(3)]);
+    await h.off.playOffline('e1');
+    await h.off.playOffline('e3');
+    expect(h.player.playFeedStream).toHaveBeenCalledTimes(2);
+    expect(h.player.feedNext).not.toHaveBeenCalled();
+  });
+
+  it('play() gives up (false) when the player was closed meanwhile or the next copy is gone', async () => {
+    const h = await bootRow([epEntry(1), epEntry(2)]);
+    await h.off.playOffline('e1');
+    const next = h.player.feedNext.mock.calls[0][0];
+    expect(await next.play()).toBe(false);   // the player is not up
+    h.S.screen = 'player';
+    h.off.OFF.list = h.off.OFF.list.filter((e) => e.id !== 'e2');
+    expect(await next.play()).toBe(false);
+    expect(h.player.playFeedStream).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap on another copy while one still loads: only the later one plays', async () => {
+    const h = await bootRow([epEntry(1), epEntry(3)]);
+    const a = h.off.playOffline('e1');
+    const b = h.off.playOffline('e3');
+    expect(await a).toBe(false);
+    expect(await b).toBe(true);
+    expect(h.player.playFeedStream).toHaveBeenCalledTimes(1);
+    expect(h.player.playFeedStream.mock.calls[0][0].item.Name).toBe('Part 3');
+  });
+});

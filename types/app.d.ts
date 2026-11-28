@@ -225,6 +225,8 @@ declare namespace VR {
     open: FeedStreamOptions['open'];
     exit?: FeedStreamOptions['exit'];
     checkpoint?: FeedStreamOptions['checkpoint'];
+    /** feedNext(): the episode saved after an offline copy. Up Next shows `item`; `play()` rolls on to it. */
+    next?: { item: PlayerItem; play: () => Promise<boolean> } | null;
     /** The current feeder; replaced by every startFeed() (Retry, audio switch). */
     feeder: Feed | null;
     /** A frame has played ('playing' fired) — before that the position is only the start asked for. */
@@ -326,8 +328,8 @@ declare namespace VR {
     /** `kind + ':' + start` of the window just skipped — its chip stays down (skipSegment). */
     skipped: string | null;
     credits: SegmentWindow | null;
-    /** The episode Up Next would play. */
-    next: Jf.BaseItemDto | null;
+    /** The episode Up Next would play. `_art`: its still, when it is a copy saved on the iPhone. */
+    next: (Jf.BaseItemDto & { _art?: string | null }) | null;
     upNextOff: boolean;
     trick: TrickLayout | null;
     /** Pending scrubber target in seconds while previewing. */

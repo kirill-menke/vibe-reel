@@ -74,3 +74,54 @@ describe('episodeCode', () => {
     expect(G.episodeCode({ line: 'S1E3' })).toBe('S1E3');
   });
 });
+
+/* The player's roll-on between saved copies: what plays after an episode must
+ * be the episode a viewer expects next, or nothing. */
+describe('nextSaved', () => {
+  const done = (show, code, o = {}) => ep(show, code, 1, { user: 'u1', state: 'done', ...o });
+
+  it('the next episode of the season, wherever it stands in the list', () => {
+    const e1 = done('Harbor', 'S1E1');
+    const e3 = done('Harbor', 'S1E3');
+    const e2 = done('Harbor', 'S1E2');
+    expect(G.nextSaved([e3, e1, e2], e1)).toBe(e2);
+    expect(G.nextSaved([e3, e1, e2], e2)).toBe(e3);
+    expect(G.nextSaved([e3, e1, e2], e3)).toBeNull();
+  });
+
+  it('after the last saved episode of a season: the first of the season after it', () => {
+    const last = done('Harbor', 'S1E8');
+    const first = done('Harbor', 'S2E1');
+    expect(G.nextSaved([first, last], last)).toBe(first);
+    // not a later episode of that season, and not a season further on
+    expect(G.nextSaved([last, done('Harbor', 'S2E2')], last)).toBeNull();
+    expect(G.nextSaved([last, done('Harbor', 'S3E1')], last)).toBeNull();
+  });
+
+  it('never across an episode that is not saved, or not finished', () => {
+    const e1 = done('Harbor', 'S1E1');
+    expect(G.nextSaved([e1, done('Harbor', 'S1E3')], e1)).toBeNull();
+    expect(G.nextSaved([e1, done('Harbor', 'S1E2', { state: 'downloading' }), done('Harbor', 'S1E3')], e1)).toBeNull();
+    expect(G.nextSaved([e1, done('Harbor', 'S1E2', { state: 'failed' })], e1)).toBeNull();
+  });
+
+  it('only this account’s copies of this show', () => {
+    const e1 = done('Harbor', 'S1E1');
+    expect(G.nextSaved([e1, done('Harbor', 'S1E2', { user: 'u2' })], e1)).toBeNull();
+    expect(G.nextSaved([e1, done('Northern Line', 'S1E2')], e1)).toBeNull();
+  });
+
+  it('a copy from before `seriesId` existed follows by the show’s name', () => {
+    const e1 = done('Harbor', 'S1E1');
+    const old = done('Harbor', 'S1E2', { series: null, seriesId: null });
+    expect(G.nextSaved([e1, old], e1)).toBe(old);
+    expect(G.nextSaved([e1, old], old)).toBeNull();
+  });
+
+  it('nothing after a movie or an episode without a code', () => {
+    const film = { ...movie('Glass Meridian', 1), user: 'u1', state: 'done' };
+    expect(G.nextSaved([film, done('Harbor', 'S1E1')], film)).toBeNull();
+    const odd = done('Harbor', 'S1E1', { line: 'Harbor' });
+    expect(G.nextSaved([odd, done('Harbor', 'S1E2')], odd)).toBeNull();
+  });
+});

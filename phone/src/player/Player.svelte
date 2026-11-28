@@ -282,12 +282,16 @@
   }
   /* A tap on a row: the playing one only closes the list; another one goes
    * the way of Up Next's "Play now" (reports the stop where it is, shows the
-   * loading card and resumes or starts the one picked). */
+   * loading card and resumes or starts the one picked). A switch that starts
+   * empties P.next; one that does not (another switch is still under way)
+   * leaves the pick there, and the real next episode is put back. */
   /** @param {Jf.BaseItemDto} ep */
   function pickEpisode(ep) {
     if (!P.item || ep.Id === P.item.Id) return closePanels();
+    const was = P.next;
     P.next = ep;
     playNext(true);
+    if (P.next) P.next = was;
   }
   function closePanels() {
     closePanel();
@@ -1190,9 +1194,10 @@
         {#if upNext && !busy}
           <div class="vr-pport-upnext"><UpNextCard inline /></div>
         {:else}
+          {@const still = P.next._art || imgUrl(P.next, 'Primary', { w: 320 })}
           <div class="episodes">
             <button class="episode" type="button" onclick={() => playNext(true)}>
-              <div class="episode__still"><div class="art">{#if imgUrl(P.next, 'Primary', { w: 320 })}<img src={imgUrl(P.next, 'Primary', { w: 320 })} alt="" loading="lazy" />{/if}</div></div>
+              <div class="episode__still"><div class="art">{#if still}<img src={still} alt="" loading="lazy" />{/if}</div></div>
               <div class="episode__head">
                 <p class="episode__num">{['E' + (P.next.IndexNumber ?? ''), P.next.RunTimeTicks ? fmtRuntime(P.next.RunTimeTicks) : ''].filter(Boolean).join(' · ')}</p>
                 <p class="episode__title">{P.next.Name || ''}</p>

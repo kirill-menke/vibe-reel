@@ -562,7 +562,7 @@ export function playPendingStream({ url, item, source, downloadId }) {
  * goes to the background (checkpointFeed) — iOS kills a suspended home-screen
  * app without a pagehide, so exit alone would lose it. */
 /** @type {VR.FeedRun | null} */
-let feedRun = null;   // { open, exit, checkpoint, feeder, started }
+let feedRun = null;   // { open, exit, checkpoint, next, feeder, started }
 
 /** @param {VR.FeedStreamOptions} options */
 export function playFeedStream({ item, source, downloadId, open, exit, checkpoint, start = 0, audioIndex, subIndex = -1 }) {
@@ -601,6 +601,27 @@ function startFeed(pos) {
   });
   /** @type {NonNullable<typeof run>} */ (run).feeder = f;
   startPlayback(f.url, 'Feed', pos);
+  // startPlayback() empties P.next for a pending stream; a saved copy can have one
+  if (__PHONE__ && !__WEB__ && /** @type {NonNullable<typeof run>} */ (run).next) showFeedNext(/** @type {NonNullable<typeof run>} */ (run));
+}
+
+/* The iPhone's saved copies only (offline.svelte.js), right after
+ * playFeedStream(): the episode saved after the one that plays. `item` is what
+ * Up Next shows as P.next (the card, the portrait row, the lock screen's
+ * Next); `play()` starts that copy inside the open player (rollFeed) and
+ * resolves false when it could not. */
+/** @param {NonNullable<VR.FeedRun['next']>} next */
+export function feedNext(next) {
+  if (!__PHONE__ || __WEB__ || !feedRun) return;
+  feedRun.next = next;
+  showFeedNext(feedRun);
+}
+
+/** @param {VR.FeedRun} run */
+function showFeedNext(run) {
+  // its Id is null, and no warm-up is left over: nothing asks the server for it
+  P.next = /** @type {NonNullable<typeof P.next>} */ (/** @type {NonNullable<typeof run.next>} */ (run.next).item);
+  warmedNext = null;
 }
 
 /* Phone: hand an offline copy's position to its checkpoint hook — from onpause
@@ -1894,7 +1915,7 @@ const UPNEXT_TAIL = 20;
 
 /** @returns {VR.UpNextWindow | null} */
 function upNextWindow() {
-  if (!P.next || P.pending) return null;
+  if (!P.next || (P.pending && !(__PHONE__ && !__WEB__ && feedRun && feedRun.next))) return null;
   const dur = P.dur;
   if (!dur) return null;
   if (P.credits && P.credits.start < dur - 2) {
@@ -1954,6 +1975,10 @@ function autoNext() {
 export function playNext(manual) {
   const n = P.next;
   if (!n || advancing) return;
+  if (__PHONE__ && !__WEB__ && feedRun && feedRun.next) {
+    rollFeed(feedRun, n);
+    return;
+  }
   advancing = true;
   const w = upNextWindow();
   reportStop(manual !== true || (!!w && effectivePos() >= w.at));
@@ -1993,6 +2018,44 @@ export function playNext(manual) {
       P.detailItem = from;
       exitPlayer();
     }
+  });
+}
+
+/* The iPhone's saved copies: playNext() for a feed whose next episode is saved
+ * too. The copy that played is told where it ended, as on a close (its exit:
+ * from 90 % on it counts as watched), and the next one starts under the
+ * loading card. Until it has, a stand-in run is the feed: it keeps the old
+ * feeder under the paused video (playFeedStream or a close stops it), and a
+ * close meanwhile just lowers the player over the list. */
+/** @param {VR.FeedRun} run @param {VR.PlayerItem} n */
+function rollFeed(run, n) {
+  advancing = true;
+  const pos = restartPos();
+  const dur = seekDur();
+  if (video) {
+    video.onpause = null;   // see exitPlayer
+    video.pause();
+  }
+  /** @type {VR.FeedRun} */
+  const hold = { open: run.open, exit: () => {}, feeder: run.feeder, started: false };
+  feedRun = hold;
+  if (run.exit) run.exit(pos, dur, run.started);
+  clearSubs();
+  P.panel = null;
+  P.next = null;
+  cancelScrub();
+  P.upNextOff = false;
+  autoRolls = 0;   // as in playNext(): autoNext() counts its own
+  stillWatching = false;
+  P.osdShown = false;
+  P.pos = 0;
+  P.spinner = true;
+  P.loading = true;
+  P.loadingFrom = 0;
+  P.loadingItem = n;
+  /** @type {NonNullable<VR.FeedRun['next']>} */ (run.next).play().then((ok) => {
+    advancing = false;
+    if (!ok && feedRun === hold) exitPlayer();
   });
 }
 

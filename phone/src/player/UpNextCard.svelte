@@ -22,7 +22,8 @@
   const n = $derived(P.next);
   const left = $derived(upNextLeft());
   const total = $derived(P.credits && P.credits.start < P.dur - 2 ? 10 : 20);
-  const img = $derived(n ? imgUrl(n, 'Primary', { w: 320 }) || imgUrl(n, 'Thumb', { w: 320 }) : null);
+  /* the phone: a copy saved on the iPhone brings its own still (`_art`), there is no server to ask */
+  const img = $derived(n ? (!__WEB__ && n._art) || imgUrl(n, 'Primary', { w: 320 }) || imgUrl(n, 'Thumb', { w: 320 }) : null);
   const held = $derived(upNextHeld());
   const auto = $derived(SET.autoplayNext && !held);
   const counting = $derived(auto && !P.paused && left > 0);

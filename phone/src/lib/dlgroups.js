@@ -3,7 +3,9 @@
  * sections are ordered by their newest copy, so what was just saved is on
  * top. An entry carries no numbers: season and episode are read from its
  * `line` ("Show · S1E3"); an entry saved before `series` / `seriesId` existed
- * has the show only there, and joins the section of the show's name. */
+ * has the show only there, and joins the section of the show's name.
+ * nextSaved() is the same reading for the player: the saved episode that
+ * follows the one playing. */
 
 /** @typedef {{ key: string, label: string, added: number, entries: VR.OfflineEntry[] }} DlGroup */
 
@@ -46,4 +48,27 @@ export function groupDownloads(list) {
   const out = [...groups.values()];
   for (const g of out) g.entries.sort(g.key === 'movies' ? (a, b) => b.added - a.added : (a, b) => place(a) - place(b));
   return out.sort((a, b) => b.added - a.added);
+}
+
+/** The finished copy that directly follows `entry` in its show, for the same
+ * account: the next episode of its season, or with no later episode of that
+ * season saved the first one of the season after it. Never across a gap: an
+ * episode in between that is not saved ends the row.
+ * @param {VR.OfflineEntry[]} list @param {VR.OfflineEntry} entry @returns {VR.OfflineEntry | null} */
+export function nextSaved(list, entry) {
+  const at = CODE.exec(entry.line || '');
+  if (entry.type !== 'Episode' || !at) return null;
+  const here = place(entry);
+  /** @type {VR.OfflineEntry | null} */
+  let next = null;
+  for (const e of list) {
+    if (e.type !== 'Episode' || e.user !== entry.user || e.state !== 'done') continue;
+    if (e.seriesId && entry.seriesId ? e.seriesId !== entry.seriesId : showOf(e) !== showOf(entry)) continue;
+    const p = place(e);
+    if (p > here && p < (next ? place(next) : Infinity)) next = e;
+  }
+  if (!next) return null;
+  const to = /** @type {RegExpExecArray} place() is finite only for a line with a code */ (CODE.exec(next.line));
+  const follows = +to[1] === +at[1] ? +to[2] === +at[2] + 1 : +to[1] === +at[1] + 1 && +to[2] === 1;
+  return follows ? next : null;
 }

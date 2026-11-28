@@ -410,6 +410,20 @@ semantics:
   entry's `line`; an entry without `seriesId` joins the section of the show's name, one
   without any show name the section "Episodes".
   `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
+- Saved episodes roll on. `playOffline(id)` looks up the copy that directly follows
+  (`lib/dlgroups.js` `nextSaved(list, entry)`: same show and account, state `done`, E+1 of the
+  season, or E1 of the next season when no later episode of this one is saved; never across a
+  gap) and names it to the player with `feedNext({ item, play })` (`src/lib/player.svelte.js`,
+  inside `__PHONE__ && !__WEB__`). `item` is the next copy's manifest item with `Id: null` (no
+  request for it) and `_art` (its saved still); it becomes `P.next`, so the Up Next card (last
+  20 s: a copy has no credits marker), the portrait row and the lock screen's Next are the
+  streamed ones, under the same Autoplay switch and "Still watching?" hold. `playNext()` on
+  such a feed is `rollFeed()`: the copy's `exit(pos, dur, started)` records where it ended
+  (from 90 % on as watched), the loading card shows the next item and `play()` =
+  `playOffline(nextId, { within: true })` starts it in the open player; when that resolves
+  false (copy deleted or damaged) the player closes over the list. After the last saved
+  episode the player closes as before. A copy never rolls on to a stream.
+  `test/phone/player.feed.edges.test.js`, `test/phone/offline.play.test.js`.
 - Search's results return to their top when a keystroke changes the query (`Search.svelte`
   `onInput`, which sets `focusY` with it so the jump is not read as a scroll that puts the
   keyboard away), never when an answer lands: the titles to add arriving, or Enter on the query
