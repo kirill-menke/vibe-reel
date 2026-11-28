@@ -1,6 +1,6 @@
 /* Desktop web client: starting the current episode over from a show's page.
  * The action row holds Resume, Trailer and the watched pill only (no "From
- * start": phone/src/screens/SeriesDetail.svelte, the `!__WEB__` action); the
+ * start": phone/src/screens/SeriesDetail.svelte `actions` has none); the
  * way to start an episode over is its row's menu, "Play from beginning", by
  * pointer (the row's ⋯) and by keyboard (Shift+F10 on the row).
  * UI-agnostic: button names, menu items, the PlaybackInfo the fake receives. */
