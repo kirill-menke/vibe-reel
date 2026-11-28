@@ -35,6 +35,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | L | Px type left in other areas | `home.css` landscape hero title 36px, `player.css` 22px/11px | Open — fine to keep (fixed layouts), or `calc(N * var(--tu))` |
 | — | Contrast of token pairs | `--text-faint` on bg/surface-1/2/3 ≥ 4.9:1; gold on bg 9.8:1; text-on-gold on gold ≈ 9:1 | Pass (only disabled controls at 40 % fall below, which WCAG exempts) |
 | — | My library trash button (2026-10-05) | `iconbtn` 44×44 beside the row (never inside its `<button>`), red glyph; `aria-label` "Delete <title>"; disabled + row dimmed while its delete runs | Pass (pinned by `59-phone-mylibrary`) |
+| — | Home hero ⋯ (2026-11-28) | 50×50 glass round after Details, `aria-label` "More actions for <title>"; the row Resume + Details + ⋯ measures 331 pt at the default Text Size and 314 pt at +24 % (pill padding 24 → 12 pt) against the 335 pt of a 375-pt iPhone (headless Chrome's font, not SF) | Pass (pinned by `50-phone-smoke`) — the hero title's Remove / Mark watched are no longer hold-only |
 | — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Sort sheet: 0 below 44 after the fixes above | Pass |
 | — | Accessible names / headings / alt | 0 unnamed controls; one `h1` per screen; `img` alt present | Pass |
 

@@ -46,7 +46,8 @@ test('phone: signed-in boot shows Home rails through /jf and /ml; tabs switch by
 });
 
 /* The title to resume shows once: it is the hero's first slide and the rail
- * lists the others. Its tile's menu is a hold on the hero's text. */
+ * lists the others. Its tile's menu opens from the ⋯ beside Details, or with
+ * a hold on the hero's text. */
 const homeNow = (page) => page.eval(() => ({
   hero: [...document.querySelectorAll('.homehero__body')].filter((b) => !b.inert).map((b) => b.querySelector('.hero__eyebrow').textContent.trim() + ': ' + b.querySelector('.hero__title').textContent.trim())[0],
   resumeSlides: [...document.querySelectorAll('.homehero__body .hero__eyebrow')].filter((e) => /Continue watching/.test(e.textContent)).length,
@@ -63,7 +64,7 @@ const homeIs = (page, hero, rail, what) => page.waitFor((hero, rail) => {
   return h === hero && n === rail;
 }, { what, timeout: 10000 }, hero, rail);
 
-test('phone Home: the title the hero resumes is not in the rail; a hold on the hero opens its menu, Remove makes the next title the hero, Undo brings it back', { app: 'phone' }, async (t) => {
+test('phone Home: the title the hero resumes is not in the rail; the hero\'s ⋯ or a hold on it opens its menu, Remove makes the next title the hero, Undo brings it back', { app: 'phone' }, async (t) => {
   const { page, srv } = t;
   await bootPhone(t);
   await homeIs(page, 'Northern Line', 2, 'the hero resumes Northern Line, two more in the rail');
@@ -75,7 +76,26 @@ test('phone Home: the title the hero resumes is not in the rail; a hold on the h
   assert.deepEqual(h.rail, ['Play Northern Harbor', 'Play Paper Harbor'], 'the rail lists the other titles in progress');
   for (const s of h.slides) assert(!h.rail.includes('Play ' + s), 'no slide repeats a rail tile: ' + s);
 
-  // a hold on the hero's title: the menu the tile had
+  // the ⋯ beside Details: a 44-pt target that opens the menu the tile had
+  const more = await page.eval(() => {
+    const b = document.querySelector('.homehero__body:not([inert]) .hero__actions > .hero__more');
+    const r = b.getBoundingClientRect();
+    const a = b.parentElement.getBoundingClientRect();
+    return { w: r.width, h: r.height, inside: r.right <= a.right + 0.5, name: b.getAttribute('aria-label') };
+  });
+  assert(more.w >= 44 && more.h >= 44 && more.inside, 'the ⋯ is a 44-pt target inside the action row: ' + JSON.stringify(more));
+  assert.equal(more.name, 'More actions for Northern Line');
+  await page.tapSel('.homehero__body:not([inert]) .hero__more');
+  const viaMore = await page.waitFor(() => {
+    const m = [...document.querySelectorAll('.ctx [role="menuitem"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim());
+    return m.length ? m : null;
+  }, { what: 'the menu from the ⋯', timeout: 5000 });
+  assert.deepEqual(viaMore, ['Play from beginning', 'Mark as watched', 'Remove from Continue Watching']);
+  await page.waitFor(() => [...document.querySelectorAll('.ctx__menu')].every((m) => m.getAnimations().every((a) => a.playState !== 'running')), { what: 'menu settled', timeout: 5000 });
+  await page.tap(24, 80); // the backdrop, above the lifted preview
+  await page.waitFor(() => !document.querySelector('.ctx'), { what: 'the menu closed by a tap outside', timeout: 5000 });
+
+  // a hold on the hero's title opens the same menu
   const p = await page.eval(() => {
     const b = document.querySelector('.homehero__body:not([inert]) .hero__title').getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 };

@@ -319,10 +319,13 @@ semantics:
   Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). With
   nothing in progress the first slide is the first Next Up episode instead (kind `next`: "Next
   episode", Play, no bar); `paint` takes it out of Next Up and its show is no new arrival's
-  slide. That title's tile menu, without "Go to show / movie" (Details is the button under
-  it), opens with a hold on the hero's text (`heroPress`, which
-  re-arms the long press at each touch for every slide but a new arrival; `.holding` dims the
-  text, home.css). The hero goes back to its first slide when the Home tab is shown again,
+  slide. That title's tile menu, without "Go to show / movie" (Details is the button beside
+  it), opens from the glass ⋯ after Details (`.hero__more`, "More actions for <title>", a
+  `!__WEB__` block of the markup; `heroMore` lifts the preview out of the hero's text) and
+  with a hold on that text (`heroPress` = `longpress`; `.holding` dims the text, home.css);
+  a new arrival's slide has neither. With the ⋯ the action row is 331 of a 375-pt iPhone's
+  335 pt, so home.css takes the pills' padding down as Text Size grows (24 → 12 pt at
+  +24 %). The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on
   the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
   A requested title Jellyfin does not have yet leads the Recently Added rail of its kind (the

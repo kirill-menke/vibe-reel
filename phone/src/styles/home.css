@@ -65,10 +65,17 @@
 .homehero .hero__title,
 .homehero .hero__meta,
 .homehero .hero__progress { text-shadow: 0 1px 14px color-mix(in srgb, var(--bg) 70%, transparent); }
-/* A hold on the text of the title to resume (its menu, Home.svelte's
-   heroPress): the text dims toward the lift, as a held tile's artwork does.
+/* A hold on the text of the title to resume (its menu, as from the ⋯ beside
+   Details): the text dims toward the lift, as a held tile's artwork does.
    Opacity of the children: lib/carousel.js owns the block's own. */
 .homehero__body.holding > :not(.hero__actions) { opacity: 0.55; transition: opacity var(--dur-hold) var(--ease-in); }
+/* the ⋯ of the title to resume or play next: as tall as the buttons beside
+   it. With it the row is 331 of the 335 pt a 375-pt iPhone has, so larger
+   Text Sizes take the room from the pills' padding (24 → 12 at +24 %) */
+.homehero .hero__more { width: var(--btn-h); height: var(--btn-h); }
+.homehero .hero__actions:has(.hero__more) .btn {
+  padding: 0 clamp(var(--s-3), calc(var(--s-6) - (var(--tu) - 1px) * 50), var(--s-6));
+}
 
 /* Pull-down at the top (gestures.js pullStretch): backdrops, skeleton and
    scrim stretch upward from their bottom edge into the rubber-band gap, so

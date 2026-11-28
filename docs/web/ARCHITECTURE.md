@@ -315,8 +315,9 @@ is not wired on the web): a click of any length stays a click.
   effect in Home.svelte opens the `cw` menu for `slides[0]` without its "Go to show / movie"
   (`menuFor(…, hero)`: Details is the button beside the ⋯). After Remove from Continue
   Watching the next title in progress is the hero (its cell shrinks out of the rail) and
-  focus lands on its ⋯. The phone's way to that menu, a hold on the hero's text
-  (`heroPress`), is a no-op action in the web build.
+  focus lands on its ⋯. The phone's ways to that menu, its own ⋯ in the markup (a
+  `!__WEB__` block the web build drops) and a hold on the hero's text (`heroPress`, a
+  no-op action in the web build), are not on the web.
 - One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` puts the next
   episodes of the other shows being watched (/Shows/NextUp) after the titles in progress
   in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode

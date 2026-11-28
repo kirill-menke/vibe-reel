@@ -37,6 +37,7 @@
   import Tile from '../components/Tile.svelte';
   import Rail from '../components/Rail.svelte';
   import Button from '../components/Button.svelte';
+  import Icon from '../components/Icon.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import LoadError from '../components/LoadError.svelte';
@@ -618,7 +619,7 @@
   });
 
   let ctx = $state(
-    /** @type {{ kind: string; item: Jf.BaseItemDto; pend?: undefined; rect: DOMRect; items: VR.CtxItem[]; } | { kind: 'pend'; item?: undefined; pend: VR.ActivityGroup; rect: DOMRect; items: VR.CtxItem[]; } | null} */ (null)
+    /** @type {{ kind: string; item: Jf.BaseItemDto; pend?: undefined; rect: DOMRect; source?: HTMLElement; items: VR.CtxItem[]; } | { kind: 'pend'; item?: undefined; pend: VR.ActivityGroup; rect: DOMRect; source?: undefined; items: VR.CtxItem[]; } | null} */ (null)
   );
 
   /* The full item a "new" slide plays: a movie's own item (the Latest answer
@@ -770,30 +771,21 @@
     ];
   }
 
-  /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail @param {boolean} [hero] */
-  function openMenu(kind, item, detail, hero) {
+  /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail @param {boolean} [hero] @param {HTMLElement} [source] */
+  function openMenu(kind, item, detail, hero, source) {
     if (kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
-    ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item, hero) };
+    ctx = { kind, item, rect: detail.rect, source, items: menuFor(kind, item, hero) };
   }
-  /* phone: a long press on the hero's text opens the menu of the title it
-   * resumes or plays next: its tile's, without "Go to …". The web's is the
-   * hero's ⋯ below. The shared markup holds the press to 'cw' slides; what
-   * counts is read at the press: every slide but a new arrival takes it. */
-  /** @type {import('svelte/action').Action<HTMLElement, VR.LongPressOptions>} */
-  const heroPress = __WEB__
-    ? () => {}
-    : (node, o) => {
-        const arm = () => a.update?.({ ...o, disabled: slides[Number(node.dataset.i)]?.kind === 'new' });
-        node.addEventListener('pointerdown', arm); // before longpress's own listener
-        const a = longpress(node, o);
-        return {
-          update: (n) => void (o = n),
-          destroy() {
-            node.removeEventListener('pointerdown', arm);
-            a.destroy?.();
-          }
-        };
-      };
+  /* phone: the hero's ⋯, and a long press on its text, open the menu of the
+   * title it resumes or plays next: its tile's, without "Go to …". A new
+   * arrival has neither. The web's ⋯ is below. */
+  const heroPress = __WEB__ ? () => {} : longpress;
+  /** the menu lifts out of the hero's text, as after a hold on it
+   * @param {MouseEvent} e @param {Jf.BaseItemDto} it */
+  function heroMore(e, it) {
+    const body = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.currentTarget).closest('.hero__body'));
+    openMenu('cw', it, { x: e.clientX, y: e.clientY, rect: body.getBoundingClientRect(), node: body }, true, body);
+  }
 
   if (__PHONE__ && __WEB__) {
     /* web: the hero's ⋯ (web/src/lib/heromore.js) opens the menu of the title it resumes or plays next */
@@ -955,7 +947,7 @@
             data-i={i}
             aria-hidden={!on}
             inert={!on || undefined}
-            use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d, true), disabled: s.kind !== 'cw' }}
+            use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d, true), disabled: s.kind === 'new' }}
           >
             <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : s.kind === 'next' ? 'Next episode' : 'New in your library'}</p>
             <h1 class="hero__title">{titleOf(it)}</h1>
@@ -976,6 +968,11 @@
                 onclick={() => heroPlay(s)}>{s.kind === 'cw' ? 'Resume' : 'Play'}</Button
               >
               <Button variant="glass" onclick={() => details(it)}>Details</Button>
+              {#if !__WEB__ && s.kind !== 'new'}
+                <button type="button" class="iconbtn hero__more" aria-label={'More actions for ' + titleOf(it)} onclick={(e) => heroMore(e, it)}
+                  ><Icon name="more" /></button
+                >
+              {/if}
             </div>
             {#if slides.length > 1}<div class="hero__dots homehero__dotslot"></div>{/if}
           </div>
@@ -1074,6 +1071,7 @@
   open={!!ctx}
   rect={ctx?.rect}
   items={ctx?.items || []}
+  source={ctx?.source}
   fit={ctx && (ctx.kind === 'cw' || ctx.kind === 'nextup') ? 'card' : 'rect'}
   label={ctx ? (ctx.pend ? ctx.pend.title : titleOf(ctx.item)) : ''}
   onclose={() => (ctx = null)}

@@ -1,6 +1,6 @@
 /* Phone Home with nothing in progress: the hero's first slide is the next
  * episode of the show watched last, and that episode is not a Next Up tile.
- * Its tile's menu is a hold on the hero's text, as for a title in progress. */
+ * Its tile's menu opens from the hero's ⋯, as for a title in progress. */
 import { test, assert } from '../lib/runner.mjs';
 import { movie, ep, setPlayed } from '../lib/world.mjs';
 import { until } from '../lib/player.mjs';
@@ -14,7 +14,7 @@ const homeNow = (page) => page.eval(() => {
   return {
     hero: on ? [...on.querySelectorAll('.hero__eyebrow, .hero__title, .hero__meta, .hero__progress')].map((e) => e.textContent.trim()) : [],
     bar: !!on?.querySelector('[role="progressbar"]'),
-    buttons: [...(on?.querySelectorAll('button') || [])].map((b) => b.textContent.trim()),
+    buttons: [...(on?.querySelectorAll('button') || [])].map((b) => b.textContent.trim() || b.getAttribute('aria-label')),
     slides: [...document.querySelectorAll('.homehero__body')].map((b) => b.querySelector('.hero__eyebrow').textContent.trim() + ': ' + b.querySelector('.hero__title').textContent.trim()),
     cw: rail(/^Continue Watching/),
     nextUp: rail(/^Next Up/)
@@ -32,7 +32,7 @@ const nextUpIs = (page, tiles, what) => page.waitFor((want) => {
   return got.join('|') === want;
 }, { what, timeout: 5000 }, tiles.join('|'));
 
-test('phone Home hero: with nothing in progress it is the next episode (Play, no bar), not a Next Up tile; a hold opens its menu, Remove makes the following one the hero, Undo brings it back, Play starts it', { app: 'phone', timeout: 60000 }, async (t) => {
+test('phone Home hero: with nothing in progress it is the next episode (Play, no bar), not a Next Up tile; its ⋯ opens the menu, Remove makes the following one the hero, Undo brings it back, Play starts it', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   // everything half-watched is finished: Northern Line's S1E3 a minute ago, so its S1E4 leads Next Up
@@ -47,26 +47,22 @@ test('phone Home hero: with nothing in progress it is the next episode (Play, no
   assert.equal(h.hero[2], next.Name, 'it names the episode');
   assert.match(h.hero[3], /^S1 · E4 · \d+ min$/, 'which one and how long');
   assert.equal(h.bar, false, 'nothing was started: no progress bar');
-  assert.deepEqual(h.buttons, ['Play', 'Details']);
+  assert.deepEqual(h.buttons, ['Play', 'Details', 'More actions for Northern Line']);
   assert.equal(h.slides.length, 5, 'five slides');
   assert.deepEqual(h.slides.filter((s) => /Northern Line$/.test(s)), ['Next episode: Northern Line'], 'the show is one slide, not a new arrival too');
   assert.deepEqual(h.slides.slice(1).filter((s) => !/^New in your library: /.test(s)), [], 'the others are new arrivals');
   assert.deepEqual(h.cw, [], 'no Continue Watching rail');
   assert.deepEqual(h.nextUp, ['Play Paper Kingdom', 'Play Electric Orchard'], 'Next Up holds the other shows only');
 
-  // a hold on the hero's title: the menu its Next Up tile had
-  const p = await page.eval(() => {
-    const b = document.querySelector('.homehero__body:not([inert]) .hero__title').getBoundingClientRect();
-    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-  });
-  await page.press(p.x, p.y, 750);
+  // the hero's ⋯: the menu its Next Up tile had
+  await page.tapSel('.homehero__body:not([inert]) .hero__more');
   const items = await page.waitFor(() => {
     const m = [...document.querySelectorAll('.ctx [role="menuitem"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim());
     return m.length ? m : null;
   }, { what: 'the hero\'s menu', timeout: 5000 });
   assert.deepEqual(items, ['Play from beginning', 'Mark as watched', 'Remove from Next Up'], 'the tile\'s menu without Go to show: Details is on the hero');
   assert.equal(await page.eval(() => document.querySelector('.ctx').getAttribute('aria-label')), 'Northern Line', 'the menu is the hero title\'s');
-  assert.equal(srv.requests({ origin: 'jf' }).filter((e) => /PlaybackInfo/.test(e.path)).length, 0, 'the hold did not start playback');
+  assert.equal(srv.requests({ origin: 'jf' }).filter((e) => /PlaybackInfo/.test(e.path)).length, 0, 'the ⋯ did not start playback');
   await page.waitFor(() => [...document.querySelectorAll('.ctx__menu')].every((m) => m.getAnimations().every((a) => a.playState !== 'running')), { what: 'menu settled', timeout: 5000 });
 
   await tapIn(page, '.ctx [role="menuitem"]', /^Remove from Next Up$/, { scope: 'doc' });

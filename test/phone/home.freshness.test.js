@@ -264,6 +264,22 @@ describe('the title the hero resumes shows once', () => {
     body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   });
 
+  it('the ⋯ beside Details opens the same menu, named for the title, and lifts it out of the hero’s text', async () => {
+    await setup();
+    srv.resume.push(CW2());
+    const target = await loaded('Home', { active: true });
+    const body = target.querySelector('.homehero__body:not([inert])');
+    const more = body.querySelector('.hero__actions > .hero__more');
+    expect(more.getAttribute('aria-label')).toBe('More actions for Live Resume One');
+    expect(more.previousElementSibling.textContent.trim()).toBe('Details');
+    more.click();
+    m.svelte.flushSync();
+    expect([...document.querySelectorAll('.ctx [role="menuitem"]')].map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Mark as watched', 'Remove from Continue Watching']);
+    expect(document.querySelector('.ctx').getAttribute('aria-label')).toBe('Live Resume One');
+    await clock.tick(50);
+    expect(body.style.visibility).toBe('hidden'); // one copy: the lifted preview
+  });
+
   it('nothing in progress: the hero is the next episode, it is no Next Up tile, and a hold opens that tile’s menu', async () => {
     await setup();
     srv.resume = [];
@@ -274,7 +290,7 @@ describe('the title the hero resumes shows once', () => {
     expect(slides.slice(1).every((s) => s.startsWith('New in your library: '))).toBe(true);
     const body = target.querySelector('.homehero__body:not([inert])');
     expect(body.querySelector('[role="progressbar"]')).toBe(null);
-    expect([...body.querySelectorAll('.hero__actions button')].map((b) => b.textContent.trim())).toEqual(['Play', 'Details']);
+    expect([...body.querySelectorAll('.hero__actions button')].map((b) => b.textContent.trim() || b.getAttribute('aria-label'))).toEqual(['Play', 'Details', 'More actions for Test Series']);
     expect([...target.querySelectorAll('[data-cell^="nextup-"]')].map((c) => c.dataset.cell)).toEqual(['nextup-nu2']);
     expect(cwCells(target)).toEqual([]);
 
@@ -287,13 +303,23 @@ describe('the title the hero resumes shows once', () => {
     body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   });
 
-  it('a "new" slide has no menu', async () => {
+  it('nothing in progress: the ⋯ of the next episode opens its Next Up menu', async () => {
+    await setup();
+    srv.resume = [];
+    const target = await loaded('Home', { active: true });
+    target.querySelector('.homehero__body:not([inert]) .hero__more').click();
+    m.svelte.flushSync();
+    expect([...document.querySelectorAll('.ctx [role="menuitem"]')].map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Mark as watched', 'Remove from Next Up']);
+  });
+
+  it('a "new" slide has no menu and no ⋯', async () => {
     await setup();
     srv.resume = [];
     srv.nextup = [];
     net.on('GET', /\/Shows\/ls1\/Episodes/, () => ({ Items: [] })); // the new show's first episode, looked up for Play
     const target = await loaded('Home', { active: true });
     expect(liveTitle(target)).toEqual(['Latest Show One']);
+    expect(target.querySelector('.hero__more')).toBe(null);
     const down = new Event('pointerdown', { bubbles: true });
     Object.assign(down, { pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 400 });
     target.querySelector('.homehero__body:not([inert]) .hero__title').dispatchEvent(down);
