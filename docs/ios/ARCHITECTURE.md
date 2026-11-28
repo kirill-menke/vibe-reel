@@ -68,8 +68,10 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   library or the queue). On the web alone (a `__WEB__` script branch) the head's meta line of a
   fully watched show with no download pending gains the part "Next episode airs 3 Dec 2026"
   ("… airs today"; `airDay()`): with nothing left to play the page opens on Season 1, and the
-  caught-up viewer reads the date without picking the last season. Tests:
-  `test/phone/detail.airing.test.js`, `53-phone-detail`, `8c-web-airing`.
+  caught-up viewer reads the date without picking the last season. When the episode the gold
+  button starts is already watched (every episode is), it reads "Play again S1 · E1" on both
+  clients (polish DET-16), so it is not taken for something new. Tests:
+  `test/phone/detail.airing.test.js`, `53-phone-detail`, `5e-phone-season`, `8c-web-airing`.
 - **More Like This on the show's page** (2026-11-27, phone and web): SeriesDetail ends, under
   the cast, with the same rail as MovieDetail: up to 12 library shows from
   `/Items/<seriesId>/Similar` (no Fields), asked once at mount beside the seasons and the

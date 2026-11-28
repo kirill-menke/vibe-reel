@@ -48,3 +48,12 @@ test('phone season: with an episode of season 1 in progress the page opens on Se
   assert.equal(s.season, 'Season 1');
   assert(s.rows.some((r) => r.title === ep(w, nl, 1, 3).Name), 'the episode in progress is among the rows');
 });
+
+test('phone season: with every episode watched the button offers the first one again', { app: 'phone', timeout: 60000 }, async (t) => {
+  const w = t.srv.world;
+  const nl = series(w, 'Northern Line');
+  for (const sid of nl.childIds) for (const id of w.items.get(sid).childIds) setPlayed(w, 'alice', w.items.get(id));
+  const s = await open(t);
+  assert.equal(s.button, 'Play again S1 · E1', 'a rewatch is named as one');
+  assert.equal(s.season, 'Season 1');
+});

@@ -43,6 +43,11 @@ const headMeta = (page) => page.eval(() => {
   const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
   return (route?.querySelector('h1')?.parentElement?.querySelector('.meta')?.innerText || '').replace(/\s+/g, ' ').trim();
 });
+/* the visible page's gold button */
+const playButton = (page) => page.eval(() => {
+  const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+  return (route?.querySelector('.btn--primary')?.textContent || '').replace(/\s+/g, ' ').trim();
+});
 
 test('web airing: a continuing show’s current season ends with the next unaired episode, dimmed, with its air date; it is no control and other seasons do not get it', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
@@ -85,7 +90,7 @@ test('web airing: a continuing show’s current season ends with the next unaire
   }, { what: 'season 1 without the row', timeout: 10000 }, s1.childIds.length);
 });
 
-test('web airing: with every episode watched the head says when the next one airs; with one left to watch it does not', { app: 'web', timeout: 60000 }, async (t) => {
+test('web airing: with every episode watched the head says when the next one airs and the button offers a rewatch; with one left to watch it does neither', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   const show = series(w, 'The Hollow Signal');
@@ -105,6 +110,7 @@ test('web airing: with every episode watched the head says when the next one air
   const before = await headMeta(page);
   t.log('one left: ' + before);
   assert(/seasons?/.test(before) && !/airs/i.test(before), 'no air date in the head while an episode waits: ' + before);
+  assert.equal(await playButton(page), 'Play S4 · E' + eps.at(-1).IndexNumber, 'the button plays the episode that is left');
 
   // caught up: the head answers on the first screen
   setPlayed(w, 'alice', eps.at(-1));
@@ -124,6 +130,8 @@ test('web airing: with every episode watched the head says when the next one air
     return { top: r.top, bottom: r.bottom, vh: innerHeight, scrollY: document.scrollingElement.scrollTop };
   }, line);
   assert(box.top > 0 && box.bottom < box.vh && box.scrollY === 0, 'on the first screen, without scrolling: ' + JSON.stringify(box));
+  // under the date the button does not read as the next thing to watch
+  assert.equal(await playButton(page), 'Play again S1 · E1', 'a rewatch is named as one');
 
   // the page stays open until the day itself: back in the tab, the head says "today"
   await page.eval((ymd) => {

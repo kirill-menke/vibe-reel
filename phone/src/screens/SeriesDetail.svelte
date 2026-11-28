@@ -377,7 +377,8 @@
   const people = $derived((series.People || []).filter((/** @type {Jf.BaseItemPerson} */ p) => p.Type === 'Actor').slice(0, 14));
 
   /* the episode Resume/Play starts: NextUp, else the first unwatched (or the
-   * first) of the season it opened on */
+   * first) of the season it opened on; one already watched (every episode
+   * is) reads "Play again" */
   const next = $derived(nextUp || eps.find((e) => !e.UserData?.Played) || eps[0] || null);
   const nextSec = $derived(next ? resumeSecOf(next) : 0);
   const nextResume = $derived(!!next && nextSec > 30 && !next.UserData?.Played);
@@ -677,7 +678,7 @@
       {#if nextResume}
         <div class="detail__resume"><ProgressBar p={progressOf(next)} /><span>{seLabel(next)} · {leftOf(next)}</span></div>
       {/if}
-      <Button variant="primary" block icon="play" onclick={() => playEp(next.Id)}>{nextResume ? 'Resume' : 'Play'} {seLabel(next)}</Button>
+      <Button variant="primary" block icon="play" onclick={() => playEp(next.Id)}>{nextResume ? 'Resume' : next.UserData?.Played ? 'Play again' : 'Play'} {seLabel(next)}</Button>
     {:else if loading}
       <Skeleton kind="pill" />
     {/if}

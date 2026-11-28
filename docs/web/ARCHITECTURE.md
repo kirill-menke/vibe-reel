@@ -397,7 +397,9 @@ is not wired on the web): a click of any length stays a click.
   `5d-phone-restart.test.mjs`). A movie's page keeps its From start.
 - A running show whose every episode is watched says in its head when the next one airs:
   the meta line gains "Next episode airs 3 Dec 2026" (SeriesDetail's `airsNext`, web only;
-  not while an episode is downloading). `e2e/scenarios/8c-web-airing.test.mjs`.
+  not while an episode is downloading). Under it the gold button, which then starts an
+  episode already watched, reads "Play again S1 · E1" (both clients).
+  `e2e/scenarios/8c-web-airing.test.mjs`.
 - Long titles wrap anywhere; the title column is 22ch (34ch and three lines for a long one);
   the season bar's glass sits on `.detail__pills` itself (0.94 alpha when pinned). Settings'
   pickers use Chrome's customizable select (`appearance: base-select`) for a dark menu.
