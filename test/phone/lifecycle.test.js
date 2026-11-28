@@ -1,10 +1,10 @@
 /* The phone's lifecycle.js (phone/vite.config.js redirects src/lib/lifecycle.js
  * to phone/src/lib/lifecycle.js), driven against the real playback engine.
  *
- * CLAUDE.md: "No Picture in Picture in the home-screen app … So backgrounding
- * pauses (phone lifecycle.js, 700 ms late so a PiP/AirPlay switch counts as
- * still watching): the onpause Progress saves the spot, the player stays up;
- * only pagehide Stops." And offline copies: "the position is checkpointed into
+ * The home-screen app has no Picture in Picture, so backgrounding pauses
+ * (700 ms late, so a glance at the app switcher does not): the onpause
+ * Progress saves the spot, the player stays up; only pagehide Stops. And
+ * offline copies (CLAUDE.md): "the position is checkpointed into
  * the index on every pause and on backgrounding (checkpointFeed())".
  *
  * initLifecycle() adds document/window listeners; they are collected and
@@ -51,7 +51,6 @@ afterEach(() => {
   hidden = false;
   delete document.hidden;
   delete document.visibilityState;
-  delete document.pictureInPictureElement;
   document.body.innerHTML = '';
 });
 
@@ -83,7 +82,7 @@ describe('phone lifecycle: backgrounding pauses, only pagehide Stops', () => {
     expect(stopped(h)).toHaveLength(0);
   });
 
-  it('back within 700 ms (a PiP / AirPlay switch, an app-switcher glance): no pause', async () => {
+  it('back within 700 ms (an app-switcher glance): no pause', async () => {
     const h = await withLifecycle();
     goHidden();
     await h.clock.tick(400);
@@ -99,21 +98,6 @@ describe('phone lifecycle: backgrounding pauses, only pagehide Stops', () => {
     h.P.osdShown = false;
     goVisible();
     expect(h.P.osdShown).toBe(true);
-  });
-
-  it('Picture in Picture keeps playing — at the hide, or when WebKit switches mode only after it', async () => {
-    const h = await withLifecycle();
-    Object.defineProperty(document, 'pictureInPictureElement', { configurable: true, get: () => h.video });
-    goHidden();
-    await h.clock.tick(1000);
-    expect(h.video.paused).toBe(false);
-
-    delete document.pictureInPictureElement;
-    goVisible();
-    goHidden();
-    h.video.webkitPresentationMode = 'picture-in-picture';   // switched after visibilitychange
-    await h.clock.tick(700);
-    expect(h.video.paused).toBe(false);
   });
 
   it('AirPlay (a wireless playback target) keeps playing', async () => {

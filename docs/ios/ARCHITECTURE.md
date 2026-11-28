@@ -27,7 +27,8 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   Dev: Vite proxies `/jf` → `VITE_JELLYFIN_URL` and `/ml` → `VITE_MEDIALIB_URL` (repo-root `.env.local`).
   Jellyfin returns root-relative URLs (e.g. `TranscodingUrl`) — always prefix with `cfg.server`.
 - **Custom player**, not the native fullscreen one (PGS canvas, skip chip, Up Next, trickplay).
-  PiP / AirPlay via the `<video>` element's WebKit APIs.
+  AirPlay via the `<video>` element's WebKit API. No Picture in Picture: iOS refuses it to a
+  Home Screen web app, so the player has no button for it and backgrounding pauses.
 - **Same repo, shared `src/lib`**. The phone app lives in `phone/` and imports the TV's
   framework-free logic directly. It does **not** use `focus.js`, `Keys.svelte`, `lifecycle.js`,
   the picture-mode service, `Splash`, or any TV component/screen.

@@ -10,8 +10,8 @@
  * download index instead (checkpointFeed).
  * Only `pagehide` (the app being closed) ends playback properly
  * (suspendPlayback() → exitPlayer(): Stopped goes out with keepalive).
- * Picture in Picture and AirPlay keep playing: there the page is hidden
- * *because* the user is still watching.
+ * AirPlay keeps playing: there the page is hidden *because* the user is still
+ * watching.
  *
  * On the way back up after a real absence, check the server (offline banner)
  * and the token (a 401 goes through api.js's onAuthLost → App.svelte). The
@@ -26,24 +26,15 @@ import { saveRoute, closeRoute, routeResumed } from './restore.svelte.js';
 const REVALIDATE_AFTER = 60000;
 let hiddenAt = 0;
 
+/* AirPlay to a TV: the picture is elsewhere, so a hidden page is no reason to
+ * pause. */
 function stillWatching() {
   const v = document.querySelector('video');
-  if (!v) return false;
-  try {
-    if (document.pictureInPictureElement === v) return true;
-    if (v.webkitPresentationMode === 'picture-in-picture') return true;
-    if (v.webkitCurrentPlaybackTargetIsWireless) return true;
-  } catch {
-    /* older WebKit: no such property */
-  }
-  return false;
+  return !!v && !!v.webkitCurrentPlaybackTargetIsWireless;
 }
 
-/* Going to the home screen with a video playing hands it to automatic Picture
- * in Picture (`autopictureinpicture` on the element), and WebKit may switch the
- * presentation mode only after visibilitychange — so look again a moment later
- * before pausing. Locking the phone never enters PiP: that still pauses (and the
- * engine's onpause reports the position). */
+/* The pause comes a moment after the hide, so a glance at the app switcher
+ * does not stop the film; the engine's onpause reports the position. */
 let pauseTimer = 0;
 
 function onHidden() {
@@ -53,7 +44,7 @@ function onHidden() {
   saveRoute();
   // An offline copy reports nothing to Jellyfin, so its position lives only in
   // offline.svelte.js's index: write it now — iOS may kill the frozen app
-  // (even out of PiP) without another event. The pause below saves it again.
+  // without another event. The pause below saves it again.
   if (S.screen === 'player') checkpointFeed();
   if (S.screen !== 'player' || stillWatching()) return;
   pauseTimer = setTimeout(() => {

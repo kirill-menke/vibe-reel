@@ -59,18 +59,15 @@ interface HTMLMediaElement {
   readonly audioTracks?: MediaAudioTrackList;
 }
 
-/** iOS Safari: true when running as a home-screen web app (no PiP there — phone Player.svelte,
- * lifecycle.js, push.js, viewport.js). Undefined elsewhere. */
+/** iOS Safari: true when running as a home-screen web app (phone push.js, viewport.js).
+ * Undefined elsewhere. */
 interface Navigator {
   readonly standalone?: boolean;
 }
 
-/** WebKit's prefixed video presentation / AirPlay API (iOS Safari; the phone player's PiP and
- * AirPlay buttons and lifecycle.js's "still watching" check). Feature-tested before use. */
+/** WebKit's prefixed AirPlay API (iOS Safari; the phone player's AirPlay button and
+ * lifecycle.js's "still watching" check). Feature-tested before use. */
 interface HTMLVideoElement {
-  readonly webkitPresentationMode?: 'inline' | 'picture-in-picture' | 'fullscreen';
-  webkitSetPresentationMode?(mode: 'inline' | 'picture-in-picture' | 'fullscreen'): void;
-  webkitSupportsPresentationMode?(mode: 'inline' | 'picture-in-picture' | 'fullscreen'): boolean;
   readonly webkitCurrentPlaybackTargetIsWireless?: boolean;
   webkitShowPlaybackTargetPicker?(): void;
 }

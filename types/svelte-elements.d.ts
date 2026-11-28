@@ -11,8 +11,6 @@ declare module 'svelte/elements' {
   export interface HTMLVideoAttributes {
     /** Pre-iOS-10 spelling of `playsinline` (the phone player sets both). */
     'webkit-playsinline'?: boolean | undefined | null;
-    /** Safari: enter PiP by itself when the page goes to the background (a Safari tab). */
-    autopictureinpicture?: boolean | undefined | null;
     /** Safari: offer AirPlay for this element. */
     'x-webkit-airplay'?: 'allow' | 'deny' | undefined | null;
   }

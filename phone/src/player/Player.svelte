@@ -738,13 +738,11 @@
   /* ---------------- text subtitles, drawn by us ----------------
    * As on the TV (VideoLayer.svelte): the showing text track is flipped to
    * 'hidden' and its active cues are drawn into .vr-subs, which rides above
-   * the bottom controls while they are up. In Picture in Picture our DOM isn't
-   * drawn, so the track goes back to 'showing' there and WebKit renders it. */
+   * the bottom controls while they are up. */
   let subsEl = $state(/** @type {HTMLDivElement | null} */ (null));
   let subsTopEl = $state(/** @type {HTMLDivElement | null} */ (null));
   /** @type {TextTrack | null} */
   let cueTrack = null;
-  let pip = $state(false);
 
   function renderCues() {
     if (!subsEl || !subsTopEl) return;
@@ -752,7 +750,7 @@
     const bottom = [];
     /** @type {HTMLElement[]} */
     const top = [];
-    const cues = cueTrack && cueTrack.mode !== 'disabled' && !pip ? cueTrack.activeCues : null;
+    const cues = cueTrack && cueTrack.mode !== 'disabled' ? cueTrack.activeCues : null;
     if (cues) {
       for (let i = 0; i < cues.length; i++) {
         const c = /** @type {VTTCue} */ (cues[i]);
@@ -778,7 +776,7 @@
     for (let i = 0; i < tl.length; i++) {
       const t = tl[i];
       if (t.mode === 'showing') {
-        if (!pip) t.mode = 'hidden';
+        t.mode = 'hidden';
         next = t;
       } else if (t === cueTrack && t.mode === 'hidden' && !next) next = t;
     }
@@ -803,60 +801,8 @@
     };
   });
 
-  /* ---------------- Picture in Picture / AirPlay ---------------- */
-  let pipOk = $state(false);
+  /* ---------------- AirPlay ---------------- */
   let airplayOk = $state(false);
-
-  function inPip() {
-    if (!video) return false;
-    try {
-      return document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture';
-    } catch {
-      return false;
-    }
-  }
-
-  /** @param {boolean} on */
-  function setPip(on) {
-    pip = on;
-    if (cueTrack) {
-      try {
-        cueTrack.mode = on ? 'showing' : 'hidden';
-      } catch {}
-    }
-    renderCues();
-  }
-
-  async function togglePip() {
-    if (!video) return;
-    try {
-      if (inPip()) {
-        if (typeof video.webkitSetPresentationMode === 'function') video.webkitSetPresentationMode('inline');
-        else await document.exitPictureInPicture();
-        return;
-      }
-      if (pgsActive) toast('Image subtitles (PGS) aren’t shown in Picture in Picture');
-      // Both calls stay synchronous inside the tap: WebKit only grants PiP to a
-      // live user gesture. The standard API first (it reports why it refuses),
-      // the WebKit presentation mode as the fallback.
-      if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
-        await video.requestPictureInPicture();
-      } else if (typeof video.webkitSetPresentationMode === 'function') {
-        video.webkitSetPresentationMode('picture-in-picture');
-        setTimeout(() => {
-          if (!inPip()) pipFail('the WebKit presentation mode stayed ' + /** @type {NonNullable<typeof video>} */ (video).webkitPresentationMode);
-        }, 1500);
-      } else pipFail('no PiP API');
-    } catch (e) {
-      pipFail(/** @type {Error} */ (e) && (/** @type {Error} */ (e).name + ': ' + /** @type {Error} */ (e).message));
-    }
-  }
-
-  /** @param {string} why */
-  function pipFail(why) {
-    console.warn('PiP failed:', why);
-    toast('Picture in Picture isn’t available right now');
-  }
 
   function airplay() {
     try {
@@ -867,25 +813,10 @@
   $effect(() => {
     const v = video;
     if (!v) return;
-    /* iOS gives no Picture in Picture to a home-screen web app: the element
-     * answers "does not support the pip mode" there, while the same page in a
-     * Safari tab has it (checked on the iPhone 2026-09-29). So the button only
-     * shows in the browser; the installed app pauses when it goes to the
-     * background instead (lifecycle.js). */
-    pipOk = !navigator.standalone && (
-      (typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture')) ||
-      (!!document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function'));
-    const onPres = () => setPip(inPip());
     /** @param {Event & { availability?: string }} e */
     const onAvail = (e) => (airplayOk = e.availability === 'available');
-    v.addEventListener('enterpictureinpicture', onPres);
-    v.addEventListener('leavepictureinpicture', onPres);
-    v.addEventListener('webkitpresentationmodechanged', onPres);
     if (window.WebKitPlaybackTargetAvailabilityEvent) v.addEventListener('webkitplaybacktargetavailabilitychanged', onAvail);
     return () => {
-      v.removeEventListener('enterpictureinpicture', onPres);
-      v.removeEventListener('leavepictureinpicture', onPres);
-      v.removeEventListener('webkitpresentationmodechanged', onPres);
       v.removeEventListener('webkitplaybacktargetavailabilitychanged', onAvail);
     };
   });
@@ -1027,7 +958,6 @@
       class:vr-video--fill={fill}
       playsinline
       webkit-playsinline
-      autopictureinpicture
       x-webkit-airplay="allow"
       preload="auto"
       bind:this={video}
@@ -1072,7 +1002,6 @@
           </div>
           <div class="player__tools">
             {#if airplayOk && !((P.trailer || P.pending) && video?.disableRemotePlayback)}<button class="iconbtn" type="button" aria-label="AirPlay" onclick={airplay}><Icon name="airplay" /></button>{/if}
-            {#if pipOk}<button class="iconbtn" type="button" aria-label="Picture in Picture" onclick={togglePip}><Icon name="pip" /></button>{/if}
             {#if !P.trailer}<button class="iconbtn" type="button" aria-label="Lock controls" onclick={lock}><Icon name="unlock" /></button>{/if}
           </div>
         </div>
@@ -1105,7 +1034,6 @@
         <button class="iconbtn pport__close" type="button" aria-label={P.trailer ? 'Close trailer' : 'Close player'} onclick={close}><Icon name="x" /></button>
         <div class="pport__tools vr-fadeable">
           {#if airplayOk && !((P.trailer || P.pending) && video?.disableRemotePlayback)}<button class="iconbtn" type="button" aria-label="AirPlay" onclick={airplay}><Icon name="airplay" /></button>{/if}
-          {#if pipOk}<button class="iconbtn" type="button" aria-label="Picture in Picture" onclick={togglePip}><Icon name="pip" /></button>{/if}
         </div>
         <div class="pport__center vr-fadeable">
           <button class="pbtn" type="button" aria-label="Back {SEEK_STEP} seconds" onclick={() => seekBy(-SEEK_STEP)}><Icon name="back-10" /></button>
