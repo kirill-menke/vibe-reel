@@ -162,6 +162,7 @@
   import { pendingGroups, providerId } from '$lib/activity.svelte.js';
   import { isCancelling } from '$lib/cancel.svelte.js';
   import { pendingMenu } from '../lib/pendmenu.js';
+  import { sortSub } from '../lib/sortsub.js';
   import { posterThumb } from '$lib/medialib.js';
   import { setPlayed } from '$lib/played.js';
   import { toast } from '$lib/toast.svelte.js';
@@ -715,7 +716,7 @@
           eager={i + fresh.length < EAGER}
           count={g && shows ? g.items.length : 0}
           badge={g && !shows ? movieBadge(g) : null}
-          sub={g ? badgeSub(g) : undefined}
+          sub={g ? badgeSub(g) : sortSub(sort.id, item)}
           onclick={() => open(item)}
           onlongpress={(d) => (menu = { rect: d.rect, item })}
         />
@@ -752,5 +753,5 @@
   onclose={() => (menu = null)}
   items={menuItems}
 >
-  {#snippet preview()}{#if menu?.pend}<Tile title={menu.pend.title} sub={menu.pend.year ? String(menu.pend.year) : ''} img={posterThumb(menu.pend.poster)} download={downloadOf(menu.pend)} fluid eager />{:else if menu}<Tile item={menu.item} fluid eager />{/if}{/snippet}
+  {#snippet preview()}{#if menu?.pend}<Tile title={menu.pend.title} sub={menu.pend.year ? String(menu.pend.year) : ''} img={posterThumb(menu.pend.poster)} download={downloadOf(menu.pend)} fluid eager />{:else if menu}<Tile item={menu.item} sub={sortSub(sort.id, menu.item)} fluid eager />{/if}{/snippet}
 </ContextMenu>

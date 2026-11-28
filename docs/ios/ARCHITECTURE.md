@@ -329,6 +329,15 @@ semantics:
   actions and wraps to two, centred under its circle ("Mark as / watched"), when the text is
   large (`.action` `text-align: center`, which changes nothing on the web's one-line pills).
   `e2e/scenarios/5g-phone-watched.test.mjs`.
+- A Movies / Shows grid tile's caption says what the grid is sorted by (`lib/sortsub.js`
+  `sortSub(sortId, item)`, passed as the Tile's `sub` by `screens/Library.svelte`, also for
+  the long-press preview): Runtime → "1 h 32 min" (`runtimeOf`, the title page's format,
+  without the year: both would not fit a three-column tile), Rating → "1990 · ★ 8.7" (the
+  chart tile's format). Every other sort, and a title without the value, keeps the year;
+  pending tiles and tiles with a download in flight keep their download caption. No field is
+  added to `LIST_FIELDS`: Jellyfin always returns `RunTimeTicks` and `CommunityRating`.
+  `test/phone/sortsub.test.js`, `e2e/scenarios/5h-phone-sort-caption.test.mjs` (also that
+  both captions fit their line at +24 % text on a 375 pt screen).
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

@@ -282,6 +282,9 @@ is not wired on the web): a click of any length stays a click.
   first page waits ≤ 1 s for the activity feed's first answer, so downloading titles are in
   the first paint (no grid-wide shift when the pending tile lands).
 - Library / Chart / Search empty and error states sit in the page flow, below the chips.
+- A Library tile's caption follows the sort, as on the phone (shared
+  `phone/src/lib/sortsub.js`): the runtime under Runtime, "year · ★ rating" under Rating,
+  the year otherwise. `e2e/scenarios/8b-web-sort-caption.test.mjs`.
 - Search has one layout: `Search.svelte`'s `searching` is always true under `__WEB__`, so
   the field is the sticky head of the page under the navigation, with the charts or the
   results below it, and there is no large title. Focus, blur, Esc and Tab move nothing
