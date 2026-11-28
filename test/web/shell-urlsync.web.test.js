@@ -1,6 +1,7 @@
-/* lane shell: web/src/lib/urlsync.svelte.js — what a lookup URL carries. */
-import { describe, it, expect } from 'vitest';
-import { urlOf, parseUrl } from '../../web/src/lib/urlsync.svelte.js';
+/* lane shell: web/src/lib/urlsync.svelte.js — what a lookup URL carries, and
+ * what the tab's title says about a title that became ready in the background. */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { urlOf, parseUrl, readyTitle, noteReady, readyShown } from '../../web/src/lib/urlsync.svelte.js';
 
 describe('lookup URLs', () => {
   it('carry the title and year, like a chart carries its title', () => {
@@ -30,5 +31,56 @@ describe('chart URLs', () => {
     expect(parseUrl('/search/chart/genre-Science%20Fiction', '').stack).toEqual([{ name: 'chart', params: { key: 'genre-Science Fiction', title: 'Science Fiction' } }]);
     expect(parseUrl('/search/chart/genre-Drama', '?t=Drama%20picks').stack[0].params).toEqual({ key: 'genre-Drama', title: 'Drama picks' });
     expect(parseUrl('/search/chart/top-movie', '').stack[0].params).toEqual({ key: 'top-movie', title: '' });
+  });
+});
+
+describe('the ready title', () => {
+  const e = (/** @type {string} */ title, seen = false) => ({ key: 'movie:' + title, title, seen });
+
+  beforeEach(() => {
+    readyShown();
+    noteReady([], false);
+  });
+
+  it('an entry that landed while the tab was visible does not rename it, also once the tab is hidden', () => {
+    const items = [e('Dune')];
+    noteReady(items, false);
+    expect(readyTitle(items)).toBe('');
+    noteReady(items, true);
+    expect(readyTitle(items)).toBe('');
+  });
+
+  it('an entry that landed while the tab was hidden is named, until the tab is shown', () => {
+    const items = [e('Glass Meridian Rising')];
+    noteReady(items, true);
+    expect(readyTitle(items)).toBe('Ready: Glass Meridian Rising · VibeReel');
+    readyShown();
+    expect(readyTitle(items)).toBe('');
+    // it stays unseen in the bell, and going to the background again does not bring it back
+    noteReady(items, true);
+    expect(readyTitle(items)).toBe('');
+  });
+
+  it('counts several in words, never a bare number, and only those that landed hidden', () => {
+    const old = e('Iron Tide');
+    noteReady([old], false);
+    const items = [old, e('Northern Line'), e('Dune')];
+    noteReady(items, true);
+    expect(readyTitle(items)).toBe('Ready: 2 titles · VibeReel');
+  });
+
+  it('opening the bell (every entry seen) gives the page its name back', () => {
+    const items = [e('Dune')];
+    noteReady(items, true);
+    items[0].seen = true;
+    noteReady(items, true);
+    expect(readyTitle(items)).toBe('');
+  });
+
+  it('entries already there at the first look never rename the tab', async () => {
+    const fresh = await import('../../web/src/lib/urlsync.svelte.js?boot');
+    const items = [e('Dune')];
+    fresh.noteReady(items, true);
+    expect(fresh.readyTitle(items)).toBe('');
   });
 });

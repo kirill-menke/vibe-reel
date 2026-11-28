@@ -126,6 +126,18 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   without `?t=` is titled by its key), and the player gets a history entry of its own, so
   the browser's Back closes it; Forward onto the entry of a player that has closed steps
   back over it. The tab title names the page from its h1 and follows it until it lands.
+  A "Ready to watch" entry (`landed.items`) that was recorded while the tab was in the
+  background renames it to `Ready: <title> · VibeReel` (`Ready: 2 titles · …` for several;
+  `noteReady()` / `readyTitle()`), unless the player or Login is up: while the tab is in
+  the background, until it is looked at (`visibilitychange` to visible) or the bell is
+  opened. An entry that landed in a visible tab, or one loaded from storage at boot,
+  never renames it; the bell's badge carries those. For a landing to be noticed in the
+  background, `App.svelte` keeps the activity poll running while the tab is hidden as long
+  as a grab is in flight (`grabbing()`): the background poll starts only when a grab is in
+  the feed at the moment the tab is hidden, and ends with the last one. A hidden tab polls
+  every 30 s (`tick()` in `src/lib/activity.svelte.js`, a `__WEB__` branch) and the landed
+  check runs hidden too. With nothing in flight, and for the news feed, a hidden tab asks
+  for nothing.
 - `lib/newtab.js` gives the page-opening elements a link's gestures: Ctrl+click (⌘+click
   on a Mac), a middle click and Ctrl/⌘+Enter open the page in a new tab; the current
   page, its scroll position and its focus stay. Matched: `.tile[role=link]`, `.cast`,

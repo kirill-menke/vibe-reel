@@ -25,7 +25,7 @@
   import { api, onAuthLost } from '$lib/api.js';
   import { toast, toastState, takeUndo, pauseToast, resumeToast } from '$lib/toast.svelte.js';
   import { onReconnect } from '$lib/reconnect.js';
-  import { startActivity, stopActivity } from '$lib/activity.svelte.js';
+  import { startActivity, stopActivity, grabbing } from '$lib/activity.svelte.js';
   import { startNews, stopNews } from '$lib/news.svelte.js';
   import '$lib/landed.svelte.js'; // registers its activity-feed listener (the bell's "Ready to watch")
   import { rememberCurrent } from '$lib/account.svelte.js';
@@ -36,7 +36,10 @@
 
   /* ------------------------------------------------------------ polling ---- */
   /* activity (download badges) and the bell's feed: only while the tab is
-   * visible and browsing — never under the player or Login (as on the TV) */
+   * visible and browsing — never under the player or Login (as on the TV).
+   * With a download in flight the activity poll goes on in a background tab,
+   * at its slow rate, so the tab's title can say when the title is ready
+   * (lib/urlsync.svelte.js). */
   let visible = $state(document.visibilityState !== 'hidden');
   onMount(() => {
     const onVis = () => (visible = document.visibilityState !== 'hidden');
@@ -44,15 +47,17 @@
     return () => document.removeEventListener('visibilitychange', onVis);
   });
   const browsing = $derived(visible && R.booted && !R.modal);
+  const waiting = $derived(!visible && R.booted && !R.modal && grabbing());
   $effect(() => {
     if (R.booted) meAtBoot();
   });
   $effect(() => {
     if (browsing) {
+      stopActivity(); // back in the tab: poll at once, also after polling in the background
       startActivity();
       startNews();
     } else {
-      stopActivity();
+      if (!waiting) stopActivity();
       stopNews();
     }
   });

@@ -26,6 +26,7 @@
 import { untrack } from 'svelte';
 import { R, TABS, push, pop, switchTab, restoreStacks } from '$p/lib/router.svelte.js';
 import { P, exitPlayer } from '$lib/player.svelte.js';
+import { landed } from '$lib/landed.svelte.js';
 
 const SITE = 'VibeReel';
 
@@ -258,6 +259,35 @@ function onPop(e) {
 
 /* ------------------------------------------------------------ the title */
 
+/* A requested title that became ready while the tab was in the background:
+ * the tab says so in place of the page's name, for whoever waits in another
+ * tab. Words, not a bare count. It lasts until the tab is looked at (or the
+ * bell is opened); from then on the bell's badge carries it. An entry that
+ * landed in a visible tab, or one already there at boot, never renames it. */
+/** @type {Set<string>} keys of the entries recorded while the document was hidden */
+const away = new Set();
+/** @type {Set<string> | null} the unseen keys at the last look (null: before the first) */
+let known = null;
+
+/** @param {Pick<VR.LandedEntry, 'key' | 'seen'>[]} items @param {boolean} hidden the document, now */
+export function noteReady(items, hidden) {
+  const now = new Set(items.filter((e) => !e.seen).map((e) => e.key));
+  if (known && hidden) for (const k of now) if (!known.has(k)) away.add(k);
+  known = now;
+}
+
+/* The tab is looked at again. */
+export function readyShown() {
+  away.clear();
+}
+
+/** @param {Pick<VR.LandedEntry, 'key' | 'title' | 'seen'>[]} items @returns {string} '' with nothing to say */
+export function readyTitle(items) {
+  const fresh = items.filter((e) => !e.seen && away.has(e.key));
+  if (!fresh.length) return '';
+  return 'Ready: ' + (fresh.length === 1 ? fresh[0].title : fresh.length + ' titles') + ' · ' + SITE;
+}
+
 let titleT = 0;
 /** @type {MutationObserver | null} */
 let titleMo = null;
@@ -279,6 +309,11 @@ function retitle() {
       const name = it?.Name || '';
       const t = !it ? '' : P.trailer ? name + ' · Trailer' : it.SeriesName ? it.SeriesName + (name ? ' — ' + name : '') : name;
       document.title = t ? t + ' · ' + SITE : SITE;
+      return;
+    }
+    const ready = readyTitle(landed.items);
+    if (ready) {
+      document.title = ready;
       return;
     }
     const tab = R.tab;
@@ -358,5 +393,15 @@ export function initUrl() {
     $effect(() => {
       if (R.modal === 'player' && P.item) untrack(retitle);
     });
+    // a download landed, or the bell was opened
+    $effect(() => {
+      noteReady(landed.items, document.hidden);
+      untrack(retitle);
+    });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    readyShown();
+    retitle();
   });
 }

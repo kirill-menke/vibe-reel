@@ -106,6 +106,10 @@ function tick() {
   if (idle > IDLE_AFTER) {
     const every = idle > LONG_IDLE ? LONG_PERIOD : IDLE_PERIOD;
     if (Date.now() - lastTry < every - 500) return;
+  } else if (__PHONE__ && __WEB__ && document.hidden) {
+    // web: a tab in the background keeps polling while a grab is in flight
+    // (web/src/App.svelte), so its title can say "Ready"; nobody watches the %
+    if (Date.now() - lastTry < SLOW_PERIOD - 500) return;
   } else if (__PHONE__ && !moving()) {
     if (Date.now() - lastTry < SLOW_PERIOD - 500) return;
   }
@@ -191,6 +195,11 @@ function norm(raw) {
 const ACTIVE = new Set(['queued', 'downloading', 'importing', 'paused', 'warning']);
 /** Lower = more active; 'completed' (and anything unknown) ranks 9. @type {Partial<Record<Reel.ActivityStatus, number>>} */
 const RANK = { downloading: 0, importing: 1, queued: 2, warning: 3, paused: 4 };
+
+/** Something is still on its way (reactive: reads act.items). @returns {boolean} */
+export function grabbing() {
+  return act.items.some((i) => ACTIVE.has(i.status));
+}
 
 /** @type {Partial<Record<Reel.ActivityStatus, string>>} */
 export const STATUS_LABEL = {

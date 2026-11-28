@@ -134,8 +134,9 @@ async function check() {
     return;
   }
   // phone: nothing to show it on while the app is in the background (and iOS
-  // may freeze the request half-way) — check again once it is back on screen
-  if (__PHONE__ && document.hidden) {
+  // may freeze the request half-way) — check again once it is back on screen.
+  // The web's tab title says "Ready" while the tab is in the background.
+  if (__PHONE__ && !__WEB__ && document.hidden) {
     if (!waitVis) {
       waitVis = true;
       document.addEventListener('visibilitychange', onVisible);
