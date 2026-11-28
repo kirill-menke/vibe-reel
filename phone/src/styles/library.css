@@ -1,4 +1,4 @@
-/* Workstream C — Library, Sort & filter, Search, Chart. Tokens only; the
+/* Workstream C — Library, Filter, Search, Chart. Tokens only; the
    design classes (.chips, .count, .grid, .tile, .search, .catcard, .pagehead)
    live in components.css. */
 
@@ -31,8 +31,7 @@
 }
 .lib__more-text { font: var(--t-caption); color: var(--text-faint); text-align: center; }
 
-/* Sort & filter sheet */
-.sf__seg { padding: 0 var(--gutter); }
+/* Filter sheet */
 .sheet .btn--text:disabled { opacity: 0.4; }
 
 /* Search: the field row keeps the gutter; the grid breathes under it */

@@ -925,6 +925,7 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .ctx { position: absolute; inset: 0; z-index: var(--z-ctx); }
 .ctx__backdrop { position: absolute; inset: 0; background: var(--scrim-ctx); -webkit-backdrop-filter: blur(18px) saturate(120%); backdrop-filter: blur(18px) saturate(120%); }
 .ctx__stack { position: absolute; left: var(--gutter); right: var(--gutter); display: flex; flex-direction: column; gap: var(--s-3); }
+.ctx--under .ctx__backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .ctx__preview { transform: scale(1.03); transform-origin: 50% 100%; box-shadow: var(--shadow-lift); border-radius: var(--r-thumb); }
 .ctx__preview--card { padding: var(--s-3); border-radius: var(--r-card); background: var(--surface-1); }
 .ctx__menu {
@@ -943,6 +944,8 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .ctx__item.pressing, .ctx__item.is-pressed { background: rgba(255, 255, 255, 0.08); transition-duration: 0s; }
 .ctx__item .i { width: var(--icon-sm); height: var(--icon-sm); }
 .ctx__item--danger { color: var(--danger); }
+/* the current one of a set of choices ({ checked: true }: the sort menu) */
+.ctx__item--on { color: var(--gold); }
 /* an action that can't run right now (Home's "Play from beginning" offline): greyed like
    a disabled UIAction. Used to inherit detail.css's caption look for the old confirm row. */
 .ctx__item:disabled { opacity: 0.4; }

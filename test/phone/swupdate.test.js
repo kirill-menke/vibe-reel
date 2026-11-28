@@ -225,7 +225,7 @@ describe('idle fallback: 60 s without input at a tab root with nothing open', ()
     ['the player', () => (router.S.screen = 'player'), () => ((router.R.modal = null), (router.S.screen = 'home'))],
     ['Login', () => (router.S.screen = 'login'), () => (router.S.screen = 'home')],
     ['a modal', () => (router.R.modal = 'login'), () => (router.R.modal = null)],
-    ['an open sheet', () => router.openSheet('sortfilter'), () => router.closeSheet()],
+    ['an open sheet', () => router.openSheet('filter'), () => router.closeSheet()],
     ['a pushed route (not a tab root)', () => deeper(), () => (router.R.stacks = { ...router.R.stacks, home: router.R.stacks.home.slice(0, 1) })],
     ['a focused <input>', () => focus('input'), () => document.activeElement.blur()],
     ['a focused <textarea>', () => focus('textarea'), () => document.activeElement.blur()],

@@ -17,7 +17,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | H | `.switch` (Settings, 5×) | hit 51×31 | **Fixed** — `::before` inset → 63×45 |
 | H | Home hero: wordmark / gold eyebrow on bright backdrops | "Reel" 1.1:1, eyebrow 2.3:1 (pixel) | Fixed by ux-home (`home.css` scrim + text-shadow, `app.css` wordmark shadow) — token `--scrim-hero` left unchanged |
 | M | `.seg__opt` (Settings, player) | 40 high | **Fixed** — `::after` over the track padding → 44 |
-| M | `.chip` "All" (Chart, Sort sheet) | 41×44 | **Fixed** — `min-width: var(--tap)` |
+| M | `.chip` "All" (Chart, Filter sheet) | 41×44 | **Fixed** — `min-width: var(--tap)` |
 | M | `--t-micro` labels (group labels, eyebrows, badges) | 10px, below iOS's 11pt floor | **Fixed** — 11px, tracking .06em |
 | M | Long-press menu | thick `.ctx__sep` between "Open" and "Mark as watched" (Library) | **Fixed in ContextMenu** — a `sep` renders only before a destructive item (design: before "Remove…"); otherwise hairline. `role="separator"` |
 | M | Long-press menu close | once, in the Chrome frame, the faded `.ctx` stayed mounted (backdrop opacity 0) and swallowed every tap | **Hardened** — `close()` also finishes on a 400 ms timer if WAAPI `onfinish` never fires |
@@ -36,7 +36,8 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | — | Contrast of token pairs | `--text-faint` on bg/surface-1/2/3 ≥ 4.9:1; gold on bg 9.8:1; text-on-gold on gold ≈ 9:1 | Pass (only disabled controls at 40 % fall below, which WCAG exempts) |
 | — | My library trash button (2026-10-05) | `iconbtn` 44×44 beside the row (never inside its `<button>`), red glyph; `aria-label` "Delete <title>"; disabled + row dimmed while its delete runs | Pass (pinned by `59-phone-mylibrary`) |
 | — | Home hero ⋯ (2026-11-28) | 50×50 glass round after Details, `aria-label` "More actions for <title>"; the row Resume + Details + ⋯ measures 331 pt at the default Text Size and 314 pt at +24 % (pill padding 24 → 12 pt) against the 335 pt of a 375-pt iPhone (headless Chrome's font, not SF) | Pass (pinned by `50-phone-smoke`) — the hero title's Remove / Mark watched are no longer hold-only |
-| — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Sort sheet: 0 below 44 after the fixes above | Pass |
+| — | Library sort menu (2026-11-28) | the sort chip opens a menu under it: 6 rows (5 on Shows) of 44 pt, 312 pt wide, the current sort gold with a tick and its direction; `role="menuitemradio"` with `aria-checked` | Pass (pinned by `52-phone-library`) |
+| — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Filter sheet: 0 below 44 after the fixes above | Pass |
 | — | Accessible names / headings / alt | 0 unnamed controls; one `h1` per screen; `img` alt present | Pass |
 
 ## Settings after the pass

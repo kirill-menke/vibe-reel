@@ -13,7 +13,7 @@ this is the overview.
   `exitPlayer()`), `openLoginModal(adding)`, `closeLoginModal()`, `markBooted()`.
   `window.__router` exposes it for CDP tests.
 - Route names: `home, movies, shows, search, chart, detail {id,type}, person {id,name},
-  lookup {item}, pending {key}, settings, downloads, mylibrary`. Sheets: `accounts, notifications, sortfilter,
+  lookup {item}, pending {key}, settings, downloads, mylibrary`. Sheets: `accounts, notifications, filter {tab},
   offline {item} or {items}` (the Download quality sheet: one movie or episode, or the episodes
   of one season saved together, from `lib/seasonsave.js`).
 - Screens get `{ params, active }` (`active` = visible top of the active tab and no modal over it).
@@ -147,11 +147,14 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   paint(p), settle(frames, opts, skip)})` (App registers the one follower; only hosted sheets drive
   it). Not for medium sheets, Reduce Motion, phone landscape, or with the player/Login up. Anything
   `position: fixed` inside a route is contained by the card while it is up (same box at rest).
-- **ContextMenu** `open, rect, items ([{label, icon, danger, action, disabled} | {sep:true} |
-  {title:true, label}]), onclose, preview snippet, fit ('card'|'rect'), source, label` — the preview
+- **ContextMenu** `open, rect, items ([{label, icon, danger, action, disabled, checked} | {sep:true} |
+  {title:true, label}]), onclose, preview snippet, fit ('card'|'rect'), under, source, label` — the preview
   grows out of the pressed element (found via `pressSource(rect)`, or pass `source`) which is hidden
   while open; tap outside / Escape drops it back, an item fades. Closes itself when the app
   navigates (tab, stacks, modal, sheet). Questions go to `confirm()`, not a caption row.
+  `under` (no preview) drops the menu under `rect` over a dimmed, unblurred page: a menu that a
+  tap on a button opens (the Library's sort chip). An item with `checked` (true / false) is one
+  of a set of choices (`menuitemradio`); the current one is gold with a tick.
 - **ActionSheet** — mounted once by App; driven by `confirm()` (above).
 - **Toast** (App mounts it) `noTabbar, aboveBanner` — red alert glyph for failures (`isBadToast(msg)`
   by wording), check with an undo, info otherwise; springs in, bumps on a new message, a touch holds

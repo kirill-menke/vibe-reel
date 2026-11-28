@@ -405,7 +405,7 @@ Every exported name, one line each. `t` is the test context, `page` a `Page`, `w
 - `openTab(page, 'Movies')` — tap a tab and wait until it is current
 - `topHas(page, '.hero')` — wait for a settled top route containing css → its key
 - `tapIn(page, 'button', /Add/)` — tap the first visible match by label/text (scope `route` | `doc`)
-- `sheetUp(page, 'Sort & filter')` — wait for a sheet with that title
+- `sheetUp(page, 'Filter')` — wait for a sheet with that title
 - `setHidden(page, true)` — real visibilitychange by minimising the window (works for the TV page too)
 
 ### `lib/web.mjs` (desktop web client, app `'web'`)

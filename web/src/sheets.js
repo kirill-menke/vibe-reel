@@ -3,11 +3,11 @@
  * offline-download sheet. */
 import Accounts from '$p/sheets/Accounts.svelte';
 import Notifications from '$p/sheets/Notifications.svelte';
-import SortFilter from '$p/sheets/SortFilter.svelte';
+import Filter from '$p/sheets/Filter.svelte';
 
 /** @type {Partial<Record<VR.SheetName, import('svelte').Component<any>>>} */
 export const sheets = {
   accounts: Accounts,
   notifications: Notifications,
-  sortfilter: SortFilter
+  filter: Filter
 };

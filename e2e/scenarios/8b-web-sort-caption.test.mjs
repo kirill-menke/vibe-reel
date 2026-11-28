@@ -2,10 +2,10 @@
  * what the grid is sorted by (phone/src/lib/sortsub.js, used by the shared
  * Library screen). Sorted by Runtime a movie tile reads "1 h 32 min", sorted
  * by Rating "1990 · ★ 8.7"; the default sort keeps the year. The sort is
- * picked in the Sort & filter dialog, once by mouse and once by keyboard.
- * UI-agnostic: roles (dialog, radio), tile labels and captions, the fake's world. */
+ * picked in the sort control's menu, once by mouse and once by keyboard.
+ * UI-agnostic: roles (menu, menuitemradio), tile labels and captions, the fake's world. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootWeb, waitRoute, clickOn, webKey, dialogUp, dialogGone } from '../lib/web.mjs';
+import { bootWeb, waitRoute, clickOn, webKey } from '../lib/web.mjs';
 
 const TICKS = 10_000_000;
 const N = 8; // the first row at 1440 px
@@ -17,6 +17,11 @@ const runtime = (m) => {
   const h = Math.floor(t / 60);
   return h ? h + ' h' + (t % 60 ? ' ' + (t % 60) + ' min' : '') : t + ' min';
 };
+const menuUp = (page) => page.waitFor(() => {
+  const m = [...document.querySelectorAll('[role="menu"]')].find((x) => x.checkVisibility());
+  return m && m.getAnimations().every((a) => a.playState !== 'running') && m.contains(document.activeElement);
+}, { what: 'the sort menu with focus in it', timeout: 5000 });
+const menuGone = (page) => page.waitFor(() => !document.querySelector('[role="menu"]'), { what: 'the sort menu closed', timeout: 5000 });
 
 /* the first library tiles of the visible grid (pending tiles apart) once they are `names`:
  * [{ sub, fits }] — fits: the caption is not cut off */
@@ -45,31 +50,28 @@ test('web sort caption: Movies sorted by Runtime caption each tile with its runt
   // Runtime by mouse: the runtime instead of the year
   const short = movies.slice().sort((a, b) => a.RunTimeTicks - b.RunTimeTicks || bySortName(a, b)).slice(0, N);
   await clickOn(page, SORT_BTN, /^Recently added/);
-  await dialogUp(page, 'Sort & filter');
-  await clickOn(page, '[role="radio"]', /^Runtime$/, { scope: 'dialog' });
-  await clickOn(page, 'button', /^Show \d+ movies$/, { scope: 'dialog' });
-  await dialogGone(page, 'Sort & filter');
+  await menuUp(page);
+  await clickOn(page, '[role="menuitemradio"]', /^Runtime$/, { scope: 'doc' });
+  await menuGone(page);
   got = await tiles(page, short.map((m) => m.Name), 'the grid by runtime');
   t.log(JSON.stringify(got.map((x) => x.sub)));
   assert.deepEqual(got.map((x) => x.sub), short.map(runtime), 'Runtime: each tile says how long the film is');
   assert(got.every((x) => x.fits), 'the runtime fits its line');
 
-  // Rating by keyboard: Enter on the sort control, arrows to Rating, Enter on Show N
+  // Rating by keyboard: Enter on the sort control, arrows to Rating, Enter
   const best = movies.slice().sort((a, b) => b.CommunityRating - a.CommunityRating || bySortName(a, b)).slice(0, N);
   await page.eval((css) => [...document.querySelectorAll(css)].find((b) => b.checkVisibility() && /^Runtime/.test(b.textContent.trim())).focus(), SORT_BTN);
   await webKey(page, 'Enter');
-  await dialogUp(page, 'Sort & filter');
-  await page.eval(() => [...document.querySelectorAll('[role="dialog"] [role="radio"]')].find((r) => r.checkVisibility() && r.getAttribute('aria-checked') === 'true').focus());
+  await menuUp(page);
+  assert.equal(await page.eval(() => document.activeElement?.textContent.trim()), 'Recently added', 'focus starts on the first sort');
   for (let i = 0; i < 6; i++) {
-    if (await page.eval(() => document.activeElement?.getAttribute('role') === 'radio' && document.activeElement.textContent.trim() === 'Rating')) break;
-    await webKey(page, 'ArrowUp');
+    if (await page.eval(() => document.activeElement?.textContent.trim() === 'Rating')) break;
+    await webKey(page, 'ArrowDown');
   }
-  assert.equal(await page.eval(() => document.activeElement?.textContent.trim()), 'Rating', 'the arrows reach Rating');
-  if (await page.eval(() => document.activeElement.getAttribute('aria-checked') !== 'true')) await webKey(page, 'Space');
-  await page.waitFor(() => [...document.querySelectorAll('[role="dialog"] [role="radio"]')].find((r) => r.textContent.trim() === 'Rating')?.getAttribute('aria-checked') === 'true', { what: 'Rating checked' });
-  await page.eval(() => [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.checkVisibility() && /^Show \d+ movies$/.test(b.textContent.trim())).focus());
+  assert.equal(await page.eval(() => document.activeElement?.getAttribute('role') + ' ' + document.activeElement?.textContent.trim()), 'menuitemradio Rating', 'the arrows reach Rating');
   await webKey(page, 'Enter');
-  await dialogGone(page, 'Sort & filter');
+  await menuGone(page);
+  assert.equal(await page.eval((css) => document.activeElement?.matches(css) && document.activeElement.textContent.trim(), SORT_BTN), 'Rating', 'focus is back on the sort control, which reads Rating');
   got = await tiles(page, best.map((m) => m.Name), 'the grid by rating');
   t.log(JSON.stringify(got.map((x) => x.sub)));
   assert.deepEqual(got.map((x) => x.sub), best.map((m) => yearOf(m) + ' · ★ ' + m.CommunityRating.toFixed(1)), 'Rating: each tile says its year and rating');

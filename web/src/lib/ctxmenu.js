@@ -5,6 +5,7 @@
  *
  *  - where: at the pointer for a right-click, against the ⋯
  *    button for a click on it or a keyboard open (Shift+F10, the Menu key),
+ *    under the Library's sort chip for its menu (roving.js notes that open),
  *    flipped and clamped into the viewport with an 8-px margin. The lifted
  *    preview and the blurred scrim are the phone's look; on the desktop the
  *    menu stands alone (ctx.css hides the preview, so it is neither focusable
@@ -170,7 +171,8 @@ function position() {
 /** @param {boolean} on @param {CtxOpen} o */
 function expanded(on, o) {
   for (const b of new Set([o.anchor, moreOf(o.source)])) {
-    if (b && b.classList.contains('ctxmore')) b.setAttribute('aria-expanded', String(on));
+    // a ⋯, or a menu button of the page (the Library's sort chip)
+    if (b && (b.classList.contains('ctxmore') || b.getAttribute('aria-haspopup') === 'menu')) b.setAttribute('aria-expanded', String(on));
   }
 }
 

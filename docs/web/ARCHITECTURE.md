@@ -236,7 +236,10 @@ is not wired on the web): a click of any length stays a click.
 
 - **Placement:** at the pointer, or against the ⋯ / the source for a keyboard open,
   flipped at the edges and clamped to an 8 px margin. No lifted preview and no blurred
-  scrim on the desktop.
+  scrim on the desktop. The Library's sort chip opens its menu the same way (a click or
+  Enter; `roving.js` notes the open, so the menu hangs under the chip, the chip carries
+  `aria-haspopup=menu` / `aria-expanded` and takes focus back): a click on a sort
+  applies it, a click on the checked one reverses its direction.
 - **Keys (WAI-ARIA menu):** focus on the first enabled item; ↑ ↓ wrap, Home End,
   type-ahead; Enter / Space activate; Esc and Tab close and give focus back to the source
   (or, when an item removed it, to its neighbour). MODAL `ctx` while open.
@@ -265,7 +268,7 @@ is not wired on the web): a click of any length stays a click.
   tooltip); none at the end the track has reached. The rail's head carries no buttons
   (the ◀ ▶ there did the same job and went on 2026-11-28).
   Region names include the sub line.
-- Sort & filter opened from the Genre chip lands on the picked genre (else All). Home has a
+- The Filter dialog (the Library's Genre chip) lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its
   `role=alert` is removed, so Retry doesn't chatter); Search's count goes through the polite

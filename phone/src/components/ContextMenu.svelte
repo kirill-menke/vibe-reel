@@ -5,8 +5,10 @@
    *   rect      DOMRect of the pressed element (longpress detail.rect) — the
    *             preview is placed there and the menu under it (above when
    *             there's no room)
-   *   items     [{ label, icon, danger, action, disabled } | { sep: true }
+   *   items     [{ label, icon, danger, action, disabled, checked } | { sep: true }
    *             | { title: true, label }]
+   *             `checked` (true / false) makes the item one of a set of
+   *             choices (menuitemradio): the current one is gold with a tick.
    *             A `sep` draws the design's thick section break only in front
    *             of a destructive (danger) item — "Remove from …", "Cancel
    *             download…"; anywhere else it is dropped and the items keep
@@ -21,6 +23,10 @@
    *   fit       'card' (default: full-width surface card around the preview, as
    *             for landscape tiles) | 'rect' (preview keeps the pressed
    *             element's size and x — posters)
+   *   under     the menu drops under `rect` instead of covering it: a menu
+   *             a tap on a button opens (the Library's sort chip). No preview,
+   *             and the page is dimmed, not blurred: the button stays readable
+   *             over its menu.
    *   source    optional: the pressed element. Default: the node the
    *             `longpress` action registered for `rect` (pressSource), so a
    *             caller that passes `d.rect` needs nothing else.
@@ -38,8 +44,8 @@
   import { safeInsets, reducedMotion, DUR, EASE, SPRING } from '../lib/safe.js';
   import { R } from '../lib/router.svelte.js';
 
-  /** @type {{ open?: boolean, rect?: DOMRect | null, items?: VR.CtxItem[], onclose?: () => unknown, preview?: VR.Snip, fit?: 'card' | 'rect', source?: HTMLElement | null, label?: string | null }} */
-  let { open = false, rect = null, items = [], onclose, preview, fit = 'card', source = null, label = '' } = $props();
+  /** @type {{ open?: boolean, rect?: DOMRect | null, items?: VR.CtxItem[], onclose?: () => unknown, preview?: VR.Snip, fit?: 'card' | 'rect', under?: boolean, source?: HTMLElement | null, label?: string | null }} */
+  let { open = false, rect = null, items = [], onclose, preview, fit = 'card', under = false, source = null, label = '' } = $props();
 
   let stackEl = $state(/** @type {HTMLDivElement | null} */ (null));
   let backEl = $state(/** @type {HTMLDivElement | null} */ (null));
@@ -81,7 +87,7 @@
     const ins = safeInsets();
     const h = stackEl.offsetHeight;
     const pad = fit === 'card' ? 12 : 0;
-    const want = rect ? rect.top - pad : (window.innerHeight - h) / 2;
+    const want = rect ? (under ? rect.bottom + 8 : rect.top - pad) : (window.innerHeight - h) / 2;
     top = Math.max(ins.top + 8, Math.min(want, window.innerHeight - ins.bottom - 16 - h));
     await tick(); // `top` applied: the preview's final box is measurable
 
@@ -217,7 +223,7 @@
 <svelte:window onkeydown={open ? key : undefined} />
 
 {#if open}
-  <div class="ctx" use:portal role="dialog" aria-modal="true" aria-label={label || undefined}>
+  <div class="ctx {under ? 'ctx--under' : ''}" use:portal role="dialog" aria-modal="true" aria-label={label || undefined}>
     <div class="ctx__backdrop" bind:this={backEl} onclick={() => close(null, false, true)} role="presentation"></div>
     <div class="ctx__stack" bind:this={stackEl} style="top: {top}px">
       {#if preview}
@@ -237,13 +243,14 @@
           {:else}
             <button
               type="button"
-              class="ctx__item {it.danger ? 'ctx__item--danger' : ''}"
-              role="menuitem"
+              class="ctx__item {it.danger ? 'ctx__item--danger' : ''} {it.checked ? 'ctx__item--on' : ''}"
+              role={it.checked == null ? 'menuitem' : 'menuitemradio'}
+              aria-checked={it.checked == null ? undefined : it.checked}
               disabled={it.disabled || undefined}
               onclick={() => close(() => it.action?.())}
             >
               <span>{it.label}</span>
-              {#if it.icon}<Icon name={it.icon} />{/if}
+              {#if it.checked}<Icon name="check" />{:else if it.icon}<Icon name={it.icon} />{/if}
             </button>
           {/if}
         {/each}

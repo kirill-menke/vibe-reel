@@ -135,7 +135,7 @@ phone/
                         Avatar, Art (+ PagePlaceholder, scaffolding only)
     screens/            Login (foundation), Home (B), Library, Search, Chart (C),
                         MovieDetail, SeriesDetail, LookupDetail, PendingDetail, Person (D)
-    sheets/             Accounts, Notifications, Settings (B); SortFilter (C)
+    sheets/             Accounts, Notifications, Settings (B); Filter (C)
     player/             Player.svelte + parts (engine/player workstream)
 ```
 
@@ -277,7 +277,7 @@ semantics:
   `home, movies, shows, search, chart, detail, person, lookup, pending, settings, downloads`.
   `detail` dispatches on `params.type` to MovieDetail / SeriesDetail (like the TV `Detail.svelte`).
 - Sheets register the same way in `phone/src/sheets/index.js`: `accounts, notifications,
-  sortfilter, offline` (player pickers — the "tracks" panel — are the player's own, not router sheets).
+  filter, offline` (player pickers — the "tracks" panel — are the player's own, not router sheets).
   A sheet receives `{ params }` and renders `components/Sheet.svelte`; App's host adds scrim and
   the present/dismiss animation. Behind a `large` sheet the page recedes into a card (SHT-03):
   `.presenter` wraps the stage, the tab bar and the offline banner and is scaled on the sheet's
@@ -464,7 +464,7 @@ report (the integrator applies it) — except trivial additions to `phone/src/sc
 | **E — Engine & player** | `src/lib/player.svelte.js`, `tracks.js`, `trailerstream.js`, `trailer.js`, `segments.js`, `pendingplay.js`, root `vite.config.js` (`define` only), `phone/src/player/*`, `phone/src/styles/player.css` |
 | **I — Infra** | the NAS's NixOS config (not in this repo), `phone/deploy.sh`, `docs/ios/MEDIA-TEST.md` |
 | **B — Home & account** | `phone/src/screens/Home.svelte`, `phone/src/sheets/{Accounts,Notifications}.svelte`, `phone/src/screens/Settings.svelte`, `phone/src/styles/home.css` |
-| **C — Library & search** | `phone/src/screens/{Library,Search,Chart}.svelte`, `phone/src/sheets/SortFilter.svelte`, `phone/src/styles/library.css` |
+| **C — Library & search** | `phone/src/screens/{Library,Search,Chart}.svelte`, `phone/src/sheets/Filter.svelte`, `phone/src/styles/library.css` |
 | **D — Title pages** | `phone/src/screens/{Detail,MovieDetail,SeriesDetail,LookupDetail,PendingDetail,Person}.svelte`, `phone/src/components/detail/*`, `phone/src/styles/detail.css` |
 
 Other shared `src/lib` modules (`api.js`, `medialib.js`, `activity`, `landed`, `news`, `lookup`,

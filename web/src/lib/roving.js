@@ -1,7 +1,7 @@
 /* Composite widgets under the keyboard (WAI-ARIA APG), from outside the
  * shared phone markup — the phone's components already carry the roles
  * (Segmented: radiogroup/radio; SeasonPills and Person's filter chips:
- * tablist/tab; Sort & filter's rows: radiogroup/radio) but not the keys:
+ * tablist/tab) but not the keys:
  * every option was its own Tab stop and the arrows did nothing.
  *
  *   one Tab stop   per group: the selected option (the first one when none
@@ -19,13 +19,16 @@
  *   tab panels     a tab list gets aria-controls → its panel (the season's
  *                  episode list, the person's grid), the panel role=tabpanel
  *                  labelled by the selected tab.
- *   menu buttons   the Library's sort and genre chips open the Sort & filter
- *                  dialog: aria-haspopup=dialog, aria-expanded while it is up.
+ *   menu buttons   the Library's sort chip opens a menu (aria-haspopup=menu;
+ *                  ctxmenu.js places it under the chip, runs its keys and
+ *                  sets aria-expanded), its genre chip the Filter dialog
+ *                  (aria-haspopup=dialog, aria-expanded while it is up).
  *
  * Left alone: the player's track panels (the player lane's keys) and the
  * context menu (the ctx lane's). The grids' 2-D arrows are gridkeys.js; the
  * live regions are roving-live.js — both started from here. */
 import { R } from '$p/lib/router.svelte.js';
+import { noteOpen } from './ctxmenu.js';
 import { initGridKeys } from './gridkeys.js';
 import { syncLive } from './roving-live.js';
 
@@ -92,16 +95,30 @@ function linkPanel(g, tabs) {
   if (sel && panel.getAttribute('aria-labelledby') !== sel.id) panel.setAttribute('aria-labelledby', sel.id);
 }
 
-/* The Library's sort chip and genre chip open the Sort & filter dialog; the
- * Unwatched chip (aria-pressed) is a toggle. */
+/* The Library's sort chip opens the sort menu, its genre chip the Filter
+ * dialog; the Unwatched chip (aria-pressed) is a toggle. */
 function syncChips() {
-  const sf = R.sheet && R.sheet.name === 'sortfilter' ? R.sheet : null;
+  const up = !!R.sheet && R.sheet.name === 'filter';
   for (const chip of document.querySelectorAll('.lib .chips > .chip:not([aria-pressed])')) {
-    if (chip.getAttribute('aria-haspopup') !== 'dialog') chip.setAttribute('aria-haspopup', 'dialog');
-    const genre = !chip.classList.contains('chip--strong');
-    const open = !!sf && !!chip.closest('.route:not([hidden])') && (sf.params?.focus === 'genre') === genre;
+    const sort = chip.classList.contains('chip--strong');
+    const pop = sort ? 'menu' : 'dialog';
+    if (chip.getAttribute('aria-haspopup') !== pop) chip.setAttribute('aria-haspopup', pop);
+    if (sort) {
+      // ctxmenu.js turns it on and off with the menu
+      if (!chip.hasAttribute('aria-expanded')) chip.setAttribute('aria-expanded', 'false');
+      continue;
+    }
+    const open = up && !!chip.closest('.route:not([hidden])');
     if (chip.getAttribute('aria-expanded') !== String(open)) chip.setAttribute('aria-expanded', String(open));
   }
+}
+
+/* The sort chip's click (pointer or Enter/Space) opens its menu: tell
+ * ctxmenu.js where it comes from, before the menu mounts. */
+/** @param {MouseEvent} e */
+function onChipClick(e) {
+  const chip = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('.lib .chips > .chip--strong') : null);
+  if (chip) noteOpen({ source: chip, returnTo: chip, anchor: chip, via: 'button' });
 }
 
 function scan() {
@@ -184,6 +201,7 @@ export function initRoving() {
     attributeFilter: ['aria-checked', 'aria-selected', 'role', 'disabled']
   });
   document.addEventListener('keydown', onKey);
+  document.addEventListener('click', onChipClick, true);
   // a group that changed while nothing re-rendered (a focus that left an
   // Accounts radio it had moved to): settle its stop as focus moves
   document.addEventListener('focusout', (e) => {

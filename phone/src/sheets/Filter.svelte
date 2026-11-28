@@ -1,30 +1,25 @@
 <script>
-  /* Sort & filter for the Movies / Shows grid (design 03-library--sort.html).
+  /* Filter for the Movies / Shows grid: Unwatched only and the genres. The
+   * Genre chip opens it; the sort is the sort chip's menu (Library.svelte).
    * Edits a draft; only "Show N" applies it (setView → Library re-queries in
    * place). Swiping the sheet down, the scrim or Close apply nothing.
-   * params: { tab: 'movies'|'shows', focus?: 'genre' (scroll the genre group
-   * into view — the Genre chip opened it) }. */
+   * params: { tab: 'movies'|'shows' }. */
   import { onDestroy, tick, untrack } from 'svelte';
   import Sheet from '../components/Sheet.svelte';
   import Switch from '../components/Switch.svelte';
-  import Segmented from '../components/Segmented.svelte';
-  import Icon from '../components/Icon.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { api, cached, revalidate } from '$lib/api.js';
-  import { SORTS, viewOf, setView } from '$lib/libview.svelte.js';
+  import { viewOf, setView } from '$lib/libview.svelte.js';
   import { closeSheet } from '../lib/router.svelte.js';
   import { fadeIn } from '../lib/safe.js';
-  import { countPath, genresPath, genreList, orderLabels } from '../screens/Library.svelte';
+  import { countPath, genresPath, genreList } from '../screens/Library.svelte';
 
   let { params = {} } = $props();
 
   const tab = untrack(() => (params.tab === 'shows' ? 'shows' : 'movies'));
   const noun = tab === 'shows' ? ['show', 'shows'] : ['movie', 'movies'];
-  const sorts = SORTS[tab] || SORTS.movies;
   const cur = untrack(() => viewOf(tab));
 
-  let sort = $state(cur.sort || 'added');
-  let rev = $state(!!cur.rev);
   let unwatched = $state(!!cur.unwatched);
   let picked = $state(genreList(cur));
 
@@ -48,17 +43,14 @@
     picked = picked.includes(g) ? picked.filter((/** @type {string} */ x) => x !== g) : [...picked, g];
   }
 
-  const labels = $derived(orderLabels(sort));
-  const orderValue = $derived(rev ? 'rev' : 'fwd');
-
   /* ---- "Show N": a Limit=0 count of the draft, debounced, newest wins ---- */
-  const draft = $derived({ sort, rev, unwatched, genre: picked.join('|') });
+  const draft = $derived({ unwatched, genre: picked.join('|') });
   let count = $state(/** @type {number | null} */ (null));
   let counting = $state(false);
   let seq = 0;
   let timer = 0;
   $effect(() => {
-    const d = { unwatched: draft.unwatched, genre: draft.genre }; // sort doesn't change N
+    const d = draft;
     clearTimeout(timer);
     const mine = ++seq;
     counting = true;
@@ -81,40 +73,34 @@
   );
 
   function apply() {
-    setView(tab, { sort, rev, unwatched, genre: picked.join('|') });
+    setView(tab, draft);
     closeSheet();
   }
 
   function reset() {
-    sort = sorts[0].id;
-    rev = false;
     unwatched = false;
     picked = [];
   }
 
-  const isDefault = $derived(sort === sorts[0].id && !rev && !unwatched && !picked.length);
+  const isDefault = $derived(!unwatched && !picked.length);
 
-  let bodyEl = $state(/** @type {HTMLElement | null} */ (null));
   let genreEl = $state(/** @type {HTMLDivElement | null} */ (null));
-  if (untrack(() => params.focus) === 'genre') {
+  if (__PHONE__ && __WEB__) {
+    // the desktop dialog takes keyboard focus: the Genre chip lands on the
+    // picked genre (else All), not on the dialog three Tabs away from it —
+    // once the chips are in (the skeleton pills come first on a cold list)
     tick().then(() => {
-      if (bodyEl && genreEl) bodyEl.scrollTop = Math.max(0, genreEl.offsetTop - 12);
-      if (__PHONE__ && __WEB__) {
-        // the desktop dialog takes keyboard focus: the Genre chip lands on the
-        // picked genre (else All), not on the dialog four Tabs away from it —
-        // once the chips are in (the skeleton pills come first on a cold list)
-        let tries = 60;
-        const land = () => {
-          if (dead || !genreEl?.isConnected) return;
-          const chip = /** @type {HTMLElement | null} */ (genreEl.querySelector('.chip.chip--on') || genreEl.querySelector('button.chip'));
-          const a = document.activeElement;
-          // (unless a key already moved focus inside the dialog meanwhile)
-          if (chip) {
-            if (!a || a === document.body || a.matches('[role="dialog"]') || !a.closest('[role="dialog"]')) chip.focus();
-          } else if (--tries > 0) requestAnimationFrame(land);
-        };
-        land();
-      }
+      let tries = 60;
+      const land = () => {
+        if (dead || !genreEl?.isConnected) return;
+        const chip = /** @type {HTMLElement | null} */ (genreEl.querySelector('.chip.chip--on') || genreEl.querySelector('button.chip'));
+        const a = document.activeElement;
+        // (unless a key already moved focus inside the dialog meanwhile)
+        if (chip) {
+          if (!a || a === document.body || a.matches('[role="dialog"]') || !a.closest('[role="dialog"]')) chip.focus();
+        } else if (--tries > 0) requestAnimationFrame(land);
+      };
+      land();
     });
   }
 
@@ -124,49 +110,15 @@
   });
 </script>
 
-<Sheet title="Sort & filter" large bind:bodyEl>
+<Sheet title="Filter">
   {#snippet headAction()}
     <button class="btn btn--text" type="button" disabled={isDefault} onclick={reset}><span>Reset</span></button>
   {/snippet}
 
-  <p class="group__label">Sort by</p>
-  <div class="list" role="radiogroup" aria-label="Sort by">
-    {#each sorts as s (s.id)}
-      <button
-        class="row {sort === s.id ? 'row--selected' : ''}"
-        type="button"
-        role="radio"
-        aria-checked={sort === s.id}
-        onclick={() => {
-          if (sort !== s.id) rev = false;
-          sort = s.id;
-        }}
-      >
-        <span class="row__main"><span class="row__title">{s.label}</span></span>
-        {#if sort === s.id}<Icon name="check" size="sm" class="row__check" />{/if}
-      </button>
-    {/each}
-  </div>
-
-  <div class="group">
-    <p class="group__label">Order</p>
-    <div class="sf__seg">
-      <Segmented
-        label="Order"
-        options={[{ value: 'fwd', label: labels[0] }, { value: 'rev', label: labels[1] }]}
-        value={orderValue}
-        onchange={(v) => (rev = v === 'rev')}
-      />
-    </div>
-  </div>
-
-  <div class="group">
-    <p class="group__label">Filter</p>
-    <div class="list">
-      <div class="row">
-        <span class="row__main"><span class="row__title">Unwatched only</span></span>
-        <Switch bind:on={unwatched} label="Unwatched only" />
-      </div>
+  <div class="list">
+    <div class="row">
+      <span class="row__main"><span class="row__title">Unwatched only</span></span>
+      <Switch bind:on={unwatched} label="Unwatched only" />
     </div>
   </div>
 

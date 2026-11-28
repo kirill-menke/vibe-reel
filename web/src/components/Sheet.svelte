@@ -14,7 +14,7 @@
   /* Web variant of phone/src/components/Sheet.svelte (swapped in by
    * web/vite.config.js; same props). A desktop has no bottom sheets: the same
    * body renders as a popover (Accounts, Notifications — hung under their
-   * buttons in the top navigation) or a dialog (Sort & filter) — App.svelte's
+   * buttons in the top navigation) or a dialog (Filter) — App.svelte's
    * host decides where, from the sheet's name. Escape and a click outside
    * close it (the host); no drag. `large` only makes it taller. */
   import { untrack } from 'svelte';

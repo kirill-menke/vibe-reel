@@ -54,8 +54,9 @@ declare namespace VR {
   }
 
   /** ContextMenu `items` entry: an action, a section break (`sep`, drawn only before a
-   * danger item) or a centred caption (`title` + `label`). One interface with optional
-   * fields, not a union: the menu reads every field off every entry. */
+   * danger item) or a centred caption (`title` + `label`). `checked` (true / false) makes
+   * an action one of a set of choices. One interface with optional fields, not a union:
+   * the menu reads every field off every entry. */
   /** A screen's long-press menu state (Downloads, PendingDetail), handed to ContextMenu. */
   interface CtxMenuState {
     open: boolean;
@@ -70,6 +71,7 @@ declare namespace VR {
     danger?: boolean;
     action?: () => any;
     disabled?: boolean;
+    checked?: boolean;
     sep?: boolean;
     title?: boolean;
   }

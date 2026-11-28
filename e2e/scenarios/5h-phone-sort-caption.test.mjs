@@ -3,9 +3,9 @@
  * Runtime a movie tile reads "1 h 32 min", sorted by Rating "1990 · ★ 8.7";
  * the default sort keeps the year. Both captions fit their line in the
  * three-column grid.
- * UI-agnostic: the sheet's radios, tile labels and captions, the fake's world. */
+ * UI-agnostic: the sort menu's items, tile labels and captions, the fake's world. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootPhone, openTab, tapIn, sheetUp } from '../lib/phone.mjs';
+import { bootPhone, openTab, tapIn } from '../lib/phone.mjs';
 
 const TICKS = 10_000_000;
 const N = 9; // three rows of three
@@ -43,15 +43,16 @@ const gridIs = (page, names, what) => page.waitFor((names) => {
   return JSON.stringify(got) === JSON.stringify(names);
 }, { what, timeout: 8000 }, names);
 
-/* open Sort & filter from the sort chip (which reads `chip`), pick `sort`, apply */
+/* open the sort chip's menu (the chip reads `chip`) and pick `sort` */
 async function sortBy(page, chip, sort) {
   await page.eval(() => ([...document.querySelectorAll('.screen.lib')].find((x) => x.checkVisibility()).scrollTop = 0));
   await tapIn(page, '.screen.lib .chips .chip', new RegExp('^' + chip));
-  await sheetUp(page, 'Sort & filter');
-  await tapIn(page, '.sheethost .sheet [role="radio"]', new RegExp('^' + sort + '$'), { scope: 'doc' });
-  await page.waitFor((sort) => [...document.querySelectorAll('.sheethost .sheet [role="radio"]')].find((r) => r.textContent.trim() === sort)?.getAttribute('aria-checked') === 'true', { what: sort + ' checked' }, sort);
-  await tapIn(page, '.sheethost .sheet__foot .btn', /^Show \d+ movies$/, { scope: 'doc' });
-  await page.waitFor(() => !document.querySelector('.sheethost .sheet'), { what: 'sheet dismissed' });
+  await page.waitFor(() => {
+    const m = document.querySelector('.ctx [role="menu"]');
+    return m && m.getAnimations().every((a) => a.playState !== 'running');
+  }, { what: 'the sort menu' });
+  await tapIn(page, '.ctx [role="menuitemradio"]', new RegExp('^' + sort + '$'), { scope: 'doc' });
+  await page.waitFor(() => !document.querySelector('.ctx'), { what: 'menu dismissed' });
 }
 
 test('phone sort caption: Movies sorted by Runtime caption each tile with its runtime, by Rating with year and rating; the default sort keeps the year', { app: 'phone', timeout: 60000 }, async (t) => {

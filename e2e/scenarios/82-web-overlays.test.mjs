@@ -1,5 +1,5 @@
 /* Desktop web client: what opens over a page — the header's Accounts and
- * Notifications popovers, the library's Sort & filter dialog, a tile's
+ * Notifications popovers, the library's sort menu and Filter dialog, a tile's
  * context menu (right-click) and the player (a fixture trailer; a Jellyfin
  * movie's start up to its first segment).
  * Each opens from a real mouse click, shows its content from the fake world,
@@ -70,21 +70,52 @@ test('web popovers: the bell opens Notifications with the world\'s new seasons; 
   assert.equal((await webState(page)).route, 'home');
 });
 
-test('web sort & filter: the library\'s sort control opens the dialog; Title + apply re-queries Jellyfin by SortName', { app: 'web' }, async (t) => {
+test('web sort & filter: the sort control opens a menu under it and a click on Title re-queries Jellyfin by SortName at once; the Genre control opens the Filter dialog on its genres', { app: 'web' }, async (t) => {
   const { page, srv } = t;
+  const BAR = '[role="toolbar"][aria-label="Sort and filter"] button';
   await bootWeb(t, { path: '/movies' });
   await waitRoute(page, 'movies', { h1: 'Movies' });
-  await page.waitFor(() => document.querySelector('[role="toolbar"][aria-label="Sort and filter"] button'), { what: 'the sort control', timeout: 8000 });
-  await clickOn(page, '[role="toolbar"][aria-label="Sort and filter"] button', /Recently added/);
-  await dialogUp(page, 'Sort & filter');
-  await clickOn(page, '[role="radio"]', /^Title$/, { scope: 'dialog' });
-  await page.waitFor(() => [...document.querySelectorAll('[role="radio"]')].find((r) => r.textContent.trim() === 'Title')?.getAttribute('aria-checked') === 'true', { what: 'Title checked' });
+  await page.waitFor((css) => document.querySelector(css + '[aria-haspopup="menu"][aria-expanded="false"]'), { what: 'the sort control, a menu button', timeout: 8000 }, BAR);
+  await clickOn(page, BAR, /Recently added/);
+  const m = await page.waitFor((css) => {
+    const m = [...document.querySelectorAll('[role="menu"]')].find((x) => x.checkVisibility());
+    const b = [...document.querySelectorAll(css)].find((x) => x.checkVisibility() && x.getAttribute('aria-haspopup') === 'menu');
+    if (!m || !b || m.getAnimations().some((a) => a.playState === 'running')) return null;
+    const mr = m.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    return {
+      name: m.getAttribute('aria-label'),
+      items: [...m.querySelectorAll('[role="menuitemradio"]')].map((x) => [x.textContent.trim(), x.getAttribute('aria-checked')]),
+      focus: document.activeElement?.textContent.trim(),
+      expanded: b.getAttribute('aria-expanded'),
+      dx: Math.round(mr.left - br.left),
+      dy: Math.round(mr.top - br.bottom)
+    };
+  }, { what: 'the sort menu', timeout: 5000 }, BAR);
+  t.log(JSON.stringify(m));
+  assert.equal(m.name, 'Sort by');
+  assert.deepEqual(m.items, [['Recently added · Newest first', 'true'], ['Title', 'false'], ['Release date', 'false'], ['Rating', 'false'], ['Recently watched', 'false'], ['Runtime', 'false']]);
+  assert.equal(m.focus, 'Recently added · Newest first', 'focus is on the first item');
+  assert.equal(m.expanded, 'true', 'the control says its menu is open');
+  assert(m.dx === 0 && m.dy >= 0 && m.dy <= 12, `the menu hangs under the control: ${m.dx}, ${m.dy}`);
+  assert(!(await page.eval(() => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.checkVisibility()))), 'no dialog');
   const before = srv.log.length;
-  await clickOn(page, 'button', /^Show \d+ movies$/, { scope: 'dialog' });
-  await dialogGone(page, 'Sort & filter');
+  await clickOn(page, '[role="menuitemradio"]', /^Title$/, { scope: 'doc' });
   const q = await until(() => srv.log.slice(before).find((e) => e.origin === 'jf' && e.path === '/Items' && /IncludeItemTypes=Movie/.test(e.search) && /SortBy=SortName(&|$)/.test(e.search)), 'a /Items query sorted by SortName', 5000);
   assert(q, 'the grid re-queried /Items with SortBy=SortName');
+  await page.waitFor((css) => {
+    const b = [...document.querySelectorAll(css)].find((x) => x.checkVisibility() && x.getAttribute('aria-haspopup') === 'menu');
+    return !document.querySelector('[role="menu"]') && b && /^Title/.test(b.textContent.trim()) && b.getAttribute('aria-expanded') === 'false' && document.activeElement === b;
+  }, { what: 'the menu gone, the control reads Title, is collapsed and has focus again', timeout: 5000 }, BAR);
   assert.equal((await webState(page)).route, 'movies', 'still the Movies grid');
+
+  // Genre: the Filter dialog, focus on its genres
+  await clickOn(page, BAR + '[aria-haspopup="dialog"]', /^Genre/);
+  await dialogUp(page, 'Filter');
+  await page.waitFor(() => document.activeElement?.matches('[role="dialog"] .chip') && document.activeElement.textContent.trim() === 'All', { what: 'focus on the All genre chip', timeout: 5000 });
+  assert.equal(await page.eval(() => document.querySelectorAll('[role="dialog"] [role="radio"]').length), 0, 'no sort rows in the dialog');
+  await webKey(page, 'Escape');
+  await dialogGone(page, 'Filter');
 });
 
 test('web context menu: a right-click on a tile opens its menu (Open, Mark as watched …); Esc closes it without a write', { app: 'web', fast: true }, async (t) => {

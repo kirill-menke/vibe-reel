@@ -403,7 +403,7 @@ declare namespace VR {
   type RouteName = TabName | 'chart' | 'detail' | 'person' | 'lookup' | 'pending' | 'settings' | 'downloads' | 'mylibrary';
 
   /** A sheet of phone/src/sheets/index.js (`sheets` map). */
-  type SheetName = 'accounts' | 'notifications' | 'sortfilter' | 'offline';
+  type SheetName = 'accounts' | 'notifications' | 'filter' | 'offline';
 
   /** Everything any route/sheet is pushed with (push(name, params) / openSheet(name, params)).
    * One shape for all: each screen reads only its own keys. */
@@ -423,10 +423,8 @@ declare namespace VR {
     key?: string;
     /** chart: the category title. */
     title?: string;
-    /** sortfilter sheet: which library tab. */
+    /** filter sheet: which library tab. */
     tab?: string;
-    /** sortfilter sheet: open on this section ('genre'). */
-    focus?: string;
   }
 
   /** `{ name, params, key }` — key is unique per push (`name-<seq>`). */
@@ -656,7 +654,7 @@ declare namespace VR {
   /** The two library grids (libview.svelte.js SORTS / LV keys). */
   type LibTab = 'movies' | 'shows';
 
-  /** One tab's view (`reel.libview`): SORTS id, genre ('' = all; the phone's SortFilter joins
+  /** One tab's view (`reel.libview`): SORTS id, genre ('' = all; the Filter sheet joins
    * several with '|'), unwatched only, and — phone only — `rev` (reverse the sort). */
   interface LibView {
     sort: string;

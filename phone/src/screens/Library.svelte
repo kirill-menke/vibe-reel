@@ -1,6 +1,6 @@
 <script module>
-  /* Query builders shared with the Sort & filter sheet (sheets/SortFilter.svelte),
-   * so its "Show N" count asks Jellyfin exactly what the grid will. */
+  /* Query builders shared with the Filter sheet (sheets/Filter.svelte), so
+   * its "Show N" count asks Jellyfin exactly what the grid will. */
   import { cfg } from '$lib/config.js';
   import { qs, itemsPath } from '$lib/api.js';
   import { SORTS } from '$lib/libview.svelte.js';
@@ -38,7 +38,8 @@
     return { by: s.by, order: order.join(',') };
   }
 
-  /* The labels of the two directions, in the sort's own words. */
+  /* The labels of the two directions, in the sort's own words: the checked
+   * row of the sort menu says which one is on ("Title · A–Z"). */
   /** @param {string} sortId @returns {string[]} */
   export function orderLabels(sortId) {
     switch (sortId) {
@@ -431,8 +432,9 @@
     };
   });
 
-  /* ---- sort / filter changes (chips here, or the sheet) re-query in place:
-   * the old grid stays up dimmed until the new first page lands ---- */
+  /* ---- sort / filter changes (the sort menu, the chips, the Filter sheet)
+   * re-query in place: the old grid stays up dimmed until the new first page
+   * lands ---- */
   const vkey = $derived(view.sort + '|' + !!view.rev + '|' + (view.genre || '') + '|' + !!view.unwatched);
   let lastKey = untrack(() => vkey);
   $effect(() => {
@@ -454,6 +456,21 @@
   function toggleUnwatched() {
     setView(tab, { unwatched: !view.unwatched });
   }
+
+  /* ---- the sort chip's menu: a tap on a sort applies it at once, a tap on
+   * the checked one turns its direction around ---- */
+  let sortRect = $state(/** @type {DOMRect | null} */ (null));
+  /** @type {VR.CtxItem[]} */
+  const sortItems = $derived(
+    (SORTS[tab] || SORTS.movies).map((s) => {
+      const on = s.id === sort.id;
+      return {
+        label: on ? s.label + ' · ' + orderLabels(s.id)[view.rev ? 1 : 0] : s.label,
+        checked: on,
+        action: () => setView(tab, on ? { rev: !view.rev } : { sort: s.id, rev: false })
+      };
+    })
+  );
 
   /* ---- keeping the grid honest without refetching all the time ----
    * After the player closes (a title may have become watched) or when
@@ -662,11 +679,11 @@
 <main class="screen lib" bind:this={el} onscroll={onScroll}>
   <TopBar title={shows ? 'Shows' : 'Movies'} />
   <div class="chips" role="toolbar" aria-label="Sort and filter">
-    <button type="button" class="chip chip--strong" onclick={() => openSheet('sortfilter', { tab })}>
+    <button type="button" class="chip chip--strong" onclick={(e) => (sortRect = e.currentTarget.getBoundingClientRect())}>
       <Icon name="sort" />{sort.label}{#if view.rev}<span class="lib__rev">· {revTag(sort.id)}</span>{/if}<Icon name="chevron-down" />
     </button>
     <button type="button" class="chip {view.unwatched ? 'chip--on' : ''}" aria-pressed={!!view.unwatched} onclick={toggleUnwatched}>Unwatched</button>
-    <button type="button" class="chip {genres.length ? 'chip--on' : ''}" onclick={() => openSheet('sortfilter', { tab, focus: 'genre' })}>
+    <button type="button" class="chip {genres.length ? 'chip--on' : ''}" onclick={() => openSheet('filter', { tab })}>
       {genreChip}<Icon name="chevron-down" />
     </button>
   </div>
@@ -755,3 +772,5 @@
 >
   {#snippet preview()}{#if menu?.pend}<Tile title={menu.pend.title} sub={menu.pend.year ? String(menu.pend.year) : ''} img={posterThumb(menu.pend.poster)} download={downloadOf(menu.pend)} fluid eager />{:else if menu}<Tile item={menu.item} sub={sortSub(sort.id, menu.item)} fluid eager />{/if}{/snippet}
 </ContextMenu>
+
+<ContextMenu open={!!sortRect} rect={sortRect} under label="Sort by" onclose={() => (sortRect = null)} items={sortItems} />
