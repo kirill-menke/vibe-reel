@@ -415,7 +415,9 @@ semantics:
   their second line, and one "Movies", newest first. Sections are ordered by their newest
   copy; the footer stands once, under the last. Season and episode are parsed from the
   entry's `line`; an entry without `seriesId` joins the section of the show's name, one
-  without any show name the section "Episodes".
+  without any show name the section "Episodes". While a copy is unfinished the page head
+  adds "9 of 12 downloaded" under the space line: an unfinished row sits at its episode's
+  place and can be below the first screen.
   `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
 - Saved episodes roll on. `playOffline(id)` looks up the copy that directly follows
   (`lib/dlgroups.js` `nextSaved(list, entry)`: same show and account, state `done`, E+1 of the

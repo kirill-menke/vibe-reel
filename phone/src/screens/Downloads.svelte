@@ -3,6 +3,8 @@
    * Reached from Settings and from the offline banner — it works with the
    * server unreachable. One section per show, its episodes in watch order,
    * and one for movies; the section saved to last is on top (lib/dlgroups.js).
+   * While a copy is unfinished the head says "9 of 12 downloaded": its row
+   * sits at its episode's place and can be below the first screen.
    * Tap a finished one to play it from the phone; tap a
    * running one to pause it, a paused one to resume; long-press for Delete
    * (confirmed in an action sheet: a copy can take an evening to fetch).
@@ -39,6 +41,7 @@
   const mine = $derived(OFF.list.filter((e) => e.user === cfg.userId));
   const groups = $derived(groupDownloads(mine));
   const others = $derived(OFF.list.length - mine.length);
+  const ready = $derived(mine.filter((e) => e.state === 'done').length);
   const used = $derived(mine.reduce((a, e) => a + (e.bytes || 0), 0));
   const free = $derived(freeBytes());
 
@@ -166,6 +169,7 @@
     <p class="pagehead__sub">
       {mine.length ? humanBytes(used) + ' on this iPhone' : 'On this iPhone'}{free != null ? ' · ' + humanBytes(free) + ' free' : ''}
     </p>
+    {#if ready < mine.length}<p class="pagehead__sub">{ready} of {mine.length} downloaded</p>{/if}
   </header>
 
   {#if !offlineSupported()}
