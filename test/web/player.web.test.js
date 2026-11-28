@@ -480,3 +480,23 @@ describe('Up Next holds after two roll-ons nobody touched', () => {
     await rollOn(g, 4);
   });
 });
+
+describe('Stopped for a playback closed before its first frame', () => {
+  beforeAll(warmPlayer, 120000);
+
+  it('a resume closed under the loading card reports its resume point, not 0: the place in the title is kept', async () => {
+    const h = await startWeb({ resumeSec: 2400, reach: 'src' });
+    expect(h.P.loading).toBe(true);
+    expect(h.video.currentTime).toBe(0);
+    h.player.exitPlayer();
+    await h.settle();
+    expect(h.net.callsTo('/Sessions/Playing/Stopped', 'POST').map((c) => c.body.PositionTicks)).toEqual([2400 * TICKS]);
+  });
+
+  it('a start from the beginning closed under the loading card reports 0: nothing to resume', async () => {
+    const h = await startWeb({ reach: 'src' });
+    h.player.exitPlayer();
+    await h.settle();
+    expect(h.net.callsTo('/Sessions/Playing/Stopped', 'POST').map((c) => c.body.PositionTicks)).toEqual([0]);
+  });
+});

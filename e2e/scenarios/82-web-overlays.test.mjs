@@ -8,7 +8,7 @@
  * UI-agnostic: roles + aria-labels (dialog, menu/menuitem, radio, the
  * player's role="application"), routes, requests. */
 import { test, assert } from '../lib/runner.mjs';
-import { movie, ep, setPlayed, TICKS } from '../lib/world.mjs';
+import { movie, ep, userData, setPlayed, TICKS } from '../lib/world.mjs';
 import { until } from '../lib/player.mjs';
 import { bootWeb, waitRoute, webState, clickOn, webKey, dialogUp, dialogGone, menuItems } from '../lib/web.mjs';
 
@@ -309,6 +309,8 @@ test('web play: Play on a movie asks PlaybackInfo with the web profile (MediaSou
   // the fake has no transcoder: its segments would 404 — hold them, the player stays on its loading card
   const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
   const s0 = w.sessions.length;
+  const from = userData(w, 'alice', m).PlaybackPositionTicks;
+  assert(from > 30 * TICKS, 'movie 5 is in progress');
   await clickOn(page, 'button, a, [role="button"]', /^(Play|Resume)$/);
   await page.waitFor(() => document.querySelector('[role="application"][aria-label="Video player"]')?.checkVisibility(), { what: 'the player', timeout: 8000 });
 
@@ -334,7 +336,7 @@ test('web play: Play on a movie asks PlaybackInfo with the web profile (MediaSou
   await page.waitFor(() => !document.querySelector('[role="application"][aria-label="Video player"]')?.checkVisibility(), { what: 'the player closed', timeout: 8000 });
   const stop = await until(() => w.sessions.slice(s0).find((x) => x.kind === 'stopped'), 'Stopped report', 8000);
   assert.equal(stop.body.PlaySessionId, sess, 'Stopped for that session');
-  assert(stop.body.PositionTicks >= 0 && stop.body.PositionTicks < 5 * TICKS, 'closed before the first frame: position ~0: ' + stop.body.PositionTicks);
+  assert(Math.abs(stop.body.PositionTicks - from) < TICKS, 'closed before the first frame: where it was resumed from, so the place is kept: ' + stop.body.PositionTicks);
   await until(() => srv.requests({ origin: 'jf', method: 'DELETE', path: '/Videos/ActiveEncodings' }).length, 'the HLS job stopped (DELETE /Videos/ActiveEncodings)', 8000);
   hold.remove();
   const back = await waitRoute(page, 'detail', { h1: m.Name, path: '/movie/' + m.Id });

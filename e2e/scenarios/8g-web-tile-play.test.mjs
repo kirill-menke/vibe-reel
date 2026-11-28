@@ -76,6 +76,9 @@ test('web tile play: the Play button on a hovered movie poster resumes it in the
   await playerGone(page);
   assert.equal((await webState(page)).path, '/movies', 'the grid, not the title\'s page');
   assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-label')), m.Name, 'focus is back on the tile, where the arrow keys work');
+  // closed before a frame showed (the stream hangs): the place in the movie is kept
+  await until(() => srv.world.sessions.some((s) => s.kind === 'stopped' && s.body.ItemId === m.Id), 'the Stopped report', 5000);
+  assert(Math.abs(userData(w, 'alice', m).PlaybackPositionTicks - pos) < TICKS, 'a Resume closed at once does not lose the resume point');
 
   // a movie further down: the grid keeps its scroll position through the player
   const far = await page.eval(() => {

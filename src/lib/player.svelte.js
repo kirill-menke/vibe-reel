@@ -1406,6 +1406,11 @@ function reportStop(finished) {
   if (P.sessionId && P.sessionId === stoppedSession) return;
   stoppedSession = P.sessionId;
   const b = baseReport();
+  // Closed under the loading card or an error card, the element can read 0
+  // (nothing loaded yet, or the stream gone): a Stopped at 0 would erase the
+  // resume point the start came from. lastPos is that point, or the last
+  // position that played.
+  if (__PHONE__ && (P.loading || P.error)) b.PositionTicks = Math.floor(lastPos * TICKS);
   const end = seekDur();
   // holdReads: the screen exitPlayer() opens next re-reads this item's
   // UserData; it must not be answered before the new resume point is saved.
