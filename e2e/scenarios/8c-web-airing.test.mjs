@@ -6,7 +6,7 @@
  * no ⋯. Episodes that aired and are missing are not listed, other seasons
  * do not get the row, and an ended show's page never asks for the metadata.
  * Whoever has watched every episode of the running show also reads the date
- * in the page's head, "Next episode airs <date>", on the first screen.
+ * above the page's title, a badge "Next episode airs <date>", on the first screen.
  * The seed has no unaired episode: the case is set up in the world (the
  * fake dates episode i of season index k at now − (400 − 100k − 7i) days).
  * UI-agnostic: the tablist's roles, the rows' text and attributes, requests. */
@@ -42,6 +42,11 @@ const metaRequests = (srv, tvdb) => srv.requests({ origin: 'ml' }).filter((e) =>
 const headMeta = (page) => page.eval(() => {
   const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
   return (route?.querySelector('h1')?.parentElement?.querySelector('.meta')?.innerText || '').replace(/\s+/g, ' ').trim();
+});
+/* the badge above the visible page's title, its text ('' while the line is empty) */
+const headBadge = (page) => page.eval(() => {
+  const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+  return (route?.querySelector('.detail__head > .detail__eyebrow .badge')?.textContent || '').replace(/\s+/g, ' ').trim();
 });
 /* the visible page's gold button */
 const playButton = (page) => page.eval(() => {
@@ -96,8 +101,8 @@ test('web airing: with every episode watched the head says when the next one air
   const show = series(w, 'The Hollow Signal');
   const tvdb = show.ProviderIds.Tvdb;
   show.Status = 'Continuing';
-  w.ml.lookup('tv', tvdb).seasons[3] = 15; // S4E15 airs in 5 days
-  const airs = w.ml.date(w.now + 5 * 86_400_000);
+  w.ml.lookup('tv', tvdb).seasons[4] = 1; // S5E1 airs in 7 days; nothing aired since the library's last episode
+  const airs = w.ml.date(w.now + 7 * 86_400_000);
   const eps = show.childIds.flatMap((id) => w.items.get(id).childIds).map((id) => w.items.get(id));
   for (const e of eps.slice(0, -1)) setPlayed(w, 'alice', e);
 
@@ -109,31 +114,32 @@ test('web airing: with every episode watched the head says when the next one air
   await sleep(600);
   const before = await headMeta(page);
   t.log('one left: ' + before);
-  assert(/seasons?/.test(before) && !/airs/i.test(before), 'no air date in the head while an episode waits: ' + before);
+  assert(/seasons?/.test(before) && !/airs/i.test(before), 'the meta line: ' + before);
+  assert.equal(await headBadge(page), '', 'no air date above the title while an episode waits');
   assert.equal(await playButton(page), 'Play S4 · E' + eps.at(-1).IndexNumber, 'the button plays the episode that is left');
 
-  // caught up: the head answers on the first screen
+  // caught up: a badge above the title answers on the first screen
   setPlayed(w, 'alice', eps.at(-1));
   await page.reload();
   await waitRoute(page, 'detail', { h1: show.Name });
   const line = 'Next episode airs ' + pretty(airs);
   await page.waitFor((line) => {
     const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
-    return !!route && [...route.querySelectorAll('.meta span')].some((s) => s.textContent.trim() === line);
-  }, { what: '"' + line + '" in the head', timeout: 10000 }, line);
+    return route?.querySelector('.detail__head > .detail__eyebrow .badge')?.textContent.replace(/\s+/g, ' ').trim() === line;
+  }, { what: '"' + line + '" above the title', timeout: 10000 }, line);
   const after = await headMeta(page);
   t.log('caught up: ' + after);
-  assert.equal(after.replace(line, '').replace(/\s+/g, ' ').trim(), before, 'the line is one more part of the same meta line');
-  const box = await page.eval((line) => {
-    const s = [...document.querySelectorAll('.meta span')].find((s) => s.checkVisibility() && s.textContent.trim() === line);
-    const r = s.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, vh: innerHeight, scrollY: document.scrollingElement.scrollTop };
-  }, line);
-  assert(box.top > 0 && box.bottom < box.vh && box.scrollY === 0, 'on the first screen, without scrolling: ' + JSON.stringify(box));
+  assert.equal(after, before, 'the meta line is as it was');
+  const box = await page.eval(() => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    const r = route.querySelector('.detail__head > .detail__eyebrow .badge').getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, h1: route.querySelector('h1').getBoundingClientRect().top, vh: innerHeight, scrollY: document.scrollingElement.scrollTop };
+  });
+  assert(box.top > 0 && box.bottom <= box.h1 && box.h1 < box.vh && box.scrollY === 0, 'above the title, on the first screen, without scrolling: ' + JSON.stringify(box));
   // under the date the button does not read as the next thing to watch
   assert.equal(await playButton(page), 'Play again S1 · E1', 'a rewatch is named as one');
 
-  // the page stays open until the day itself: back in the tab, the head says "today"
+  // the page stays open until the day itself: back in the tab, the badge says "today"
   await page.eval((ymd) => {
     const Real = Date;
     const noon = new Real(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8), 12).getTime();
@@ -148,7 +154,7 @@ test('web airing: with every episode watched the head says when the next one air
   }, airs);
   await page.waitFor(() => {
     const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
-    return !!route && [...route.querySelectorAll('.meta span')].some((s) => s.textContent.trim() === 'Next episode airs today');
+    return route?.querySelector('.detail__head > .detail__eyebrow .badge')?.textContent.replace(/\s+/g, ' ').trim() === 'Next episode airs today';
   }, { what: '"Next episode airs today" once the tab is looked at again on the day', timeout: 5000 });
 });
 

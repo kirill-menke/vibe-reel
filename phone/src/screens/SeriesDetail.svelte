@@ -28,6 +28,7 @@
   import LoadError from '../components/LoadError.svelte';
   import ContextMenu from '../components/ContextMenu.svelte';
   import Icon from '../components/Icon.svelte';
+  import Badge from '../components/Badge.svelte';
   import DetailHero from '../components/detail/DetailHero.svelte';
   import MetaLine from '../components/detail/MetaLine.svelte';
   import ActionBar from '../components/detail/ActionBar.svelte';
@@ -36,7 +37,7 @@
   import SeasonPills from '../components/detail/SeasonPills.svelte';
   import EpisodeRow from '../components/detail/EpisodeRow.svelte';
   import StateMessage from '../components/StateMessage.svelte';
-  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn, nextAiring, airsLine, airDay, localDay } from '../components/detail/detail.js';
+  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn, nextAiring, airedMissing, airsLine, airDay, localDay } from '../components/detail/detail.js';
   import { scrollPast } from '../lib/gestures.js';
   import { safeInsets, reducedMotion, DUR, EASE } from '../lib/safe.js';
   import { cfg } from '$lib/config.js';
@@ -377,17 +378,24 @@
   const people = $derived((series.People || []).filter((/** @type {Jf.BaseItemPerson} */ p) => p.Type === 'Actor').slice(0, 14));
 
   /* the episode Resume/Play starts: NextUp, else the first unwatched (or the
-   * first) of the season it opened on; one already watched (every episode
-   * is) reads "Play again" */
+   * first) of the season it opened on; one already watched (without a NextUp
+   * episode, on a season whose every episode is) reads "Play again" */
   const next = $derived(nextUp || eps.find((e) => !e.UserData?.Played) || eps[0] || null);
   const nextSec = $derived(next ? resumeSecOf(next) : 0);
   const nextResume = $derived(!!next && nextSec > 30 && !next.UserData?.Played);
   const sPlayed = $derived(!!series.UserData?.Played);
   let seriesUd = $state(/** @type {Jf.UserItemData | null} */ (null));
   const seriesWatched = $derived(seriesUd ? !!seriesUd.Played : sPlayed);
-  /* web: a caught-up viewer of a running show reads in the head when the next
-   * episode airs. Not while one is downloading: that one is their next. */
-  const airsNext = $derived(__WEB__ && seriesWatched && upcoming && !pendEps.length ? 'Next episode airs ' + airDay(upcoming.air_date, today) : '');
+  /* a caught-up viewer of a running show reads above the title when the next
+   * episode airs. Not while one is downloading, nor while one that aired has
+   * no file yet (after the library's last season and its episode count):
+   * that one is their next, and the date would name the episode after it. */
+  const airsNext = $derived.by(() => {
+    if (!seriesWatched || !upcoming || pendEps.length) return '';
+    const last = seasons.reduce((/** @type {Jf.BaseItemDto | null} */ a, s) => ((s.IndexNumber ?? 0) > (a?.IndexNumber ?? 0) ? s : a), null);
+    if (!last || airedMissing(meta?.episodes, today, last.IndexNumber ?? 0, last.ChildCount ?? 0)) return '';
+    return 'Next episode airs ' + airDay(upcoming.air_date, today);
+  });
 
   function withCtx() {
     P.detailItem = series;
@@ -666,9 +674,12 @@
   <DetailHero src={bg} {late} bind:height={heroH} />
   <div class="detail__body">
     <div class="detail__head">
+      <!-- a running show holds the line from the first paint: the date comes
+           with a later answer and must not push the title and Play down -->
+      {#if series.Status === 'Continuing'}<p class="detail__eyebrow detail__eyebrow--held">{#if airsNext}<Badge icon="clock" text={airsNext} />{/if}</p>{/if}
       <h1 class="detail__title {series.Name.length > 38 ? 'detail__title--long' : ''}">{series.Name}</h1>
       <MetaLine
-        parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '', airsNext]}
+        parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '']}
         rating={series.CommunityRating}
         cert={series.OfficialRating}
       />

@@ -283,6 +283,17 @@ export function nextAiring(episodes, today) {
   return best;
 }
 
+/* Whether Sonarr lists an episode that aired before `today`, has no file and
+ * comes after what the library holds: one in a season past `season` (the
+ * library's highest), or numbered past `count` (the episodes the library has
+ * of that season) in it. Such an episode is what the viewer waits for next,
+ * not the one nextAiring() names. Older gaps and specials do not count. */
+/** @param {Reel.EpisodeMetadata[] | null | undefined} episodes @param {string} today 'YYYY-MM-DD' @param {number} season @param {number} count @returns {boolean} */
+export function airedMissing(episodes, today, season, count) {
+  return (episodes || []).some(({ season: s, episode: n, air_date: d, has_file }) =>
+    s != null && s >= 1 && n != null && !has_file && !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today && (s > season || (s === season && n > count)));
+}
+
 /* The day an episode airs, as read in a sentence: "3 Dec 2026", "today" on the day */
 /** @param {string} day 'YYYY-MM-DD' @param {string} today @returns {string} */
 export function airDay(day, today) {

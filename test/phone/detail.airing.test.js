@@ -1,9 +1,11 @@
-/* phone/src/components/detail/detail.js nextAiring() / airDay() / airsLine() /
- * localDay(): the one dimmed row that closes a season's list on a show's page,
- * the next episode that has not aired yet with its date ("Airs 3 Dec 2026"),
- * and the day as the web's head says it ("Next episode airs 3 Dec 2026"). */
+/* phone/src/components/detail/detail.js nextAiring() / airedMissing() / airDay() /
+ * airsLine() / localDay(): the one dimmed row that closes a season's list on a
+ * show's page, the next episode that has not aired yet with its date
+ * ("Airs 3 Dec 2026"), the day as the show's eyebrow says it ("Next episode
+ * airs 3 Dec 2026"), and what keeps the eyebrow empty: an episode that aired
+ * and has not arrived. */
 import { describe, it, expect } from 'vitest';
-import { nextAiring, airDay, airsLine, localDay } from '../../phone/src/components/detail/detail.js';
+import { nextAiring, airedMissing, airDay, airsLine, localDay } from '../../phone/src/components/detail/detail.js';
 
 /** @param {number | null} season @param {number | null} episode @param {string | null} air_date @returns {Reel.EpisodeMetadata} */
 const ep = (season, episode, air_date, has_file = false) => ({ season, episode, title: 'S' + season + 'E' + episode, overview: '', air_date, still: null, has_file });
@@ -40,6 +42,30 @@ describe('nextAiring', () => {
   it('has nothing for a show without metadata', () => {
     expect(nextAiring(null, TODAY)).toBe(null);
     expect(nextAiring([], TODAY)).toBe(null);
+  });
+});
+
+describe('airedMissing', () => {
+  // the library holds seasons 1–2, six episodes of season 2
+  const miss = (/** @type {Reel.EpisodeMetadata[] | null} */ list) => airedMissing(list, TODAY, 2, 6);
+
+  it('is true for an aired episode without a file past the library’s last one, in its season or a later one', () => {
+    expect(miss([ep(2, 7, '2026-11-27'), ep(2, 8, '2026-12-04')])).toBe(true);
+    expect(miss([ep(3, 1, '2026-11-01')])).toBe(true);
+  });
+
+  it('is false when what comes after the library has not aired yet (today is not yet aired)', () => {
+    expect(miss([ep(2, 7, '2026-12-04'), ep(3, 1, '2027-01-01')])).toBe(false);
+    expect(miss([ep(2, 7, TODAY)])).toBe(false);
+  });
+
+  it('does not count older gaps, specials, episodes with a file, undated ones or junk dates', () => {
+    expect(miss([ep(1, 9, '2020-01-01'), ep(2, 6, '2026-11-20'), ep(0, 4, '2026-11-20'), ep(2, 7, '2026-11-20', true), ep(2, 8, null), ep(2, 9, 'soon'), ep(2, null, '2026-11-20')])).toBe(false);
+  });
+
+  it('has nothing to say without metadata', () => {
+    expect(miss(null)).toBe(false);
+    expect(miss([])).toBe(false);
   });
 });
 
