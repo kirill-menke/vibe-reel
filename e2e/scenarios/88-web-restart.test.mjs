@@ -1,8 +1,9 @@
 /* Desktop web client: starting the current episode over from a show's page.
- * The action row holds Resume, Trailer and the watched pill only (no "From
- * start": phone/src/screens/SeriesDetail.svelte `actions` has none); the
- * way to start an episode over is its row's menu, "Play from beginning", by
- * pointer (the row's ⋯) and by keyboard (Shift+F10 on the row).
+ * The action row holds Resume, Trailer, the watched pill and "Restart S1 · E3"
+ * (phone/src/screens/SeriesDetail.svelte `actions`, the web branch): it names
+ * the episode Resume would continue and plays it from 0, by pointer and by
+ * keyboard. Any episode in progress also has "Play from beginning" in its
+ * row's menu (the row's ⋯, Shift+F10 on the row).
  * UI-agnostic: button names, menu items, the PlaybackInfo the fake receives. */
 import { test, assert } from '../lib/runner.mjs';
 import { series, ep, userData } from '../lib/world.mjs';
@@ -28,15 +29,46 @@ async function openShow(t) {
   return e3;
 }
 
-test('web restart: a show\'s action row has no From start; the ⋯ of the episode in progress plays it from the beginning', { app: 'web', timeout: 60000 }, async (t) => {
+const actionRow = (page) => page.eval(() => {
+  const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+  return [...route.querySelectorAll('.actions button')].filter((b) => b.checkVisibility()).map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+});
+
+test('web restart: a show\'s action row names the episode to start over; a click plays it from the beginning', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const e3 = await openShow(t);
+  assert.deepEqual(await actionRow(page), ['Trailer', 'Mark as watched', 'Restart S1 · E3'], 'beside Resume: Trailer, the watched pill and the restart that names its episode');
 
-  const row = await page.eval(() => {
+  const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
+  await clickOn(page, '.actions button', /^Restart S1 · E3$/);
+  await playerUp(page);
+  await until(() => starts(srv, e3.Id).length === 1, 'PlaybackInfo for S1E3', 8000);
+  assert.equal(starts(srv, e3.Id)[0].body.StartTimeTicks, 0, 'from the beginning, not from 20 min');
+  await webKey(page, 'Escape');
+  await playerGone(page);
+  hold.remove();
+});
+
+test('web restart: Enter on the focused Restart pill plays the episode from the beginning', { app: 'web', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const e3 = await openShow(t);
+  const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
+  await page.eval(() => {
     const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
-    return [...route.querySelectorAll('.actions button')].filter((b) => b.checkVisibility()).map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+    [...route.querySelectorAll('.actions button')].find((b) => /^Restart S1 · E3$/.test(b.textContent.replace(/\s+/g, ' ').trim())).focus();
   });
-  assert.deepEqual(row, ['Trailer', 'Mark as watched'], 'beside Resume: Trailer and the watched pill');
+  await webKey(page, 'Enter');
+  await playerUp(page);
+  await until(() => starts(srv, e3.Id).length === 1, 'PlaybackInfo for S1E3', 8000);
+  assert.equal(starts(srv, e3.Id)[0].body.StartTimeTicks, 0, 'from the beginning, not from 20 min');
+  await webKey(page, 'Escape');
+  await playerGone(page);
+  hold.remove();
+});
+
+test('web restart: the ⋯ of the episode in progress plays it from the beginning', { app: 'web', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const e3 = await openShow(t);
 
   // the fake has no transcoder: hold the segments, the player stays on its loading card
   const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
