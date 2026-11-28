@@ -115,11 +115,10 @@
 /* ========================================================= control sizes */
 /* Two pill heights (F-10): 36 for chips, season pills and nav tabs (the chip
    was 34), 44 for segmented options (--seg-h, web.css §1). Round icon buttons
-   are 36 in the page (the rail paddles were 34) and 44 in the chrome (nav,
+   are 36 in the page and 44 in the chrome (nav,
    back). Primary buttons have one shape on Home's hero and the title pages:
    32 px sides, at least 200 px wide (the hero's Resume was 24 px / 147 px). */
 .chip { height: var(--btn-h-sm); }
-.wrail__btn { width: 36px; height: 36px; }
 .hero__actions > .btn { padding: 0 var(--s-8); }
 /* …in a window with room for it: at 320 px (400 % zoom) a 200-px Resume
    pushed Details past the edge (S1-1) */
@@ -128,10 +127,10 @@
 /* ================================================================ states */
 /* Pressed (F-06): every button-like control gives under the mouse, as the
    detail page's pills and buttons already did — one scale for all. */
-:is(.btn, .chip, .pill, .seg__opt, .wnav__tab, .iconbtn, .avatarbtn, .closebtn, .wrail__btn, .catcard, .action):not(:disabled, [aria-disabled="true"], .btn--status):active {
+:is(.btn, .chip, .pill, .seg__opt, .wnav__tab, .iconbtn, .avatarbtn, .closebtn, .catcard, .action):not(:disabled, [aria-disabled="true"], .btn--status):active {
   transform: scale(0.97);
 }
-:is(.wnav__tab, .avatarbtn, .wrail__btn) { transition-property: background-color, color, opacity, transform; transition-duration: var(--dur-fast); }
+:is(.wnav__tab, .avatarbtn) { transition-property: background-color, color, opacity, transform; transition-duration: var(--dur-fast); }
 
 /* rows and switches: the phone's touch-press looks, for the mouse */
 :is(.row, .notif, .ctx__item):not(:disabled, [disabled]):active { background-color: var(--surface-press); background-image: none; }
@@ -158,9 +157,8 @@
   .wapp .action--on:not(:disabled):hover { background-color: rgba(230, 180, 80, 0.22); background-image: none; }
 }
 
-/* Disabled (F-17): one opacity, SPEC's 40 % (the rail paddle's 30 % all but
-   vanished on its dark disc; the action pills had 50 %). */
-.wrail__btn:disabled, .wapp .action:disabled, .btn[disabled], .switch[disabled], .ctx__item:disabled { opacity: var(--disabled-opacity); }
+/* Disabled (F-17): one opacity, SPEC's 40 % (the action pills had 50 %). */
+.wapp .action:disabled, .btn[disabled], .switch[disabled], .ctx__item:disabled { opacity: var(--disabled-opacity); }
 
 /* Artwork hover (F-05): the gold-line ring, like tiles and cast photos — the
    category cards brightened and drew an inset hairline instead. */

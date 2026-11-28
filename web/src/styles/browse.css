@@ -26,10 +26,9 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 
-/* One head height for every rail and section (F-13): a rail's head is 34 px
-   with its ◀ ▶ and 28 px without, so the gap from a title to its posters
-   alternated 17 / 14 px down Home; the section heads (Cast, Details,
-   Filmography) follow the same measure. */
+/* One head height for every rail and section (F-13): the section heads
+   (Cast, Details, Filmography) follow the rails' measure, so the gap from a
+   title to what is under it is the same down a page. */
 .wapp .rail__head { min-height: 34px; }
 .wapp .section__head { min-height: 34px; padding-bottom: var(--s-3); }
 

@@ -269,9 +269,11 @@ is not wired on the web): a click of any length stays a click.
 - `.grid`s get 2-D arrows by their computed columns (Home / End per row, Ctrl+Home / End for
   the grid; ↑ ↓ cross into the next grid on the page). Tiles stay Tab stops.
 - Rails: ← → step between a rail's cells (tiles, Home cells, cast members); Tab onto a
-  half-visible cell glides it into view as ← → do; the ◀ ▶ head buttons are mouse-only
-  (`tabindex=-1`) and named per rail, and the hover edge paddles carry the same words as a
-  title; region names include the sub line.
+  half-visible cell glides it into view as ← → do. A mouse pages a rail with the edge
+  paddles that show while the pointer is over its track (`tabindex=-1`, `aria-hidden`,
+  the rail's name in their title; none at the end the track has reached); the rail's
+  head carries no buttons (the ◀ ▶ there did the same job and went on 2026-11-28).
+  Region names include the sub line.
 - Sort & filter opened from the Genre chip lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its

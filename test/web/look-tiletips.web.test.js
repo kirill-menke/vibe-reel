@@ -39,7 +39,7 @@ describe('icon-only buttons', () => {
   });
 
   it('cover the paddles, the avatar, the quick-add and the ⋯', () => {
-    for (const cls of ['wrail__btn', 'wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
+    for (const cls of ['wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
   });
 
   it('leave a title the markup set alone (no second tooltip)', () => {
@@ -137,11 +137,11 @@ describe('while a scroller moves', () => {
 
   it('still labels icon buttons (no layout read)', () => {
     vi.useFakeTimers();
-    document.body.innerHTML = '<button class="wrail__btn" aria-label="Scroll right"></button>';
+    document.body.innerHTML = '<button class="closebtn" aria-label="Close"></button>';
     onScroll();
     const btn = /** @type {HTMLElement} */ (document.querySelector('button'));
     over(btn);
-    expect(btn.title).toBe('Scroll right');
+    expect(btn.title).toBe('Close');
     vi.advanceTimersByTime(200);
   });
 });

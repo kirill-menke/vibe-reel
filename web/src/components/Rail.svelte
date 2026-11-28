@@ -1,9 +1,9 @@
 <script>
   /* Web variant of phone/src/components/Rail.svelte (swapped in by
-   * web/vite.config.js; same props). A mouse can't swipe: the head gets
-   * ◀ ▶ buttons that page the track by most of its width (smoothly), each one
-   * dimmed at its end. The track still scrolls by trackpad / Shift+wheel, and
-   * ← / → step between its tiles from the keyboard. */
+   * web/vite.config.js; same props). A mouse can't swipe: while the pointer is
+   * over the track, a paddle at each edge pages it by most of its width
+   * (smoothly); none at the end it has reached. The track still scrolls by
+   * trackpad / Shift+wheel, and ← / → step between its tiles from the keyboard. */
   import Icon from '$p/components/Icon.svelte';
 
   /** @type {{ title?: string, sub?: string, head?: VR.Snip, label?: string, class?: string, track?: HTMLElement | null, children?: VR.Snip }} */
@@ -127,25 +127,21 @@
   const rightName = $derived(name ? 'Scroll ' + name + ' right' : 'Scroll right');
 </script>
 
-<section class="rail wrail {cls}" class:wrail--scrolls={!(atStart && atEnd)} aria-label={name || undefined}>
-  <div class="rail__head">
-    {#if head}{@render head()}{:else if title}
-      <h2 class="rail__title">{title}{#if sub}<span class="rail__title-sub">{sub}</span>{/if}</h2>
-    {:else}<span></span>{/if}
-    <div class="wrail__arrows" hidden={atStart && atEnd}>
-      <!-- mouse affordances: not Tab stops (← / → on a tile page the track
-           from the keyboard, and paging left focus on the button while the
-           tiles moved away); named after the rail for a screen reader -->
-      <button type="button" class="wrail__btn" tabindex="-1" aria-label={leftName} disabled={atStart} onclick={() => page(-1)}><Icon name="chevron-left" /></button>
-      <button type="button" class="wrail__btn" tabindex="-1" aria-label={rightName} disabled={atEnd} onclick={() => page(1)}><Icon name="chevron-right" /></button>
+<section class="rail wrail {cls}" aria-label={name || undefined}>
+  {#if head || title}
+    <div class="rail__head">
+      {#if head}{@render head()}{:else}
+        <h2 class="rail__title">{title}{#if sub}<span class="rail__title-sub">{sub}</span>{/if}</h2>
+      {/if}
     </div>
-  </div>
+  {/if}
   <div class="wrail__wrap">
     <!-- tabindex -1: Firefox makes a scrolling track a Tab stop of its own (an
-         empty one between the ◀ ▶ and the first tile); the tiles are the stops -->
+         empty one before the first tile); the tiles are the stops -->
     <div class="rail__track" bind:this={track} onkeydown={onKey} onfocusin={onFocusIn} role="presentation" tabindex="-1">{@render children?.()}</div>
-    <!-- hover paddles: out of the Tab order and the accessibility tree (the
-         head's buttons say the same); a mouse gets the head's words as a tooltip -->
+    <!-- hover paddles, the mouse's way to page the track: out of the Tab order
+         and the accessibility tree (← / → and Tab reach every tile), named
+         after the rail in a tooltip -->
     <button type="button" class="wrail__edge wrail__edge--l" tabindex="-1" aria-hidden="true" title={leftName} hidden={atStart} onclick={() => page(-1)}><Icon name="chevron-left" /></button>
     <button type="button" class="wrail__edge wrail__edge--r" tabindex="-1" aria-hidden="true" title={rightName} hidden={atEnd} onclick={() => page(1)}><Icon name="chevron-right" /></button>
   </div>

@@ -5,7 +5,7 @@
  *  - searchurl.js: Esc on Search's empty field leaves it for the page;
  *  - Rail.svelte (web): ←/→ step between any rail cells (a cast member's
  *    button, a tile wrapped in a cell), never from a nested control; the
- *    hover edge paddles carry the head buttons' words as a tooltip;
+ *    hover edge paddles page the track and are named after the rail;
  *  - roving-live.js: Home's stable h1, the slide titles one level down;
  *  - gridkeys-slices.js settleFirst(): a cold grid's wait for the feed. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -225,16 +225,45 @@ describe('Rail (web): ←/→ between any cells; titled edge paddles', () => {
     expect(document.activeElement).toBe(two);
   });
 
-  it('gives the hover edge paddles the head buttons’ words as a tooltip', async () => {
+  it('names the hover edge paddles after the rail, out of the Tab order; the head has no buttons', async () => {
     await rail('');
-    const head = [...document.querySelectorAll('.wrail__btn')].map((b) => b.getAttribute('aria-label'));
-    const edges = [...document.querySelectorAll('.wrail__edge')].map((b) => b.getAttribute('title'));
-    expect(head).toEqual(['Scroll Cast & Crew left', 'Scroll Cast & Crew right']);
-    expect(edges).toEqual(head);
-    for (const e of document.querySelectorAll('.wrail__edge')) {
+    expect(document.querySelector('.rail__head button')).toBeNull();
+    const edges = [...document.querySelectorAll('.wrail__edge')];
+    expect(edges.map((b) => b.getAttribute('title'))).toEqual(['Scroll Cast & Crew left', 'Scroll Cast & Crew right']);
+    for (const e of edges) {
       expect(e.getAttribute('aria-hidden')).toBe('true');
       expect(e.getAttribute('tabindex')).toBe('-1');
     }
+  });
+
+  it('a click on a paddle pages the track; no paddle at the end it has reached', async () => {
+    const track = await rail('<button class="cast">A</button>');
+    const [left, right] = /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.wrail__edge')]);
+    // everything fits: nothing to page
+    expect([left.hidden, right.hidden]).toEqual([true, true]);
+    let scrollLeft = 0;
+    Object.defineProperty(track, 'clientWidth', { value: 800 });
+    Object.defineProperty(track, 'scrollWidth', { value: 2000 });
+    Object.defineProperty(track, 'scrollLeft', { get: () => scrollLeft, set: (v) => (scrollLeft = v) });
+    /** @type {number[]} */
+    const calls = [];
+    track.scrollBy = (/** @type {any} */ o) => {
+      calls.push(o.left);
+      scrollLeft = Math.max(0, Math.min(1200, scrollLeft + o.left));
+      track.dispatchEvent(new Event('scroll'));
+    };
+    track.dispatchEvent(new Event('scroll'));
+    flushSync();
+    expect([left.hidden, right.hidden]).toEqual([true, false]);
+    right.click();
+    flushSync();
+    expect(calls).toEqual([680]);
+    expect([left.hidden, right.hidden]).toEqual([false, false]);
+    right.click();
+    flushSync();
+    expect([left.hidden, right.hidden]).toEqual([false, true]);
+    left.click();
+    expect(calls).toEqual([680, 680, -680]);
   });
 
   it('an unnamed rail still says which way', async () => {

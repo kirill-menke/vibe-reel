@@ -169,19 +169,10 @@ html, body { overflow: hidden; }
 .toast { bottom: var(--s-8); }
 
 /* ================================================================= 3. pages */
-/* rails: the head carries ◀ ▶; the track hides its bar, snaps lightly */
+/* rails: the track hides its bar and snaps lightly; edge paddles over it,
+   shown on hover (as streaming sites do), page it for a mouse */
 .rail__track { scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); overscroll-behavior-x: contain; }
 .wrail__wrap { position: relative; }
-.wrail__arrows { display: flex; gap: 6px; }
-.wrail__arrows[hidden] { display: none; }
-.wrail__btn {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-pill);
-  color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background-color var(--dur-fast) linear, opacity var(--dur-fast) linear;
-}
-.wrail__btn .i { width: 18px; height: 18px; }
-.wrail__btn:disabled { opacity: 0.3; cursor: default; }
-/* edge paddles over the track, shown on hover (as streaming sites do) */
 .wrail__edge {
   position: absolute; top: 0; bottom: 0; z-index: 2; width: var(--gutter); min-width: 36px;
   display: grid; place-items: center; color: var(--text); opacity: 0;
@@ -367,7 +358,7 @@ html, body { overflow: hidden; }
      open bell keeps its gold, a stronger gold-soft under the pointer
      (look.css) — the tint and the cream text turned the current nav tab
      into an unselected one (S3-4) */
-  :is(.chip:not(.chip--on), .pill:not(.pill--active), .seg__opt:not(.seg__opt--active), .action:not(.action--on), .wrail__btn,
+  :is(.chip:not(.chip--on), .pill:not(.pill--active), .seg__opt:not(.seg__opt--active), .action:not(.action--on),
     .iconbtn:not(.wnav__btn--on), .avatarbtn:not(.wnav__btn--on), .closebtn, .wnav__tab:not(.wnav__tab--on), .wnav__crumb, .wnav__menu,
     .row:where(a, button, [role="button"], [tabindex]:not([tabindex="-1"]), .setrow), .notif, .ctx__item, .option,
     .ctxmore:not(.ctxmore--tile), .actsheet__btn--cancel, .actsheet__btn--danger,
