@@ -42,7 +42,7 @@
   import { mlActivity } from '$lib/medialib.js';
   import {
     P, setVideoEl, setPgsCanvas, showOsd, hideOsd, togglePause, seekTo, seekBy, effectivePos,
-    skipVisible, skipSegment, upNextVisible, playNext, retryPlayback, exitPlayer, closePanel,
+    skipVisible, skipSegment, upNextVisible, playNext, playerTouched, retryPlayback, exitPlayer, closePanel,
     getQualityCap, pmSetQuality, QUALITY_CAPS
   } from '$lib/player.svelte.js';
 
@@ -847,10 +847,12 @@
   $effect(() => {
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
+    /* a lock-screen or Control Centre control is somebody there, like a touch
+     * on the player (playerTouched(): Up Next's "Still watching?") */
     /** @param {MediaSessionAction} a @param {MediaSessionActionHandler | null} f */
     const set = (a, f) => {
       try {
-        ms.setActionHandler(a, f);
+        ms.setActionHandler(a, f && ((d) => (playerTouched(), f(d))));
       } catch {}
     };
     set('play', () => video?.play().catch(() => {}));
@@ -880,6 +882,7 @@
   /** @param {KeyboardEvent} e */
   function onKey(e) {
     if (!open || e.defaultPrevented) return;
+    playerTouched();
     const k = e.key;
     if (k === 'Escape') {
       e.preventDefault();
@@ -928,6 +931,7 @@
   class:vr-player--justshown={justShown}
   hidden={!shown}
   bind:this={playerEl}
+  onpointerdowncapture={playerTouched}
   onpointerdown={onLockedDown}
   role="application"
   aria-label="Video player"

@@ -44,7 +44,7 @@
   import { S } from '$lib/nav.svelte.js';
   import {
     P, setVideoEl, setPgsCanvas, showOsd, hideOsd, togglePause, seekTo, seekBy, effectivePos, trickAt,
-    skipVisible, skipSegment, upNextVisible, playNext, dismissUpNext, retryPlayback, exitPlayer, closePanel, pmSetSub, pmSetQuality, QUALITY_CAPS,
+    skipVisible, skipSegment, upNextVisible, playNext, playerTouched, dismissUpNext, retryPlayback, exitPlayer, closePanel, pmSetSub, pmSetQuality, QUALITY_CAPS,
     trailerId
   } from '$lib/player.svelte.js';
   import { pickQuality } from '../lib/net.svelte.js';
@@ -668,10 +668,12 @@
   $effect(() => {
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
+    /* a media key is somebody there, like a key or the mouse (playerTouched():
+     * Up Next's "Still watching?") */
     /** @param {MediaSessionAction} a @param {MediaSessionActionHandler | null} f */
     const set = (a, f) => {
       try {
-        ms.setActionHandler(a, f);
+        ms.setActionHandler(a, f && ((d) => (playerTouched(), f(d))));
       } catch {}
     };
     set('play', () => video?.play().catch(() => {}));
@@ -685,6 +687,7 @@
   /* ---------------- mouse ---------------- */
   function onMove() {
     if (!open) return;
+    playerTouched();
     showOsd();
   }
   /* the pointer left the window: hide the controls now rather than after the
@@ -796,6 +799,7 @@
   /** @param {KeyboardEvent} e */
   function onKey(e) {
     if (!open || e.defaultPrevented) return;
+    playerTouched();
     const t = /** @type {HTMLElement} */ (e.target);
     const mods = e.ctrlKey || e.metaKey || e.altKey;
     if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) return onTab(e);
@@ -917,6 +921,7 @@
   role="application"
   aria-label="Video player"
   style:--sub-scale={(SET.subSize || 100) / 100}
+  onpointerdowncapture={playerTouched}
   onpointermove={onMove}
   onpointerleave={onLeave}
   onclickcapture={onClickOutside}

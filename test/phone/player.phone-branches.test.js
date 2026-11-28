@@ -7,11 +7,14 @@
  * "The remux carries one audio track, so an audio switch is a restart" — and a
  * phone feed (livefeed / offline copy) "carries one audio track too: a new
  * server job for this one".
- * Picture-mode control is the TV's companion service; the phone has none. */
+ * Picture-mode control is the TV's companion service; the phone has none.
+ * Up Next, "Still watching?" (docs/ios/ARCHITECTURE.md): after two episodes
+ * that rolled on by themselves with no playerTouched() in between, the third
+ * one's card holds. */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import path from 'node:path';
 import { startPlayer, warmPlayer } from '../helpers/player.js';
-import { movie, source, video as vstream, audio, playbackInfo } from '../helpers/media.js';
+import { movie, episode, segment, source, video as vstream, audio, playbackInfo } from '../helpers/media.js';
 import { resShort } from '../../src/lib/tracks.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -129,5 +132,135 @@ describe('picture-mode control is TV-only', () => {
     await expect(h.player.svcGetModes()).rejects.toThrow('picture control is TV-only');
     await expect(h.player.svcSetPicture('cinema')).rejects.toThrow('picture control is TV-only');
     expect(h.net.calls.length).toBe(before);
+  });
+});
+
+/** the playhead reaches t by playing (no seek): timeupdate at t */
+function at(h, t) {
+  h.video.setTime(t);
+  h.video.emit('timeupdate');
+}
+
+/** the episode playNext() just asked for reaches 'playing', its own next looked up */
+async function rolled(h, ep) {
+  await h.settle();
+  await h.settle();   // the item, then its PlaybackInfo
+  expect(h.P.item.Id).toBe(ep.Id);
+  h.video.setDuration(2700);
+  h.video.setReadyState(1);
+  h.video.emit('loadedmetadata');
+  await h.settle();
+  h.video.setReadyState(4);
+  await h.settle();
+}
+
+/** five 45-minute episodes with credits from 2500 s (the countdown's go: 2510 s), the first one playing */
+async function season() {
+  const eps = [1, 2, 3, 4, 5].map((n) => episode({ Id: 'ep' + n, IndexNumber: n }));
+  const h = await startPlayer({
+    item: eps[0],
+    segments: [segment('Outro', 2500, 2690)],
+    routes: (net) => {
+      net.on('GET', '/Shows/series-1/Episodes', (r) => {
+        const i = eps.findIndex((e) => e.Id === new URLSearchParams(r.query).get('StartItemId'));
+        return { Items: eps.slice(i, i + 2) };
+      });
+      for (const e of eps.slice(1)) {
+        net.on('GET', '/Items/' + e.Id, e);
+        net.on('GET', '/MediaSegments/' + e.Id, { Items: [segment('Outro', 2500, 2690)] });
+        net.on('GET', (r) => r.path === '/Items' && new URLSearchParams(r.query).get('Ids') === e.Id, { Items: [{ Id: e.Id }], TotalRecordCount: 1 });
+        net.on('POST', '/Items/' + e.Id + '/PlaybackInfo', playbackInfo(e.MediaSources[0], { PlaySessionId: 'ps-' + e.Id }));
+      }
+    }
+  });
+  await h.settle();
+  return Object.assign(h, { eps, asked: (n) => h.net.callsTo('/Items/ep' + n + '/PlaybackInfo', 'POST').length });
+}
+
+/** the countdown of the running episode runs out with nobody there */
+async function rollUntouched(h, to) {
+  at(h, 2500);
+  expect(h.player.upNextHeld()).toBe(false);
+  at(h, 2510);
+  await rolled(h, to);
+}
+
+describe('Up Next: "Still watching?" after two untouched roll-ons', () => {
+  beforeAll(warmPlayer, 120000);
+
+  it('the third episode’s card holds at the go and at the end of the file; Play now goes on with a fresh count', async () => {
+    const h = await season();
+    await rollUntouched(h, h.eps[1]);
+    await rollUntouched(h, h.eps[2]);
+    at(h, 2499);
+    expect(h.player.upNextHeld()).toBe(false);
+    at(h, 2500);
+    expect(h.player.upNextVisible()).toBe(true);
+    expect(h.player.upNextHeld()).toBe(true);
+    at(h, 2510);   // the go
+    at(h, 2600);
+    await h.settle();
+    expect(h.asked(4)).toBe(0);
+    h.video.setTime(2700);
+    h.video.emit('ended');
+    await h.settle();
+    expect(h.asked(4)).toBe(0);
+    expect(h.S.screen).toBe('player');
+    expect(h.P.item.Id).toBe('ep3');
+    expect(h.player.upNextVisible()).toBe(true);
+    h.player.playNext();   // the card's Play now
+    expect(h.player.upNextHeld()).toBe(false);
+    await rolled(h, h.eps[3]);
+    await rollUntouched(h, h.eps[4]);   // counted from Play now: the fourth rolls on by itself
+  });
+
+  it('without credits: the end of the third file does not roll on', async () => {
+    const h = await season();
+    await rollUntouched(h, h.eps[1]);
+    await rollUntouched(h, h.eps[2]);
+    h.P.credits = null;   // the window is the last 20 s, the go is the end of the file
+    at(h, 2685);
+    expect(h.player.upNextHeld()).toBe(true);
+    h.video.setTime(2700);
+    h.video.emit('ended');
+    await h.settle();
+    expect(h.asked(4)).toBe(0);
+    expect(h.P.pos).toBe(2700);
+  });
+
+  it('a touch before the third card: it counts down and rolls on', async () => {
+    const h = await season();
+    await rollUntouched(h, h.eps[1]);
+    await rollUntouched(h, h.eps[2]);
+    at(h, 1200);
+    h.player.playerTouched();
+    await rollUntouched(h, h.eps[3]);
+  });
+
+  it('a touch while the card holds keeps it held; seeking back before the credits lets the next pass count down', async () => {
+    const h = await season();
+    await rollUntouched(h, h.eps[1]);
+    await rollUntouched(h, h.eps[2]);
+    at(h, 2500);
+    h.player.playerTouched();
+    at(h, 2511);
+    await h.settle();
+    expect(h.player.upNextHeld()).toBe(true);
+    expect(h.asked(4)).toBe(0);
+    h.player.seekTo(2000);
+    await h.clock.tick(1000);
+    at(h, 2000);
+    expect(h.player.upNextHeld()).toBe(false);
+    await rollUntouched(h, h.eps[3]);
+  });
+
+  it('closing the player starts the count over', async () => {
+    const h = await season();
+    await rollUntouched(h, h.eps[1]);
+    await rollUntouched(h, h.eps[2]);
+    h.player.exitPlayer();
+    h.player.playItem(h.eps[2], 0);
+    await rolled(h, h.eps[2]);
+    await rollUntouched(h, h.eps[3]);
   });
 });

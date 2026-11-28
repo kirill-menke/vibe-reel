@@ -92,6 +92,16 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   `autoSkipIntro`, `autoSkipRecap`, `subMode`, `audioLang`, `subLang`, `subSize`).
 - **Timings follow the engine, not the mock**: stall ring 2 s, "Buffering…" +3 s, stall card 30 s,
   Up Next in the last 20 s when there is no credits marker.
+- **Up Next asks "Still watching?"** (a departure from SPEC.md line 203, "auto-plays unless
+  Autoplay is off"): after two episodes in a row that the countdown started by itself with
+  nobody touching the player, the third one's card holds: eyebrow "Still watching?", no ring
+  sweep, no roll-on at the go or at the end of the file (the video stops on its last frame, as
+  with Autoplay off). Play now goes on and starts the count over. Presence is
+  `playerTouched()` (`src/lib/player.svelte.js`, inside `__PHONE__`): any pointerdown on the
+  player (also while locked), a key, a lock-screen / Control Centre control. A touch while the
+  card holds does not start the countdown under the finger; a seek back before the credits
+  releases the hold. `upNextHeld()` is the card's reactive reader. No setting: "Autoplay next
+  episode" stays the only control, and its group's footer says when Up Next asks.
 - **No web font from Google at runtime**: Instrument Serif is self-hosted (`phone/public/fonts/`).
 - **Design asset bug**: `docs/ios/vibereel-iphone/icons/home.svg` is corrupt (bell markup + a chunk
   of the gallery page); `phone/scripts/icons.mjs` overrides `home` with the tab bar's glyph.

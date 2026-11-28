@@ -69,7 +69,7 @@
        order, below that -->
   <div class="wsettings__cols">
     <div class="wsettings__col">
-      <List group label="Playback" foot="Up Next counts down for 10 seconds before it plays.">
+      <List group label="Playback" foot="Up Next counts down for 10 seconds before it plays. After three episodes in a row without a key or the mouse, it asks if you’re still watching.">
         <Row wrap title="Skip recaps automatically" sub="“Previously on” and previews">
           {#snippet trail()}<Switch on={SET.autoSkipRecap} label="Skip recaps automatically" onchange={(v) => setSetting('autoSkipRecap', v)} />{/snippet}
         </Row>

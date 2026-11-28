@@ -173,7 +173,9 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left.
   - The phone's Track/Chapter panels are popovers over the right end of the bar; a
     click anywhere outside closes them (on the picture without pausing). The Up Next
-    card is the phone's.
+    card is the phone's, with its "Still watching?" hold after two episodes that
+    rolled on by themselves (docs/ios/ARCHITECTURE.md): here a key, a pointer move
+    or press on the player, or a media key is the presence (`playerTouched()`).
   - PiP: the button and P exist where the API does (Chrome, Firefox 156). There the
     `<video>` carries `disablePictureInPicture` while not in PiP, which hides
     Firefox's own "Pop out this video" toggle over the picture; our request lifts it

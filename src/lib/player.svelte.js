@@ -205,6 +205,16 @@ let autoSkipped = new Set();  // kinds the auto-skip settings already skipped fo
 let warmedNext = null;  // the Up Next episode whose item was prefetched
 /** @type {number | null} */
 let upNextFrom = null;  // where the playhead entered the Up Next window this pass (upNextWindow())
+/* phone and web, "Still watching?": how many episodes in a row the countdown
+ * started by itself with nobody touching the player in between
+ * (playerTouched()). With two behind it, the third episode's Up Next card holds
+ * (stillWatching): no countdown and no roll-on, at the go or at the end of the
+ * file; only Play now goes on. Set as the playhead enters the Up Next window and
+ * kept through a touch there, so that reaching for Watch credits does not start
+ * the countdown under the finger. */
+const AUTO_ROLLS = 2;
+let autoRolls = 0;
+let stillWatching = $state(false);
 /** @type {string | null} */
 let homeReturn = null;  // focus key on Home to exit to, when playback started there (play())
 /** @type {string | null} */
@@ -972,6 +982,10 @@ function bindVideoEvents() {
     if (un) {
       // Seeking back out of the credits re-arms a dismissed card.
       if (P.upNextOff && t < un.at - 1) P.upNextOff = false;
+      if (__PHONE__) {
+        if (t < un.at - 1) stillWatching = false;
+        else if (t >= un.at && autoRolls >= AUTO_ROLLS) stillWatching = true;
+      }
       // Landing inside the credits (a resume point there, or a seek into them)
       // gives the card its full countdown from that point instead of rolling on
       // at once — the user chose to be here. Crossing in by playing is unchanged.
@@ -987,9 +1001,11 @@ function bindVideoEvents() {
       }
       // The countdown ran out: roll on. (Without credits data `go` is the end of
       // the file, and onended below does this instead.) Settings can turn the
-      // roll off: the card then just waits for OK or Back.
-      if (SET.autoplayNext && !P.upNextOff && !P.panel && t >= un.go && un.go < P.dur - 0.5) {
-        playNext();
+      // roll off, and a held card ("Still watching?") stops it: the card then
+      // just waits for OK or Back.
+      if (!(__PHONE__ && stillWatching) && SET.autoplayNext && !P.upNextOff && !P.panel && t >= un.go && un.go < P.dur - 0.5) {
+        if (__PHONE__) autoNext();
+        else playNext();
         return;
       }
     }
@@ -1019,8 +1035,8 @@ function bindVideoEvents() {
     // A dismissed card means "let me watch the credits", not "stop the binge
     // for good" — but at the very end there is nothing left to watch, and
     // landing back on the series page is the honest answer to having said no.
-    // With autoplay off the card stays up on the last frame until OK (play it)
-    // or Back (dismissUpNext, which then exits since nothing is left).
+    // With autoplay off, or a held card, it stays up on the last frame until OK
+    // (play it) or Back (dismissUpNext, which then exits since nothing is left).
     // A pending stream "ends" wherever the server gave up on it — reel-api
     // closes it after ~2 min without download progress, or the grab was removed
     // — which used to drop the user back on the pending page mid-film with no
@@ -1039,7 +1055,8 @@ function bindVideoEvents() {
       }
     }
     if (P.next && !P.upNextOff) {
-      if (SET.autoplayNext) playNext();
+      if (__PHONE__ && SET.autoplayNext && !stillWatching) autoNext();
+      else if (!__PHONE__ && SET.autoplayNext) playNext();
       else {
         P.pos = seekDur();
         P.dur = seekDur();
@@ -1907,6 +1924,25 @@ export function dismissUpNext() {
   if (video && video.ended) exitPlayer();
 }
 
+/* phone and web: somebody is there (a touch, a key, the pointer, a lock-screen
+ * control). The count of untouched episodes starts over; a card that already
+ * holds keeps holding. */
+export function playerTouched() {
+  autoRolls = 0;
+}
+
+/* phone and web, reactive: the Up Next card is holding instead of counting down. */
+export function upNextHeld() {
+  return stillWatching;
+}
+
+/* phone and web: the countdown's own roll-on, counted. */
+function autoNext() {
+  const n = autoRolls;
+  playNext();
+  autoRolls = n + 1;
+}
+
 /* Stop this episode (reported as finished) and start the next one without
  * leaving the player. On a failed load, fall back to the normal exit.
  * `manual === true` is the OSD's Next episode button, pressed at any point:
@@ -1935,6 +1971,10 @@ export function playNext(manual) {
   P.chapters = [];
   cancelScrub();
   P.upNextOff = false;
+  if (__PHONE__) {
+    autoRolls = 0;   // Play now and the Next button are a touch; autoNext() counts its own
+    stillWatching = false;
+  }
   P.osdShown = false;
   P.pos = 0;
   P.spinner = true;
@@ -2035,6 +2075,10 @@ export function exitPlayer() {
   P.error = null;
   startGen++;   // a start still waiting on loadedmetadata/playing must stay quiet
   introReq++;
+  if (__PHONE__) {
+    autoRolls = 0;
+    stillWatching = false;
+  }
   if (P.trailer) {
     endTrailer();
     return;

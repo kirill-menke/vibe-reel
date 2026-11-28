@@ -15,7 +15,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import path from 'node:path';
 import { startPlayer, warmPlayer } from '../helpers/player.js';
-import { movie, episode, source, video as vstream, audio, sub, playbackInfo } from '../helpers/media.js';
+import { movie, episode, segment, source, video as vstream, audio, sub, playbackInfo } from '../helpers/media.js';
 
 const H = vi.hoisted(() => {
   const H = { feeds: [], loaded: false, managed: false };
@@ -393,5 +393,78 @@ describe('an episode rolls on through a new feed', () => {
     expect(H.feeds[0].stop).toHaveBeenCalled();
     expect(H.feeds[1].opts.url).toBe('http://jf.test/videos/ep2/main.m3u8?PlaySessionId=ps-n');
     expect(stopped(h)).toContain('ps-1');
+  });
+});
+
+/* "Still watching?" (docs/web/ARCHITECTURE.md): the same hold as on the phone,
+ * with a key or the pointer as playerTouched(). */
+describe('Up Next holds after two roll-ons nobody touched', () => {
+  beforeAll(warmPlayer, 120000);
+
+  const at = (h, t) => {
+    h.video.setTime(t);
+    h.video.emit('timeupdate');
+  };
+  /** the running episode's countdown (credits at 2500 s, go at 2510 s) runs out; the next one reaches 'playing' */
+  async function rollOn(h, n) {
+    at(h, 2500);
+    expect(h.player.upNextHeld()).toBe(false);
+    at(h, 2510);
+    await vi.waitFor(() => expect(H.feeds).toHaveLength(n), { timeout: 5000, interval: 5 });
+    await vi.waitFor(() => expect(h.video.src).toBe('blob:jf-' + n), { timeout: 5000, interval: 5 });
+    h.video.setDuration(2700);
+    h.video.setReadyState(1);
+    h.video.emit('loadedmetadata');
+    await h.settle();
+    h.video.setReadyState(4);
+    await h.settle();
+    await vi.waitFor(() => expect(h.P.next).toBeTruthy(), { timeout: 5000, interval: 5 });
+  }
+  async function season() {
+    const eps = [1, 2, 3, 4, 5].map((n) => episode({ Id: 'ep' + n, IndexNumber: n }));
+    const h = await startWeb({
+      item: eps[0],
+      duration: 2700,
+      segments: [segment('Outro', 2500, 2690)],
+      routes: (net) => {
+        net.on('GET', '/Shows/series-1/Episodes', (r) => {
+          const i = eps.findIndex((e) => e.Id === new URLSearchParams(r.query).get('StartItemId'));
+          return { Items: eps.slice(i, i + 2) };
+        });
+        for (const e of eps.slice(1)) {
+          net.on('GET', '/Items/' + e.Id, e);
+          net.on('GET', '/MediaSegments/' + e.Id, { Items: [segment('Outro', 2500, 2690)] });
+          net.on('GET', (r) => r.path === '/Items' && new URLSearchParams(r.query).get('Ids') === e.Id, { Items: [{ Id: e.Id }], TotalRecordCount: 1 });
+          net.on('POST', '/Items/' + e.Id + '/PlaybackInfo', playbackInfo({ ...e.MediaSources[0], SupportsDirectPlay: false, TranscodingUrl: '/videos/' + e.Id + '/master.m3u8?PlaySessionId=ps-' + e.Id }, { PlaySessionId: 'ps-' + e.Id }));
+        }
+      }
+    });
+    await vi.waitFor(() => expect(h.P.next).toBeTruthy(), { timeout: 5000, interval: 5 });
+    return h;
+  }
+
+  it('the third episode’s card waits at the go and at the end; a key or the pointer before it lets it roll', async () => {
+    const h = await season();
+    await rollOn(h, 2);
+    await rollOn(h, 3);
+    at(h, 2500);
+    expect(h.player.upNextHeld()).toBe(true);
+    at(h, 2510);
+    h.video.setTime(2700);
+    h.video.emit('ended');
+    await h.settle();
+    expect(H.feeds).toHaveLength(3);
+    expect(h.S.screen).toBe('player');
+    expect(h.player.upNextVisible()).toBe(true);
+    h.player.playNext();   // Play now
+    expect(h.player.upNextHeld()).toBe(false);
+    await vi.waitFor(() => expect(H.feeds).toHaveLength(4), { timeout: 5000, interval: 5 });
+
+    const g = await season();
+    H.feeds = [H.feeds.at(-1)];   // g's first feed
+    await rollOn(g, 2);
+    await rollOn(g, 3);
+    g.player.playerTouched();
+    await rollOn(g, 4);
   });
 });

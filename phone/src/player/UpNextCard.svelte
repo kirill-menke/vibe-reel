@@ -3,7 +3,9 @@
    * file, with the engine's countdown ring (10 s, or 20 s without a marker).
    * Play now rolls on at once; Watch credits dismisses the card for this pass
    * (seeking back before the credits re-arms it — engine rules). With Settings'
-   * autoplay off there is no countdown: the card waits for a choice.
+   * autoplay off there is no countdown: the card waits for a choice. So it does
+   * after two episodes that rolled on with nobody touching the player
+   * (upNextHeld()), asking "Still watching?".
    *   inline  portrait: sits in the info column instead of over the video */
   import { fade, fly } from 'svelte/transition';
   import Icon from '$p/components/Icon.svelte';
@@ -12,7 +14,7 @@
   import { imgUrl } from '$lib/api.js';
   import { fmtRuntime } from '$lib/format.js';
   import { SET } from '$lib/settings.svelte.js';
-  import { P, upNextLeft, playNext, dismissUpNext } from '$lib/player.svelte.js';
+  import { P, upNextLeft, upNextHeld, playNext, dismissUpNext } from '$lib/player.svelte.js';
 
   /** @type {{ inline?: boolean }} */
   let { inline = false } = $props();
@@ -21,11 +23,13 @@
   const left = $derived(upNextLeft());
   const total = $derived(P.credits && P.credits.start < P.dur - 2 ? 10 : 20);
   const img = $derived(n ? imgUrl(n, 'Primary', { w: 320 }) || imgUrl(n, 'Thumb', { w: 320 }) : null);
-  const counting = $derived(SET.autoplayNext && !P.paused && left > 0);
+  const held = $derived(upNextHeld());
+  const auto = $derived(SET.autoplayNext && !held);
+  const counting = $derived(auto && !P.paused && left > 0);
   /* The ring follows the playhead, not `counting`: a pause freezes it where it
    * is instead of unwinding it (player.css sweeps it linearly over each 1 s
    * tick, PLY-11). */
-  const ringP = $derived(SET.autoplayNext ? Math.min(1, Math.max(0, 1 - left / total)) : 0);
+  const ringP = $derived(auto ? Math.min(1, Math.max(0, 1 - left / total)) : 0);
   /* Landscape: slides in from the right edge it sits on; portrait (inline in
    * the info column): a fade in, and out at once (its {:else} episode row
    * takes the same slot). |global — the card is mounted by Player's {#if}. */
@@ -55,7 +59,7 @@
       </span>
     </button>
     <div class="upnext__main">
-      <p class="upnext__eyebrow">{counting ? 'Up next in ' + left + ' s' : 'Up next'}</p>
+      <p class="upnext__eyebrow">{held ? 'Still watching?' : counting ? 'Up next in ' + left + ' s' : 'Up next'}</p>
       <p class="upnext__title">{title}</p>
       {#if sub}<p class="upnext__sub">{sub}</p>{/if}
     </div>
