@@ -1,7 +1,8 @@
 /* Desktop web client: the browser tab says when a requested title is ready
  * (web/src/lib/urlsync.svelte.js readyTitle, web/src/App.svelte's polling).
  * Someone who asked for a title waits in another tab; the tab strip is the
- * one place the app is still visible there. With a download in flight the
+ * one place the app is still visible there. With a download in flight, or
+ * a title asked for a moment ago whose download has not shown yet, the
  * activity poll goes on while the tab is in the background, at the slow
  * rate; once the title is in Jellyfin the tab reads "Ready: <title> ·
  * VibeReel" until the tab is looked at, then names the page again (the
@@ -12,7 +13,7 @@
  * it is off while the tab is hidden.
  * UI-agnostic: document.title, the bell's aria-label, requests. */
 import { test, assert } from '../lib/runner.mjs';
-import { landImport } from '../lib/world.mjs';
+import { addPending, landImport } from '../lib/world.mjs';
 import { sleep } from '../lib/page.mjs';
 import { until } from '../lib/player.mjs';
 import { setHidden } from '../lib/phone.mjs';
@@ -58,6 +59,36 @@ test('web ready tab: a download that lands while the tab is in the background re
   await clickOn(page, BELL_BTN, /Notifications/, { scope: 'doc' });
   await dialogUp(page, 'Notifications');
   assert.equal(await title(page), 'Movies · VibeReel');
+});
+
+test('web ready tab: a title added just before the tab is left, its download not in the feed yet, still renames the tab when it lands', { app: 'web', timeout: 300000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  // the indexers are still being searched when the tab is left: the fake puts a
+  // grab into the feed with the add itself, so that one is held back
+  w.ml.activity = Object.assign([], { push: () => 0 });
+  const target = w.ml.lookup('movie', '900008');
+  assert(target && !target.added, 'a catalog title that is not in the library');
+
+  await bootWeb(t, { path: '/lookup/movie/900008' });
+  await waitRoute(page, 'lookup', { path: '/lookup/movie/900008' });
+  await until(() => activityGets(srv) > 0, 'the first activity answer', 10000);
+  await clickOn(page, 'button', /^Add to library$/);
+  await until(() => srv.requests({ origin: 'ml', method: 'POST', path: '/api/library' })[0]?.status === 202, 'POST /api/library', 8000);
+  assert.equal(w.ml.activity.length, 0, 'no grab in the feed yet');
+  await hide(page, true);
+  await sleep(1500); // a request sent while the tab was still in view has been answered
+
+  // the download starts: only a request from the hidden tab can find it
+  w.ml.activity = [];
+  const grab = addPending(w, { type: 'movie', media_id: '900008' });
+  await page.waitFor(() => Object.values(JSON.parse(localStorage.getItem('reel.landedFeed') || '{}')).some((f) => f?.snap && Object.keys(f.snap).includes('movie:900008')), { what: 'the hidden tab has seen the download', timeout: 90000 });
+  landImport(w, grab);
+  // a minute after it was hidden Chrome wakes the tab's timers once a minute:
+  // the request that misses the grab and the library check each wait for one
+  await page.waitFor(() => document.title.startsWith('Ready: '), { what: 'the tab says Ready', timeout: 180000 });
+  assert.equal(await title(page), 'Ready: ' + target.title + ' · VibeReel');
+  await hide(page, false);
 });
 
 test('web ready tab: with nothing downloading a background tab asks for nothing', { app: 'web', timeout: 90000 }, async (t) => {

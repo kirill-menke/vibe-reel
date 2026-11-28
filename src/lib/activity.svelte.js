@@ -101,14 +101,22 @@ function moving() {
   return act.items.some((i) => i.status === 'downloading' && i.download_speed > 0);
 }
 
+/* Web, the tab in the background (web/src/App.svelte leaves the timer running
+ * there): it asks only while a grab is in flight, or within ASKED_FOR of
+ * boostActivity(): a title the user asked for whose grab is not in the feed
+ * yet when the tab is left (the indexers are still being searched). The tab's
+ * title can then say "Ready". A browser wakes a background tab's timers about
+ * once a minute, so the window has to span several of those. */
+const ASKED_FOR = 10 * 60 * 1000;
+
 function tick() {
+  if (__PHONE__ && __WEB__ && document.hidden && !grabbing() && Date.now() >= boostUntil - BOOST_FOR + ASKED_FOR) return;
   const idle = Date.now() - lastInput;
   if (idle > IDLE_AFTER) {
     const every = idle > LONG_IDLE ? LONG_PERIOD : IDLE_PERIOD;
     if (Date.now() - lastTry < every - 500) return;
   } else if (__PHONE__ && __WEB__ && document.hidden) {
-    // web: a tab in the background keeps polling while a grab is in flight
-    // (web/src/App.svelte), so its title can say "Ready"; nobody watches the %
+    // nobody watches the % in a background tab
     if (Date.now() - lastTry < SLOW_PERIOD - 500) return;
   } else if (__PHONE__ && !moving()) {
     if (Date.now() - lastTry < SLOW_PERIOD - 500) return;
@@ -196,8 +204,8 @@ const ACTIVE = new Set(['queued', 'downloading', 'importing', 'paused', 'warning
 /** Lower = more active; 'completed' (and anything unknown) ranks 9. @type {Partial<Record<Reel.ActivityStatus, number>>} */
 const RANK = { downloading: 0, importing: 1, queued: 2, warning: 3, paused: 4 };
 
-/** Something is still on its way (reactive: reads act.items). @returns {boolean} */
-export function grabbing() {
+/** Something is still on its way. @returns {boolean} */
+function grabbing() {
   return act.items.some((i) => ACTIVE.has(i.status));
 }
 

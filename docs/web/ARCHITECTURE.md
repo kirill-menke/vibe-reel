@@ -132,12 +132,15 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   the background, until it is looked at (`visibilitychange` to visible) or the bell is
   opened. An entry that landed in a visible tab, or one loaded from storage at boot,
   never renames it; the bell's badge carries those. For a landing to be noticed in the
-  background, `App.svelte` keeps the activity poll running while the tab is hidden as long
-  as a grab is in flight (`grabbing()`): the background poll starts only when a grab is in
-  the feed at the moment the tab is hidden, and ends with the last one. A hidden tab polls
-  every 30 s (`tick()` in `src/lib/activity.svelte.js`, a `__WEB__` branch) and the landed
-  check runs hidden too. With nothing in flight, and for the news feed, a hidden tab asks
-  for nothing.
+  background, `App.svelte` leaves the activity timer running while the tab is hidden
+  (stopped only under the player or Login), and `tick()` in `src/lib/activity.svelte.js`
+  (`__WEB__` branches) decides: a hidden tab polls every 30 s while a grab is in the feed,
+  and for 10 min (`ASKED_FOR`) after the user asked for a title (`boostActivity()`: an
+  Add, a Get, a cancel), whose grab may not be in the feed yet when the tab is left; the
+  landed check runs hidden too. A minute after the tab was hidden Chrome wakes its timers
+  only once a minute, so the polls and the landed check each come up to a minute late
+  (seen in e2e `8f-web-ready-tab`). With nothing in flight and nothing just asked for, and
+  for the news feed, a hidden tab asks for nothing.
 - `lib/newtab.js` gives the page-opening elements a link's gestures: Ctrl+click (⌘+click
   on a Mac), a middle click and Ctrl/⌘+Enter open the page in a new tab; the current
   page, its scroll position and its focus stay. Matched: `.tile[role=link]`, `.cast`,
