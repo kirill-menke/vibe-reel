@@ -377,6 +377,10 @@ semantics:
   entry's `line`; an entry without `seriesId` joins the section of the show's name, one
   without any show name the section "Episodes".
   `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
+- Search's results return to their top when a keystroke changes the query (`Search.svelte`
+  `onInput`, which sets `focusY` with it so the jump is not read as a scroll that puts the
+  keyboard away), never when an answer lands: the titles to add arriving, or Enter on the query
+  already shown, leave the scroll position alone. `e2e/scenarios/54-phone-search.test.mjs`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

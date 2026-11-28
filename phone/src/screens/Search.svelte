@@ -57,12 +57,21 @@
   let seq = 0;
   /** @type {AbortController | null} */
   let ctl = null;
+  let topFor = ''; // the query the results last returned to their top for
 
+  /* A keystroke that changes the query returns the results to their top; an
+   * answer for the query on screen (the titles to add, Enter, Try again)
+   * moves nothing, so what the user scrolled to stays under the eye. */
   function onInput() {
     clearTimeout(timer);
     if (q.length < 2) {
       stop();
       return;
+    }
+    if (q !== topFor) {
+      topFor = q;
+      // focusY with it: the jump is not a scroll that puts the keyboard away
+      if (el) el.scrollTop = focusY = 0;
     }
     timer = setTimeout(run, 350);
   }
@@ -75,6 +84,7 @@
     searched = '';
     error = '';
     loading = false;
+    topFor = '';
   }
 
   function loadIndex() {
@@ -122,7 +132,6 @@
     results = r;
     searched = query;
     loading = false;
-    if (el) el.scrollTop = 0;
   }
 
   /** @param {SubmitEvent} e */
@@ -164,10 +173,10 @@
     if (!scrollBlur && !term) morph(() => (engaged = false));
   }
 
-/* scrolling the results puts the keyboard away, as iOS search does — search
- * mode stays (UISearchController keeps Cancel up), so nothing jumps under
- * the finger. A desktop has no keyboard to put away: there the cursor stays
- * in the pinned field and typing goes on refining the query */
+  /* scrolling the results puts the keyboard away, as iOS search does — search
+   * mode stays (UISearchController keeps Cancel up), so nothing jumps under
+   * the finger. A desktop has no keyboard to put away: there the cursor stays
+   * in the pinned field and typing goes on refining the query */
   let focusY = 0; // scrollTop at focus: the scroll-blur reference
   let backY = 0; // scrollTop before search mode: Cancel returns there
   let scrollBlur = false;

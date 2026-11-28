@@ -10,7 +10,7 @@
  *    poll moves it. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootPhone, topRoute, openTab } from '../lib/phone.mjs';
-import { holds } from '../lib/page.mjs';
+import { holds, sleep } from '../lib/page.mjs';
 import { until } from '../lib/player.mjs';
 
 /* the top visible route element's key and the first match of css inside it */
@@ -77,6 +77,53 @@ test('phone search: typing looks up tv + movie; a new title opens LookupDetail; 
   // nothing left the phone origin for any of it
   const phoneHost = new URL(srv.urls.phone).host;
   assert.deepEqual(srv.log.filter((e) => !e.path.startsWith('/__fixture/') && e.host !== phoneHost).map((e) => e.path), [], 'one origin');
+});
+
+test('phone search: an answer leaves the scrolled results where they are; a keystroke that changes the query returns them to the top and keeps the keyboard', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const INPUT = '.search__input';
+  const state = () => page.eval((sel) => {
+    const main = [...document.querySelectorAll('main.srch')].find((e) => e.checkVisibility());
+    return { y: main.scrollTop, focus: document.activeElement?.matches(sel) || false };
+  }, INPUT);
+  const answered = (what) => page.waitFor(() => {
+    const main = [...document.querySelectorAll('main.srch')].find((e) => e.checkVisibility());
+    return main?.querySelector('.srch__grid')?.getAttribute('aria-busy') === 'false';
+  }, { what, timeout: 8000 });
+  const focusField = async () => {
+    await page.tapSel(INPUT);
+    await page.waitFor((sel) => document.activeElement?.matches(sel), { what: 'search input focused' }, INPUT);
+  };
+  await bootPhone(t);
+  await openTab(page, 'Search');
+  await focusField();
+  await page.type('harbor');
+  await until(() => lookups(srv).filter((q) => q.q === 'harbor').length >= 2, 'lookups for "harbor"', 8000);
+  await answered('the answer for "harbor" is on screen');
+
+  // a finger scrolls the results: the keyboard goes away, the page stays in search mode
+  await page.swipe(196, 620, 196, 320);
+  await page.waitFor(() => [...document.querySelectorAll('main.srch')].find((e) => e.checkVisibility())?.scrollTop > 24, { what: 'the results scrolled by more than 24 px', timeout: 8000 });
+  await sleep(600); // the glide ends
+  assert.equal((await state()).focus, false, 'scrolling put the keyboard away');
+
+  // Search on the keyboard looks the same query up again: the answer moves nothing
+  await focusField();
+  const y = (await state()).y;
+  assert(y > 24, 'still scrolled with the field focused: ' + y);
+  const before = lookups(srv).length;
+  await page.key('Enter');
+  await until(() => lookups(srv).length >= before + 2, 'a further lookup per kind after Enter', 8000);
+  await answered('the second answer is on screen');
+  await sleep(300);
+  assert.equal((await state()).y, y, 'the answer left the results where they were');
+
+  // typing on from the scrolled page: back to the top, and the field keeps the focus
+  await focusField();
+  await page.type(' l');
+  assert.deepEqual(await state(), { y: 0, focus: true }, 'the changed query starts at the top');
+  await sleep(400);
+  assert.deepEqual(await state(), { y: 0, focus: true }, 'the jump to the top did not put the keyboard away');
 });
 
 test('phone search: chart cards open the Chart screen with ranks; a downloading title opens PendingDetail with live % that follows the feed', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {

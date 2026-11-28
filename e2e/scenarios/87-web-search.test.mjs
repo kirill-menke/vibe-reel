@@ -3,10 +3,13 @@
  * the charts sit under it whether the field has the focus or not: arriving
  * from the navigation, Esc, a click into the field and Tab move nothing, and
  * a card clicked while the field has the focus opens. Scrolling the results
- * leaves the cursor in the field, so typing goes on.
+ * leaves the cursor in the field, so typing goes on. The results keep their
+ * scroll position when an answer lands and return to their top when a
+ * keystroke changes the query.
  * UI-agnostic: the search input, the first chart button, their positions. */
 import { test, assert } from '../lib/runner.mjs';
 import { sleep } from '../lib/page.mjs';
+import { until } from '../lib/player.mjs';
 import { bootWeb, waitRoute, openSection, clickOn, webKey } from '../lib/web.mjs';
 
 const FIELD = 'input[type="search"]';
@@ -72,15 +75,16 @@ test('web search: the field and the charts stay where they are when the field ta
   await waitRoute(page, 'chart', { h1: /Top/, path: /^\/search\/chart\// });
 });
 
-test('web search: the cursor stays in the field while the results scroll, and typing goes on', { app: 'web' }, async (t) => {
-  const { page } = t;
+test('web search: the cursor stays in the field while the results scroll, an answer leaves them where they are, and typing returns them to the top', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  const lookups = () => srv.requests({ origin: 'ml', path: '/api/lookup' }).length;
   await bootWeb(t);
   await waitRoute(page, 'home');
   await openSection(page, 'Search');
   await waitRoute(page, 'search', { h1: 'Search', path: '/search' });
   await page.waitFor((sel) => document.activeElement?.matches(sel), { what: 'the field has the focus' }, FIELD);
 
-  // the indexers' answer too: it returns the results to their top
+  // the results are complete before the wheel: library matches and titles to add
   await page.chars('harbor');
   await page.waitFor(() => {
     const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
@@ -108,8 +112,17 @@ test('web search: the cursor stays in the field while the results scroll, and ty
   }, FIELD);
   assert.deepEqual(await field(), { focus: true, value: 'harbor', visible: true }, 'the pinned field kept the cursor');
 
-  // the next keystroke refines the query
+  // Enter looks the same query up again: the answer lands on a scrolled page and moves nothing
+  const before = lookups();
+  await webKey(page, 'Enter');
+  await until(() => lookups() >= before + 2, 'a further lookup per kind after Enter', 8000);
+  await sleep(SETTLE);
+  assert.equal(await scrolled(), y, 'the answer left the results where they were');
+  assert.deepEqual(await field(), { focus: true, value: 'harbor', visible: true }, 'Enter kept the cursor in the field');
+
+  // the next keystroke refines the query, and a changed query starts at the top
   await page.chars(' l');
   assert.deepEqual(await field(), { focus: true, value: 'harbor l', visible: true }, 'typing reached the field');
+  assert.equal(await scrolled(), 0, 'the changed query returned the results to their top');
   await page.waitFor(() => /[?&]q=harbor(\+|%20)l/.test(location.search), { what: 'the address follows the longer query', timeout: 10000 });
 });

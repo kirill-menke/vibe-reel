@@ -298,8 +298,10 @@ is not wired on the web): a click of any length stays a click.
   (the phone's search mode and its `morph()` animation don't run). No iOS Cancel; Esc
   clears the query, or on an empty field hands focus to the page; Enter keeps the cursor
   in the field, and so does scrolling the results (the phone's scroll-blur, which puts
-  the keyboard away, is behind `!__WEB__`). `e2e/scenarios/87-web-search.test.mjs` holds
-  the positions and the focus.
+  the keyboard away, is behind `!__WEB__`). The results return to their top when a
+  keystroke changes the query (`onInput`), not when an answer lands: the titles to add
+  arriving, or Enter on the query already shown, leave the scroll position alone.
+  `e2e/scenarios/87-web-search.test.mjs` holds the positions, the focus and the scroll.
 
 ## Home hero (`styles/home.css`, `lib/heromore.js`)
 
