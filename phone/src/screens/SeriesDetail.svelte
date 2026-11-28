@@ -447,16 +447,20 @@
     seriesUd = null;
   });
 
-  /* Per surface, the other build's branch folds away. Web: the episode Resume
-   * starts, from its beginning; the label names it, so it never reads as
-   * starting the show over. Phone: Download, what is left to watch of the
-   * shown season, saved in one go (lib/seasonsave.js) */
+  /* Per surface, the other build's branch folds away. Both restart the episode
+   * Resume starts, from its beginning; the label names it, so it never reads
+   * as starting the show over (the phone's caption is short: the season is
+   * on the Resume button above). Phone: then Download, what is left to watch
+   * of the shown season, saved in one go (lib/seasonsave.js) */
   const actions = $derived([
     trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: series.Name, art: bg }) },
     { id: 'watched', icon: 'check-circle', label: !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu },
     ...(__WEB__
       ? [nextResume && { id: 'restart', icon: 'restart', label: 'Restart ' + seLabel(next), onclick: () => startOver(next) }]
-      : [offlineSupported() && seasonAction(eps)])
+      : [
+          nextResume && { id: 'restart', icon: 'restart', label: 'Restart E' + (next.IndexNumber ?? 0), onclick: () => startOver(next) },
+          offlineSupported() && seasonAction(eps)
+        ])
   ]);
 
   /* ------------------------------------------------------------- pills */

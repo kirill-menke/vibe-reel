@@ -420,7 +420,8 @@ is not wired on the web): a click of any length stays a click.
 - A show's action row on the web ends in "Restart S1 · E3" while the episode Resume would
   continue is in progress (the web branch of SeriesDetail's `actions`): it plays that episode
   from 0 and names it, because a bare "From start" read like starting the show over. The
-  phone's row has none. Any episode in progress is also started over from its row's menu,
+  phone's row has the same action under the shorter caption "Restart E3", before Download
+  (the phone branch). Any episode in progress is also started over from its row's menu,
   "Play from beginning" (`e2e/scenarios/88-web-restart.test.mjs`, on the phone a long press:
   `5d-phone-restart.test.mjs`). A movie's page keeps its From start.
 - A running show whose every episode is watched says above its title when the next one

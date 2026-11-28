@@ -389,9 +389,16 @@ semantics:
   added to `LIST_FIELDS`: Jellyfin always returns `RunTimeTicks` and `CommunityRating`.
   `test/phone/sortsub.test.js`, `e2e/scenarios/5h-phone-sort-caption.test.mjs` (also that
   both captions fit their line at +24 % text on a 375 pt screen).
+- A show page's action row has "Restart E3" on the phone while the episode Resume would
+  continue is in progress (`nextResume`; the phone branch of `screens/SeriesDetail.svelte`
+  `actions`, between the watched action and Download): a tap plays that episode from 0
+  (`startOver(next)`). The caption names the episode, because a bare "From start" read like
+  starting the show over, and leaves the season to the Resume button above it, so four
+  captions fit one line at 375 pt (at +24 % text it wraps to "Restart / E3"). The web's own
+  branch says "Restart S1 · E3". `e2e/scenarios/5d-phone-restart.test.mjs`.
 - A show page's action row has Download on the phone (`lib/seasonsave.js` `seasonAction(eps)`,
-  added by `screens/SeriesDetail.svelte` inside `...(__WEB__ ? [] : […])`, so the web bundle
-  has neither the action nor the module). A tap saves what is left to watch of the shown
+  added by `screens/SeriesDetail.svelte` in the phone branch of `...(__WEB__ ? […] : […])`, so
+  the web bundle has neither the action nor the module). A tap saves what is left to watch of the shown
   season: its unwatched episodes (all of them when the whole season is watched) that are not
   saved or on their way on this iPhone; a failed copy counts as not saved. It opens the
   Download sheet with `{ items }`: the sheet names the set ("Show · Season 1 · 6 episodes
