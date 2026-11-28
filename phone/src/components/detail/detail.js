@@ -283,10 +283,16 @@ export function nextAiring(episodes, today) {
   return best;
 }
 
+/* The day an episode airs, as read in a sentence: "3 Dec 2026", "today" on the day */
+/** @param {string} day 'YYYY-MM-DD' @param {string} today @returns {string} */
+export function airDay(day, today) {
+  return day === today ? 'today' : fmtDate(day);
+}
+
 /* Its row's status line: "Airs 3 Dec 2026", "Airs today" on the day */
 /** @param {string} day 'YYYY-MM-DD' @param {string} today @returns {string} */
 export function airsLine(day, today) {
-  return day === today ? 'Airs today' : 'Airs ' + fmtDate(day);
+  return 'Airs ' + airDay(day, today);
 }
 
 /* The status button: { pct: '43%' | '', rate: '7.4 MB/s', eta: '1 h 12 min left',

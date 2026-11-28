@@ -1,8 +1,9 @@
-/* phone/src/components/detail/detail.js nextAiring() / airsLine() / localDay():
- * the one dimmed row that closes a season's list on a show's page, the next
- * episode that has not aired yet with its date ("Airs 3 Dec 2026"). */
+/* phone/src/components/detail/detail.js nextAiring() / airDay() / airsLine() /
+ * localDay(): the one dimmed row that closes a season's list on a show's page,
+ * the next episode that has not aired yet with its date ("Airs 3 Dec 2026"),
+ * and the day as the web's head says it ("Next episode airs 3 Dec 2026"). */
 import { describe, it, expect } from 'vitest';
-import { nextAiring, airsLine, localDay } from '../../phone/src/components/detail/detail.js';
+import { nextAiring, airDay, airsLine, localDay } from '../../phone/src/components/detail/detail.js';
 
 /** @param {number | null} season @param {number | null} episode @param {string | null} air_date @returns {Reel.EpisodeMetadata} */
 const ep = (season, episode, air_date, has_file = false) => ({ season, episode, title: 'S' + season + 'E' + episode, overview: '', air_date, still: null, has_file });
@@ -42,10 +43,16 @@ describe('nextAiring', () => {
   });
 });
 
-describe('airsLine / localDay', () => {
+describe('airDay / airsLine / localDay', () => {
   it('says the date, or today on the day', () => {
     expect(airsLine('2026-12-03', TODAY)).toBe('Airs 3 Dec 2026');
     expect(airsLine(TODAY, TODAY)).toBe('Airs today');
+  });
+
+  it('airDay is the day alone, for a sentence of its own', () => {
+    expect(airDay('2026-12-03', TODAY)).toBe('3 Dec 2026');
+    expect(airDay('2027-01-01', TODAY)).toBe('1 Jan 2027');
+    expect(airDay(TODAY, TODAY)).toBe('today');
   });
 
   it('localDay is the local calendar day, zero-padded', () => {

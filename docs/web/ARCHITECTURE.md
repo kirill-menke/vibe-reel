@@ -323,14 +323,14 @@ is not wired on the web): a click of any length stays a click.
   has no progress bar, the caption "S1 · E4 · 45m" and the same menu, whose "Remove from
   Continue Watching" hides it until the show's next episode is another one
   (`hideFromHome('nextup')`).
-- With nothing in progress the hero is the first next episode (slide kind `next`, made only
-  inside `__PHONE__ && __WEB__`): /Shows/NextUp puts the show watched last first. Eyebrow
+- With nothing in progress the hero is the first next episode (slide kind `next`, made in
+  both bundles): /Shows/NextUp puts the show watched last first. Eyebrow
   "Next episode", the show's name, the episode's name, "S1 · E4 · 45 min" in the
   `.hero__progress` row without a bar, Play (the `cw` path: `playFromHome`), Details and
   the ⋯ with the next episode's menu; Remove from Continue Watching or Mark as watched
   hands the hero to the following next episode. A newly added title is the hero only when
-  there is neither a title in progress nor a next episode. The phone never makes this
-  slide: its hero keeps resume, then new arrivals, and its own Next Up rail.
+  there is neither a title in progress nor a next episode. The phone makes this slide too
+  and keeps its own Next Up rail.
 - Requested titles lead Recently Added while they download: Home.svelte's `pendMovies` /
   `pendShows` (shared with the phone; computed while Home is `active` and loaded, a hidden
   Home keeps its tiles) are the activity groups no tile of that rail claims
@@ -373,6 +373,9 @@ is not wired on the web): a click of any length stays a click.
   episode, not the show. An episode in progress is started over from its row's menu,
   "Play from beginning" (`e2e/scenarios/88-web-restart.test.mjs`, on the phone a long press:
   `5d-phone-restart.test.mjs`). A movie's page keeps its From start.
+- A running show whose every episode is watched says in its head when the next one airs:
+  the meta line gains "Next episode airs 3 Dec 2026" (SeriesDetail's `airsNext`, web only;
+  not while an episode is downloading). `e2e/scenarios/8c-web-airing.test.mjs`.
 - Long titles wrap anywhere; the title column is 22ch (34ch and three lines for a long one);
   the season bar's glass sits on `.detail__pills` itself (0.94 alpha when pinned). Settings'
   pickers use Chrome's customizable select (`appearance: base-select`) for a dark menu.

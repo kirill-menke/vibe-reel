@@ -36,7 +36,7 @@
   import SeasonPills from '../components/detail/SeasonPills.svelte';
   import EpisodeRow from '../components/detail/EpisodeRow.svelte';
   import StateMessage from '../components/StateMessage.svelte';
-  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn, nextAiring, airsLine, localDay } from '../components/detail/detail.js';
+  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn, nextAiring, airsLine, airDay, localDay } from '../components/detail/detail.js';
   import { scrollPast } from '../lib/gestures.js';
   import { safeInsets, reducedMotion, DUR, EASE } from '../lib/safe.js';
   import { cfg } from '$lib/config.js';
@@ -285,8 +285,16 @@
     for (const e of meta?.episodes || []) m.set(e.season + ':' + e.episode, e);
     return m;
   });
-  /* the local day the air date is held against; renewed by every refresh */
+  /* the local day the air date is held against; renewed by every refresh and
+   * when the app or tab is looked at again (a page left open over midnight) */
   let today = $state(localDay());
+  $effect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') today = localDay();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  });
   const upcoming = $derived(nextAiring(meta?.episodes, today));
   const pendSeasons = $derived.by(() => {
     if (!pendEps.length) return [];
@@ -376,6 +384,9 @@
   const sPlayed = $derived(!!series.UserData?.Played);
   let seriesUd = $state(/** @type {Jf.UserItemData | null} */ (null));
   const seriesWatched = $derived(seriesUd ? !!seriesUd.Played : sPlayed);
+  /* web: a caught-up viewer of a running show reads in the head when the next
+   * episode airs. Not while one is downloading: that one is their next. */
+  const airsNext = $derived(__WEB__ && seriesWatched && upcoming && !pendEps.length ? 'Next episode airs ' + airDay(upcoming.air_date, today) : '');
 
   function withCtx() {
     P.detailItem = series;
@@ -652,7 +663,7 @@
     <div class="detail__head">
       <h1 class="detail__title {series.Name.length > 38 ? 'detail__title--long' : ''}">{series.Name}</h1>
       <MetaLine
-        parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '']}
+        parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '', airsNext]}
         rating={series.CommunityRating}
         cert={series.OfficialRating}
       />

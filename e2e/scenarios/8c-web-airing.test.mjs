@@ -5,11 +5,13 @@
  * /api/metadata/tv/<tvdb>). The row is not a control: no click, no Tab stop,
  * no ⋯. Episodes that aired and are missing are not listed, other seasons
  * do not get the row, and an ended show's page never asks for the metadata.
+ * Whoever has watched every episode of the running show also reads the date
+ * in the page's head, "Next episode airs <date>", on the first screen.
  * The seed has no unaired episode: the case is set up in the world (the
  * fake dates episode i of season index k at now − (400 − 100k − 7i) days).
  * UI-agnostic: the tablist's roles, the rows' text and attributes, requests. */
 import { test, assert } from '../lib/runner.mjs';
-import { series } from '../lib/world.mjs';
+import { series, setPlayed } from '../lib/world.mjs';
 import { sleep } from '../lib/page.mjs';
 import { until } from '../lib/player.mjs';
 import { bootWeb, waitRoute, clickOn } from '../lib/web.mjs';
@@ -36,6 +38,11 @@ const selectSeason = async (page, name) => {
 };
 /* the episode list's request alone (…/trailer is the Trailer button's) */
 const metaRequests = (srv, tvdb) => srv.requests({ origin: 'ml' }).filter((e) => e.path === '/api/metadata/tv/' + tvdb);
+/* the meta line under the visible page's title, as one string */
+const headMeta = (page) => page.eval(() => {
+  const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+  return (route?.querySelector('h1')?.parentElement?.querySelector('.meta')?.innerText || '').replace(/\s+/g, ' ').trim();
+});
 
 test('web airing: a continuing show’s current season ends with the next unaired episode, dimmed, with its air date; it is no control and other seasons do not get it', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
@@ -76,6 +83,65 @@ test('web airing: a continuing show’s current season ends with the next unaire
     const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
     return [...route.querySelectorAll('.episode')].filter((r) => r.checkVisibility()).length === n && !/Airs /.test(route.innerText);
   }, { what: 'season 1 without the row', timeout: 10000 }, s1.childIds.length);
+});
+
+test('web airing: with every episode watched the head says when the next one airs; with one left to watch it does not', { app: 'web', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const show = series(w, 'The Hollow Signal');
+  const tvdb = show.ProviderIds.Tvdb;
+  show.Status = 'Continuing';
+  w.ml.lookup('tv', tvdb).seasons[3] = 15; // S4E15 airs in 5 days
+  const airs = w.ml.date(w.now + 5 * 86_400_000);
+  const eps = show.childIds.flatMap((id) => w.items.get(id).childIds).map((id) => w.items.get(id));
+  for (const e of eps.slice(0, -1)) setPlayed(w, 'alice', e);
+
+  // one episode left: that one is what comes next for this viewer
+  await bootWeb(t, { path: '/show/' + show.Id });
+  await waitRoute(page, 'detail', { h1: show.Name });
+  await until(() => metaRequests(srv, tvdb)[0], 'the metadata request', 8000);
+  await page.waitFor(() => [...document.querySelectorAll('.episode')].some((e) => e.checkVisibility()), { what: 'the episode rows', timeout: 10000 });
+  await sleep(600);
+  const before = await headMeta(page);
+  t.log('one left: ' + before);
+  assert(/seasons?/.test(before) && !/airs/i.test(before), 'no air date in the head while an episode waits: ' + before);
+
+  // caught up: the head answers on the first screen
+  setPlayed(w, 'alice', eps.at(-1));
+  await page.reload();
+  await waitRoute(page, 'detail', { h1: show.Name });
+  const line = 'Next episode airs ' + pretty(airs);
+  await page.waitFor((line) => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    return !!route && [...route.querySelectorAll('.meta span')].some((s) => s.textContent.trim() === line);
+  }, { what: '"' + line + '" in the head', timeout: 10000 }, line);
+  const after = await headMeta(page);
+  t.log('caught up: ' + after);
+  assert.equal(after.replace(line, '').replace(/\s+/g, ' ').trim(), before, 'the line is one more part of the same meta line');
+  const box = await page.eval((line) => {
+    const s = [...document.querySelectorAll('.meta span')].find((s) => s.checkVisibility() && s.textContent.trim() === line);
+    const r = s.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, vh: innerHeight, scrollY: document.scrollingElement.scrollTop };
+  }, line);
+  assert(box.top > 0 && box.bottom < box.vh && box.scrollY === 0, 'on the first screen, without scrolling: ' + JSON.stringify(box));
+
+  // the page stays open until the day itself: back in the tab, the head says "today"
+  await page.eval((ymd) => {
+    const Real = Date;
+    const noon = new Real(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8), 12).getTime();
+    globalThis.Date = class extends Real {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(noon);
+      }
+    };
+    document.dispatchEvent(new Event('visibilitychange'));
+    return true;
+  }, airs);
+  await page.waitFor(() => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    return !!route && [...route.querySelectorAll('.meta span')].some((s) => s.textContent.trim() === 'Next episode airs today');
+  }, { what: '"Next episode airs today" once the tab is looked at again on the day', timeout: 5000 });
 });
 
 test('web airing: an ended show’s page does not ask for the episode metadata and lists only its episodes', { app: 'web', timeout: 60000 }, async (t) => {
