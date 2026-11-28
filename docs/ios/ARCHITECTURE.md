@@ -308,6 +308,9 @@ semantics:
   text, home.css). The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on
   the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
+  The Recently Added rails list library titles only: the `latest` snippet's pending tiles
+  (`pendMovies` / `pendShows`, a title on its way at the head of the rail) are the web's, and
+  both lists are always empty in the phone build.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

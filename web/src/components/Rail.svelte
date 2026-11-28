@@ -19,14 +19,23 @@
     atEnd = t.scrollLeft + t.clientWidth >= t.scrollWidth - 2;
   }
 
-  /* re-measure on scroll, on resize, and when tiles come and go */
+  /* re-measure on scroll, on resize, and when tiles come and go. A track
+   * resting at its start stays there when a tile arrives before the first one
+   * (Home: a title on its way leads Recently Added): scroll snapping would
+   * follow the old first tile and push the new one out of view. */
   $effect(() => {
     const t = track;
     if (!t) return;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(t);
-    const mo = new MutationObserver(() => requestAnimationFrame(measure));
+    const mo = new MutationObserver(() => {
+      const rest = atStart;
+      requestAnimationFrame(() => {
+        if (rest && t.scrollLeft) t.scrollLeft = 0;
+        measure();
+      });
+    });
     mo.observe(t, { childList: true });
     t.addEventListener('scroll', measure, { passive: true });
     return () => {

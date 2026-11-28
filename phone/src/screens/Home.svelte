@@ -53,14 +53,14 @@
   import { cfg } from '$lib/config.js';
   import { api, qs, imgUrl, revalidate, cached, empty, errText, itemPath, ITEM_FIELDS, pickSize } from '$lib/api.js';
   import { ticksToSec, yearOf } from '$lib/format.js';
-  import { S, openItem, openLogin, openSearch } from '$lib/nav.svelte.js';
+  import { S, openItem, openLogin, openSearch, openPending } from '$lib/nav.svelte.js';
   import { playItem, playFromHome, videoEl } from '$lib/player.svelte.js';
   import { setPlayed } from '$lib/played.js';
   import { hiddenFilter, hideFromHome } from '$lib/homehide.js';
   import { toast } from '$lib/toast.svelte.js';
   import { onReconnect } from '$lib/reconnect.js';
-  import { trending as trend, refreshTrending, lookupOpener, inLibrary, addState, addToLibrary, lookupGroup } from '$lib/lookup.svelte.js';
-  import { pendingGroups, matchGroup, tileStatus } from '$lib/activity.svelte.js';
+  import { trending as trend, refreshTrending, lookupOpener, inLibrary, addState, addToLibrary, lookupGroup, findJellyfin } from '$lib/lookup.svelte.js';
+  import { pendingGroups, matchGroup, unclaimedGroups, tileStatus } from '$lib/activity.svelte.js';
   import { posterThumb } from '$lib/medialib.js';
 
   let { params = {}, active = false } = $props();
@@ -831,6 +831,41 @@
     const dl = g.status === 'downloading' || g.status === 'importing';
     return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: tileStatus(g) };
   }
+
+  /* web: a requested title Jellyfin does not have yet leads the Recently
+   * Added rail it will land in, as it leads the Movies / Shows grid. A rail
+   * is only the 16 newest titles, so a group none of its tiles claims can
+   * still belong to an older library title (an upgrade, a new episode of a
+   * show): each such group is looked up once (`asked`; a failed lookup is
+   * asked again with the next feed) and drawn only once Jellyfin said it has
+   * no such title (`absent`). The phone's lists stay empty. */
+  /** @type {VR.ActivityGroup[]} */
+  const NO_GROUPS = [];
+  let absent = $state.raw(/** @type {Set<string>} */ (new Set())); // group keys Jellyfin does not have
+  /** @type {Set<string>} */
+  const asked = new Set();
+  const unclaimed = $derived(
+    __PHONE__ && __WEB__ && active && painted && !loading
+      ? { movie: unclaimedGroups(pendingGroups('movie'), movies), tv: unclaimedGroups(pendingGroups('tv'), shows) }
+      : null
+  );
+  const pendMovies = $derived(unclaimed ? unclaimed.movie.filter((g) => absent.has(g.key)) : NO_GROUPS);
+  const pendShows = $derived(unclaimed ? unclaimed.tv.filter((g) => absent.has(g.key)) : NO_GROUPS);
+  if (__PHONE__ && __WEB__) {
+    $effect(() => {
+      if (!unclaimed) return;
+      for (const g of [...unclaimed.movie, ...unclaimed.tv]) {
+        if (asked.has(g.key)) continue;
+        asked.add(g.key);
+        findJellyfin({ id: g.mediaId || '', type: g.type, title: g.title, year: g.year }).then(
+          (jf) => {
+            if (!jf && !dead) absent = new Set(absent).add(g.key);
+          },
+          () => asked.delete(g.key)
+        );
+      }
+    });
+  }
 </script>
 
 <main
@@ -1004,11 +1039,11 @@
       </div>
     {/if}
 
-    {#if movies.length}
-      <div class="home__rail" transition:slide={{ duration: rmOut(DUR.base), easing: easeSheet }}>{@render latest('Movies', movies)}</div>
+    {#if movies.length || pendMovies.length}
+      <div class="home__rail" transition:slide={{ duration: rmOut(DUR.base), easing: easeSheet }}>{@render latest('Movies', movies, pendMovies)}</div>
     {/if}
-    {#if shows.length}
-      <div class="home__rail" transition:slide={{ duration: rmOut(DUR.base), easing: easeSheet }}>{@render latest('Shows', shows)}</div>
+    {#if shows.length || pendShows.length}
+      <div class="home__rail" transition:slide={{ duration: rmOut(DUR.base), easing: easeSheet }}>{@render latest('Shows', shows, pendShows)}</div>
     {/if}
 
     {#if trendShows.length}
@@ -1051,8 +1086,20 @@
   {/snippet}
 </ContextMenu>
 
-{#snippet latest(/** @type {string} */ kind, /** @type {Jf.BaseItemDto[]} */ items)}
+{#snippet latest(/** @type {string} */ kind, /** @type {Jf.BaseItemDto[]} */ items, /** @type {VR.ActivityGroup[]} */ pend)}
   <Rail title="Recently Added" sub={kind}>
+    {#each pend as g (g.key)}
+      <div class="home__cell" animate:flip={{ duration: rm(DUR.push), easing: easeSheet }} in:grow out:shrink>
+        <Tile
+          title={g.title}
+          sub={g.year ? String(g.year) : ''}
+          img={posterThumb(g.poster)}
+          download={dlOf(g)}
+          label="{g.title}, {tileStatus(g)}"
+          onclick={() => openPending(g.key)}
+        />
+      </div>
+    {/each}
     {#each items as it (it.Id)}
       {@const g = libDownload(it)}
       <div class="home__cell" animate:flip={{ duration: rm(DUR.push), easing: easeSheet }} in:grow out:shrink>
