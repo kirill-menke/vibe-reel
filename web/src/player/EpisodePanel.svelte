@@ -1,10 +1,14 @@
 <script module>
-  /* The list of the episode that is playing, kept while it plays: opening the
-   * panel again shows it at once. Another episode asks again — leaving one
-   * can mark it watched. */
+  /* The lists of the episode that is playing, by season, kept while it plays:
+   * opening the panel again shows its season at once. Another episode asks
+   * again — leaving one can mark it watched. The show's seasons are kept for
+   * as long as episodes of that show play. */
   let keptFor = '';
-  /** @type {Jf.BaseItemDto[]} */
-  let kept = [];
+  /** @type {Map<string, Jf.BaseItemDto[]>} */
+  let kept = new Map();
+  let seasonsFor = '';
+  /** @type {Jf.BaseItemDto[] | null} */
+  let keptSeasons = null;
 </script>
 
 <script>
@@ -13,7 +17,11 @@
    * row per episode that has a file (IsMissing=false, so every row plays):
    * number, title and runtime, "Now playing" on the current one, "Watched" on
    * those seen. Text only — stills and synopses of episodes not yet watched
-   * spoil. A click hands the row's item to `onpick`. */
+   * spoil. A click hands the row's item to `onpick`.
+   *
+   * A show with more than one season has its heading as a button: it swaps
+   * the rows for the seasons (the listed one ticked), and a season picked
+   * there is listed in the same panel. */
   import Icon from '$p/components/Icon.svelte';
   import { panelIn, panelOut } from '$p/player/pickers.js';
   import { api, qs } from '$lib/api.js';
@@ -27,46 +35,117 @@
   // the panel closes whenever another episode starts: what plays at mount is its subject
   const it = P.item;
   const season = it?.ParentIndexNumber;
-  const title = season == null ? 'Episodes' : season === 0 ? 'Specials' : 'Season ' + season;
+  /** the season that plays: asked by its id, else by its number @type {{ key: string, id?: string, title: string }} */
+  const own = { key: it?.SeasonId || 'own', id: it?.SeasonId || undefined, title: season == null ? 'Episodes' : season === 0 ? 'Specials' : 'Season ' + season };
+  const isOwn = (/** @type {Jf.BaseItemDto} */ s) => (it?.SeasonId ? s.Id === it.SeasonId : s.IndexNumber === season);
 
-  const had = it && keptFor === it.Id ? kept : null;
-  let eps = $state(/** @type {Jf.BaseItemDto[] | null} */ (had));
-  let failed = $state(false);
-  if (!had && it?.SeriesId && it.Id) {
-    const id = it.Id;
+  if (it?.Id && keptFor !== it.Id) {
+    keptFor = it.Id;
+    kept = new Map();
+  }
+  if (it?.SeriesId && seasonsFor !== it.SeriesId) {
+    seasonsFor = it.SeriesId;
+    keptSeasons = null;
+  }
+
+  let shown = $state.raw(own);
+  let eps = $state.raw(/** @type {Jf.BaseItemDto[] | null} */ (null));
+  /** why there is no list: '' while it loads */
+  let note = $state('');
+  /** the seasons to switch between: null for a show with one, and until they are known */
+  let seasons = $state.raw(/** @type {Jf.BaseItemDto[] | null} */ (null));
+  const offer = (/** @type {Jf.BaseItemDto[]} */ got) => (seasons = got.length > 1 && got.some(isOwn) ? got : null);
+  let picking = $state(false);
+
+  /** @param {typeof own} s */
+  function list(s) {
+    shown = s;
+    note = '';
+    eps = kept.get(s.key) || null;
+    if (eps || !it?.SeriesId) return;
+    const lists = kept;
     /** @type {Promise<Jf.QueryResult>} */ (api(
       '/Shows/' + it.SeriesId + '/Episodes' +
-        qs({ UserId: cfg.userId, SeasonId: it.SeasonId, Season: it.SeasonId ? undefined : season, IsMissing: false, EnableImageTypes: 'Primary,Thumb' })
-    ))
+        qs({ UserId: cfg.userId, SeasonId: s.id, Season: s.id ? undefined : season, IsMissing: false, EnableImageTypes: 'Primary,Thumb' })
+    )).then(
+      (r) => {
+        const got = (r && r.Items) || [];
+        if (got.length) lists.set(s.key, got);
+        if (shown !== s) return;
+        if (got.length) eps = got;
+        else note = s === own ? 'Couldn’t load the episodes' : 'No episodes yet';
+      },
+      () => {
+        if (shown === s) note = 'Couldn’t load the episodes';
+      }
+    );
+  }
+  list(own);
+
+  if (keptSeasons) offer(keptSeasons);
+  else if (it?.SeriesId) {
+    const sid = it.SeriesId;
+    /** @type {Promise<Jf.QueryResult>} */ (api('/Shows/' + sid + '/Seasons' + qs({ UserId: cfg.userId, IsMissing: false })))
       .then((r) => {
-        const list = (r && r.Items) || [];
-        if (!list.length) throw new Error('no episodes');
-        kept = list;
-        keptFor = id;
-        eps = list;
+        const got = (r && r.Items) || [];
+        if (seasonsFor === sid) keptSeasons = got;
+        offer(got);
       })
-      .catch(() => (failed = true));
+      .catch(() => {});   // without them the panel is the playing season's list
+  }
+
+  let seasonBtn = $state(/** @type {HTMLButtonElement | null} */ (null));
+  // the rows are about to go: focus waits on the heading for the list that takes their place
+  function toggleSeasons() {
+    seasonBtn?.focus({ preventScroll: true });
+    picking = !picking;
+  }
+  /** @param {Jf.BaseItemDto} s */
+  function pickSeason(s) {
+    seasonBtn?.focus({ preventScroll: true });
+    picking = false;
+    const to = isOwn(s) ? own : { key: /** @type {string} */ (s.Id), id: s.Id, title: s.Name || 'Season ' + s.IndexNumber };
+    if (to.key !== shown.key) list(to);
   }
 
   let bodyEl = $state(/** @type {HTMLDivElement | null} */ (null));
   $effect(() => {
-    if (!eps || !bodyEl) return;
-    const cur = /** @type {HTMLElement | null} */ (bodyEl.querySelector('[aria-current]'));
-    if (!cur) return;
-    cur.scrollIntoView({ block: 'center' });
-    // the list came after the panel took focus (on Close, all there was): on to the playing row
+    if (!bodyEl || !(picking || eps)) return;
+    const sel = /** @type {HTMLElement | null} */ (bodyEl.querySelector('[aria-current], [aria-checked="true"]'));
+    if (sel) sel.scrollIntoView({ block: 'center' });
+    else bodyEl.scrollTop = 0;
+    // the list came after focus was put on the panel's head (Close or the season, all there
+    // was): on to the row that is playing or ticked, else to the first
     const a = document.activeElement;
-    if (a && a.classList.contains('closebtn') && a.closest('.panel') === bodyEl.parentElement) cur.focus({ preventScroll: true });
+    const head = a && a.closest('.panel__head');
+    if (head && head.parentElement === bodyEl.parentElement) /** @type {HTMLElement | null} */ (sel || bodyEl.querySelector('.option'))?.focus({ preventScroll: true });
   });
 </script>
 
 <div class="panel panel--narrow" role="dialog" aria-label="Episodes" data-component="EpisodePicker" in:panelIn|global out:panelOut|global>
   <div class="panel__head">
-    <h2 class="panel__title">{title}</h2>
+    <h2 class="panel__title">
+      {#if seasons}
+        <button class="wepanel__season" type="button" aria-expanded={picking} bind:this={seasonBtn} onclick={toggleSeasons}>{shown.title}<Icon name="chevron-down" /></button>
+      {:else}{shown.title}{/if}
+    </h2>
     <button class="closebtn" type="button" aria-label="Close" onclick={onclose}><Icon name="x" /></button>
   </div>
   <div class="panel__body" bind:this={bodyEl}>
-    {#if eps}
+    {#if picking && seasons}
+      <div role="radiogroup" aria-label="Season">
+        {#each seasons as s (s.Id)}
+          {@const on = isOwn(s) ? shown === own : s.Id === shown.key}
+          <button class="option {on ? 'option--selected' : ''}" type="button" role="radio" aria-checked={on} onclick={() => pickSeason(s)} data-component="SeasonOption">
+            <Icon name="check" class="option__check {on ? '' : 'option__check--off'}" />
+            <span class="option__main">
+              <span class="option__title">{isOwn(s) ? own.title : s.Name || 'Season ' + s.IndexNumber}</span>
+              {#if isOwn(s)}<span class="option__sub">Now playing</span>{/if}
+            </span>
+          </button>
+        {/each}
+      </div>
+    {:else if eps}
       {#each eps as ep (ep.Id)}
         {@const cur = ep.Id === P.item?.Id}
         <button class="option {cur ? 'option--selected' : ''}" type="button" aria-current={cur ? 'true' : undefined} onclick={() => onpick(ep)} data-component="EpisodeOption">
@@ -77,8 +156,8 @@
           <span class="option__time">{fmtRuntime(ep.RunTimeTicks)}</span>
         </button>
       {/each}
-    {:else if failed}
-      <p class="wepanel__note" role="status">Couldn’t load the episodes</p>
+    {:else if note}
+      <p class="wepanel__note" role="status">{note}</p>
     {:else}
       <p class="wepanel__note" role="status" aria-label="Loading"><span class="spinner"></span></p>
     {/if}

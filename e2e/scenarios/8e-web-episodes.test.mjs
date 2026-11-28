@@ -2,7 +2,9 @@
  * bar has an Episodes button before Next episode; it or the key E opens the
  * playing episode's season as a popover ("Season 1": number · title, runtime,
  * Now playing, Watched). A row switches episode without leaving the player,
- * by keyboard and by pointer; a movie has no such button.
+ * by keyboard and by pointer; a movie has no such button. The heading of a
+ * show with several seasons is a button: it lists the seasons, and one picked
+ * there is listed in the same popover.
  *
  * The fake has no transcoder, so its HLS remux never plays and the player
  * would stay on its loading card with the bar inert: the page's fetch is
@@ -118,6 +120,58 @@ test('web episodes: the Episodes button sits before Next episode; a click opens 
   await clickOn(page, '[role="dialog"][aria-label="Episodes"] button.option', new RegExp('^2 · ' + e2.Name), { scope: 'doc' });
   await until(() => starts(srv, e2.Id).length === 1, 'PlaybackInfo for S1E2', 8000);
   await playing(page, 'S1 · E2 · ' + e2.Name);
+  await panelGone(page);
+  await webKey(page, 'Escape');
+});
+
+test('web episodes: the heading lists the show\'s seasons; by keyboard Season 2 is picked and its first episode played, by pointer Season 3 and a row of it', { app: 'web', timeout: 120000 }, async (t) => {
+  const { page, srv } = t;
+  await playE3(t);
+  const w = srv.world;
+  const nl = series(w, 'Northern Line');
+  const s2e1 = ep(w, nl, 2, 1);
+  const s3e2 = ep(w, nl, 3, 2);
+  const DIALOG = '[role="dialog"][aria-label="Episodes"]';
+  const seasons = () => page.eval((sel) => [...document.querySelectorAll(sel + ' [role="radiogroup"][aria-label="Season"] [role="radio"]')].map((o) => (o.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + o.innerText.replace(/\s+/g, ' ').trim()), DIALOG);
+  const focusText = () => page.eval(() => document.activeElement?.innerText.replace(/\s+/g, ' ').trim());
+  const listed = (head, n) => page.waitFor((sel, head, n) => {
+    const d = document.querySelector(sel);
+    return d?.querySelector('h2')?.textContent.trim() === head && d.querySelectorAll('button.option:not([role="radio"])').length === n;
+  }, { what: head + ' listed with ' + n + ' episodes', timeout: 8000 }, DIALOG, head, n);
+
+  // keyboard: Home, ↑ onto the heading, Enter opens the seasons on the ticked one
+  await webKey(page, 'e');
+  await panelUp(page);
+  await webKey(page, 'Home');
+  await webKey(page, 'ArrowUp');
+  assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-expanded')), 'false', 'ArrowUp on the first row reaches the heading button');
+  assert.equal(await focusText(), 'Season 1');
+  await webKey(page, 'Enter');
+  await page.waitFor((sel) => document.querySelectorAll(sel + ' [role="radio"]').length === 3, { what: 'the seasons', timeout: 5000 }, DIALOG);
+  assert.deepEqual(await seasons(), ['✓ Season 1 Now playing', 'Season 2', 'Season 3'], 'the listed season is ticked, the playing one named');
+  assert.equal(await focusText(), 'Season 1 Now playing', 'focus on the ticked season');
+  await webKey(page, 'ArrowDown');
+  await webKey(page, 'Enter');
+  await listed('Season 2', 8);
+  await page.waitFor((name) => document.activeElement?.innerText.replace(/\s+/g, ' ').trim().startsWith('1 · ' + name), { what: 'focus on the first episode of Season 2', timeout: 5000 }, s2e1.Name);
+  assert.equal((await panelRows(page)).current, null, 'no row of another season is the playing one');
+  await webKey(page, 'Enter');
+  await until(() => starts(srv, s2e1.Id).length === 1, 'PlaybackInfo for S2E1', 8000);
+  await playing(page, 'S2 · E1 · ' + s2e1.Name);
+  await panelGone(page);
+
+  // pointer: the list now opens on Season 2; the heading, Season 3, its second row
+  await webKey(page, 'e');
+  await panelUp(page);
+  assert.equal((await panelRows(page)).head, 'Season 2', 'the list follows the season that plays');
+  await clickOn(page, DIALOG + ' h2 button', /^Season 2$/, { scope: 'doc' });
+  await page.waitFor((sel) => document.querySelectorAll(sel + ' [role="radio"]').length === 3, { what: 'the seasons', timeout: 5000 }, DIALOG);
+  assert.deepEqual(await seasons(), ['Season 1', '✓ Season 2 Now playing', 'Season 3']);
+  await clickOn(page, DIALOG + ' [role="radio"]', /^Season 3$/, { scope: 'doc' });
+  await listed('Season 3', 6);
+  await clickOn(page, DIALOG + ' button.option', new RegExp('^2 · ' + s3e2.Name), { scope: 'doc' });
+  await until(() => starts(srv, s3e2.Id).length === 1, 'PlaybackInfo for S3E2', 8000);
+  await playing(page, 'S3 · E2 · ' + s3e2.Name);
   await panelGone(page);
   await webKey(page, 'Escape');
 });

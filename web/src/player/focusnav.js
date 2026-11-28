@@ -1,12 +1,14 @@
 /* Keyboard focus inside the desktop player, kept free of Svelte so
- * test/web/player-focusnav.web.test.js can pin it (WebPlayer.svelte calls it).
+ * test/web/player-keys.web.test.js can pin it (WebPlayer.svelte calls it).
  *
  *   choiceIn(panel, group)   where focus goes when a popover opens: its selected
  *                            option (a checked radio, the current chapter), else
  *                            its first option — in the column it was opened for
  *   panelStep(panel, from, key)  ↑ ↓ Home End move through the options of the
  *                            column `from` is in; ← → go to the next column's
- *                            selected option (Audio · Quality · Subtitles) —
+ *                            selected option (Audio · Quality · Subtitles); ↑
+ *                            on the first option goes to a button in the
+ *                            panel's heading (the Episodes list's season) —
  *                            null when the key has nothing to do there
  *   trapTab(box, from, back) Tab inside a modal card: the next / previous
  *                            focusable in it, wrapping round
@@ -60,7 +62,11 @@ export function panelStep(panel, from, key) {
   if (key === 'End') return list[list.length - 1];
   const i = list.indexOf(/** @type {HTMLElement} */ (from));
   if (key === 'ArrowDown') return i < 0 ? list[0] : list[Math.min(list.length - 1, i + 1)];
-  if (key === 'ArrowUp') return i < 0 ? list[list.length - 1] : list[Math.max(0, i - 1)];
+  if (key === 'ArrowUp') {
+    const head = /** @type {HTMLElement | null} */ (panel.querySelector('.panel__title button'));
+    if (head && (i === 0 || from === head)) return head;
+    return i < 0 ? list[list.length - 1] : list[Math.max(0, i - 1)];
+  }
   return null;
 }
 

@@ -182,6 +182,18 @@ describe('panelStep', () => {
     document.body.innerHTML = '<div class="panel"></div>';
     expect(panelStep(document.querySelector('.panel'), document.body, 'ArrowDown')).toBe(null);
   });
+
+  it('a button in the heading (the Episodes list’s season): ↑ on the first option reaches it and stays there, ↓ goes back into the list', () => {
+    document.body.innerHTML =
+      '<div class="panel"><div class="panel__head"><h2 class="panel__title"><button id="season"></button></h2><button class="closebtn" id="x"></button></div>' +
+      '<div class="panel__body"><button class="option" id="c1"></button><button class="option" id="c2"></button></div></div>';
+    const p = document.querySelector('.panel');
+    expect(panelStep(p, $('c2'), 'ArrowUp')).toBe($('c1'));
+    expect(panelStep(p, $('c1'), 'ArrowUp')).toBe($('season'));
+    expect(panelStep(p, $('season'), 'ArrowUp')).toBe($('season'));
+    expect(panelStep(p, $('season'), 'ArrowDown')).toBe($('c1'));
+    expect(panelStep(p, $('x'), 'ArrowUp')).toBe($('c2'));
+  });
 });
 
 describe('trapTab', () => {

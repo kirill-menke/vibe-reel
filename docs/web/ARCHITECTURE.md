@@ -167,7 +167,8 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     close, focus goes back to whatever opened it (Trailer/Play button, episode row,
     Continue Watching tile), else to the page's main action (`player/focusnav.js`).
   - Popovers (tracks, chapters, episodes) take focus on the selected option; ↑ ↓ Home End move
-    within a column, ← → between Audio · Quality · Subtitles, Space/Enter choose, and
+    within a column (↑ on the first row of the Episodes list reaches its season heading),
+    ← → between Audio · Quality · Subtitles, Space/Enter choose, and
     closing gives focus back to the chip. The "?" list focuses its Close, traps Tab and
     lists only the keys that apply now (`shortcutRows`). The volume slider is 0–100 %
     with `aria-valuetext` and keeps ← → Home End; the position slider is a Tab stop.
@@ -195,7 +196,14 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     stills and synopses spoil. The list arrives after the panel took focus, so the panel
     moves focus from its Close to the playing row. A click on another row sets `P.next`
     to it and calls `playNext(true)`: the engine reports where the episode was left and
-    resumes or starts the one picked; a click on the playing row only closes
+    resumes or starts the one picked; a click on the playing row only closes.
+    When `/Shows/{id}/Seasons?IsMissing=false` (kept while the show plays) names more
+    than one season, the heading is a button with a chevron: it swaps the rows for the
+    seasons (a radiogroup, the listed one ticked, the playing one captioned "Now
+    playing"), and a season picked there is asked for and listed in the same panel,
+    kept by season id; a season without a file says "No episodes yet". Focus waits on
+    the heading while rows are swapped and moves to the ticked, playing or first row
+    of the list that arrives
     (`test/web/player-episodes.web.test.js`, `e2e/scenarios/8e-web-episodes.test.mjs`).
   - The phone's Track/Chapter panels are popovers over the right end of the bar; a
     click anywhere outside closes them (on the picture without pausing). The Up Next

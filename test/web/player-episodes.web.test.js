@@ -2,7 +2,9 @@
  * the season of the episode that is playing, to switch episode without
  * leaving the player. It asks Jellyfin for that season's episodes that have a
  * file, names the playing one and the watched ones, and hands a clicked row to
- * the player. The list is kept while the same episode plays.
+ * the player. The list is kept while the same episode plays. For a show with
+ * more than one season the heading is a button that lists the seasons; a
+ * season picked there is listed in the same panel.
  *
  * The component is mounted in the web build against a fake Jellyfin
  * (mockFetch); what WebPlayer does with a pick is e2e (8e-web-episodes). */
@@ -46,7 +48,8 @@ async function load() {
       player: 'src/lib/player.svelte.js'
     }
   });
-  return mockFetch();
+  // a show of one season, unless a test says otherwise (threeSeasons)
+  return mockFetch().on('GET', '/Shows/show1/Seasons', { Items: [SEASONS[1]], TotalRecordCount: 1 });
 }
 
 /** the panel, opened while `playing` plays */
@@ -73,6 +76,23 @@ const rows = (/** @type {Element} */ t) =>
     current: o.getAttribute('aria-current') === 'true'
   }));
 const asked = (/** @type {any} */ net) => net.calls.filter((/** @type {any} */ c) => c.path === '/Shows/show1/Episodes');
+const SEASONS = [1, 2, 3].map((n) => ({ Id: 'season' + n, Type: 'Season', Name: 'Season ' + n, IndexNumber: n, SeriesId: 'show1' }));
+const THIRD = [1, 2].map((n) => ep(n, 'Later ' + n, { Id: 's3e' + n, ParentIndexNumber: 3, SeasonId: 'season3' }));
+/** the show has three seasons; the episodes route answers by SeasonId */
+function threeSeasons(/** @type {any} */ net, /** @type {any[]} */ third = THIRD) {
+  net.on('GET', '/Shows/show1/Seasons', { Items: SEASONS, TotalRecordCount: 3 });
+  net.on('GET', '/Shows/show1/Episodes', (/** @type {any} */ req) => {
+    const Items = new URLSearchParams(req.query).get('SeasonId') === 'season3' ? third : SEASON;
+    return { Items, TotalRecordCount: Items.length };
+  });
+}
+const switchOf = (/** @type {Element} */ t) => /** @type {HTMLButtonElement | null} */ (t.querySelector('.panel__title button'));
+const seasonRows = (/** @type {Element} */ t) =>
+  [...t.querySelectorAll('[role="radiogroup"][aria-label="Season"] [role="radio"]')].map((o) => ({
+    title: o.querySelector('.option__title')?.textContent,
+    sub: o.querySelector('.option__sub')?.textContent || '',
+    checked: o.getAttribute('aria-checked') === 'true'
+  }));
 
 describe('web player: the Episodes popover', () => {
   it('lists the playing episode’s season: number · title, runtime, Now playing, Watched', async () => {
@@ -171,5 +191,92 @@ describe('web player: the Episodes popover', () => {
     const q = new URLSearchParams(asked(net)[0].query);
     expect(q.get('Season')).toBe('0');
     expect(q.has('SeasonId')).toBe(false);
+  });
+
+  it('a show with one season, or whose seasons did not load, keeps a plain heading', async () => {
+    const net = await load();
+    net.on('GET', '/Shows/show1/Episodes', { Items: SEASON, TotalRecordCount: 4 });
+    const a = open(SEASON[1]);
+    await settle();
+    expect(switchOf(a.target)).toBeNull();
+    expect(a.target.querySelector('.panel__title')?.textContent).toBe('Season 2');
+    a.close();
+    net.on('GET', '/Shows/show2/Episodes', { Items: SEASON, TotalRecordCount: 4 });
+    net.on('GET', '/Shows/show2/Seasons', net.status(500));
+    const b = open(ep(1, 'Elsewhere', { Id: 'x1', SeriesId: 'show2' }));
+    await settle();
+    expect(switchOf(b.target)).toBeNull();
+  });
+
+  it('several seasons: the heading is a button that lists them, the listed one ticked and the playing one named', async () => {
+    const net = await load();
+    threeSeasons(net);
+    const { target } = open(SEASON[1]);
+    await settle();
+    const sw = switchOf(target);
+    expect(sw?.textContent).toBe('Season 2');
+    expect(sw?.getAttribute('aria-expanded')).toBe('false');
+    expect(new URLSearchParams(net.calls.find((/** @type {any} */ c) => c.path === '/Shows/show1/Seasons').query).get('IsMissing')).toBe('false');
+    sw?.click();
+    m.svelte.flushSync();
+    expect(sw?.getAttribute('aria-expanded')).toBe('true');
+    expect(seasonRows(target)).toEqual([
+      { title: 'Season 1', sub: '', checked: false },
+      { title: 'Season 2', sub: 'Now playing', checked: true },
+      { title: 'Season 3', sub: '', checked: false }
+    ]);
+    expect(rows(target).filter((r) => r.time)).toHaveLength(0);   // the episodes made room
+    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');   // focus on the ticked season
+    // the heading again: back to the episodes, focus on the playing row
+    sw?.click();
+    m.svelte.flushSync();
+    expect(seasonRows(target)).toHaveLength(0);
+    expect(rows(target)).toHaveLength(4);
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('a season picked there is asked for and listed under its name; its row goes to the player; back on the playing season nothing is asked again', async () => {
+    const net = await load();
+    threeSeasons(net);
+    const { target, onpick } = open(SEASON[1]);
+    await settle();
+    switchOf(target)?.click();
+    m.svelte.flushSync();
+    /** @type {HTMLElement} */ (target.querySelectorAll('[role="radio"]')[2]).click();
+    m.svelte.flushSync();
+    expect(switchOf(target)?.textContent).toBe('Season 3');
+    expect(target.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Loading');
+    expect(document.activeElement).toBe(switchOf(target));   // focus waits on the heading
+    await settle();
+    expect(new URLSearchParams(asked(net)[1].query).get('SeasonId')).toBe('season3');
+    expect(rows(target)).toEqual([
+      { title: '1 · Later 1', sub: '', time: '41m', current: false },
+      { title: '2 · Later 2', sub: '', time: '42m', current: false }
+    ]);
+    expect(document.activeElement?.querySelector('.option__title')?.textContent).toBe('1 · Later 1');   // no playing row here: the first
+    /** @type {HTMLElement} */ (target.querySelectorAll('.option')[1]).click();
+    expect(onpick.mock.calls[0][0].Id).toBe('s3e2');
+
+    // the seasons now tick Season 3 and still name the one that plays
+    switchOf(target)?.click();
+    m.svelte.flushSync();
+    expect(seasonRows(target).map((r) => r.checked + ' ' + r.sub)).toEqual(['false ', 'false Now playing', 'true ']);
+    /** @type {HTMLElement} */ (target.querySelectorAll('[role="radio"]')[1]).click();
+    m.svelte.flushSync();
+    expect(rows(target).find((r) => r.current)?.title).toBe('2 · Hollow Signal');
+    expect(asked(net)).toHaveLength(2);
+  });
+
+  it('a season without an episode to play says so', async () => {
+    const net = await load();
+    threeSeasons(net, []);
+    const { target } = open(SEASON[1]);
+    await settle();
+    switchOf(target)?.click();
+    m.svelte.flushSync();
+    /** @type {HTMLElement} */ (target.querySelectorAll('[role="radio"]')[2]).click();
+    await settle();
+    expect(target.querySelector('[role="status"]')?.textContent).toBe('No episodes yet');
+    expect(switchOf(target)?.textContent).toBe('Season 3');   // the way back stays
   });
 });

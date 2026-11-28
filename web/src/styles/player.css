@@ -90,3 +90,17 @@
 
 /* ---- the Episodes popover while its list loads, or did not ---- */
 .wepanel__note { display: flex; justify-content: center; padding: var(--s-5) var(--s-4); font: var(--t-caption); color: var(--text-dim); }
+/* its heading as the season switch: the heading's type, a chevron that points
+   up while the seasons are listed; the button's box reaches out of the text so
+   the heading stays where it was */
+.wepanel__season {
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  min-height: 32px; margin: 0 calc(-1 * var(--s-2)); padding: 0 var(--s-2); border-radius: var(--r-field);
+  font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-out);
+}
+.wepanel__season .i { width: var(--icon-xs); height: var(--icon-xs); color: var(--text-dim); }
+.wepanel__season[aria-expanded="true"] .i { rotate: 180deg; }
+@media (hover: hover) and (pointer: fine) {
+  .wepanel__season:hover { background-color: var(--hover-tint-media); }
+}
