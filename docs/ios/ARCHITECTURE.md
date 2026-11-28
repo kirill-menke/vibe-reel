@@ -363,7 +363,11 @@ scroll ~1 % dropped frames, no leaks over repeated tab/detail cycles. Rules that
   idle Home sits at ~0.1 % CPU. Only cur ±1 slides hold a backdrop. Rails
   are `$state.raw` + per-item signatures; failed rails retry alone; no full reload after 10 min
   away (freshness covers it).
-- **Detail** — NextUp is prefetched with the seasons (`nextUpPath()`); ActionBar's each walks
+- **Detail** — NextUp is prefetched with the seasons (`nextUpPath()`). A show's page opens on
+  the season of the NextUp episode (by `SeasonId`, else by season number), so Resume/Play, the
+  active pill and the "Up next" row agree; without a NextUp episode it opens on the first
+  season not fully watched (`startSeason()`). The rows wait for NextUp at most 1 s from mount
+  and never change season afterwards; a refresh keeps the selected pill. ActionBar's each walks
   keys, not action objects (`animate:flip` measures every item on any array change — feed fast
   values like a download's `p` through a getter); SeasonPills detects pinning with an IO on
   `.pills__mark`, glass on a permanent `::before` faded by `.pills--sticky`.

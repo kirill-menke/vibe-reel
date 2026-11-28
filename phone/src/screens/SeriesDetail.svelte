@@ -158,14 +158,23 @@
     for (const p of episodesPaths(series.Id, s.Id)) prefetch(p).catch(() => {});
   }
 
+  /* The season the page opens on: the one that holds the episode Resume/Play
+   * starts (NextUp), so the button, the active pill and the "Up next" row
+   * agree; without a NextUp episode (nothing watched, a failure, a season not
+   * in the list) the first season not fully watched. Only the first open: a
+   * refresh keeps the user's pill. The rows wait for NextUp at most 1 s from
+   * mount (Detail warms both requests) and never swap seasons afterwards. */
+  let opening = /** @type {Promise<Jf.BaseItemDto | null>} */ (Promise.resolve(null));
+
   async function loadSeasons() {
     try {
-      /** @type {Jf.QueryResult} */
-      const r = await api(seasonsPath(series.Id));
+      const [r, nx] = await Promise.all([/** @type {Promise<Jf.QueryResult>} */ (api(seasonsPath(series.Id))), opening]);
       if (dead) return;
       seasons = (r.Items || []).filter((/** @type {Jf.BaseItemDto} */ s) => s.Type === 'Season');
       seasonsErr = null;
-      await loadSeason(startSeason(seasons));
+      let i = nx ? seasons.findIndex((s) => s.Id === nx.SeasonId) : -1;
+      if (i < 0 && nx?.ParentIndexNumber != null) i = seasons.findIndex((s) => s.IndexNumber === nx.ParentIndexNumber);
+      await loadSeason(i < 0 ? startSeason(seasons) : i);
     } catch (e) {
       if (dead) return;
       seasonsErr = /** @type {VR.ApiError} */ (e);
@@ -173,13 +182,16 @@
     }
   }
 
+  /** @returns {Promise<Jf.BaseItemDto | null>} the NextUp episode; null without one or on a failure */
   function loadNext() {
     const req = ++nextReq;
     return /** @type {Promise<Jf.QueryResult>} */ (api(nextUpPath(series.Id))) // usually warmed by Detail
       .then((r) => {
-        if (!dead && req === nextReq) nextUp = (r.Items || [])[0] || null;
+        const e = (r.Items || [])[0] || null;
+        if (!dead && req === nextReq) nextUp = e;
+        return e;
       })
-      .catch(() => {});
+      .catch(/** @returns {null} */ () => null);
   }
 
   /* Quiet refresh (after playback, a watched toggle, an import): re-list the
@@ -228,8 +240,8 @@
   }
 
   untrack(() => {
+    opening = Promise.race([loadNext(), new Promise((/** @type {(v: null) => void} */ done) => setTimeout(done, 1000, null))]);
     loadSeasons();
-    loadNext();
     loadSimilar();
   });
 

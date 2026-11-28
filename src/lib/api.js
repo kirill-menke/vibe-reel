@@ -355,7 +355,8 @@ export function nextUpPath(seriesId) {
   );
 }
 
-/* The season SeriesDetail opens on: the first one not fully watched. */
+/* The season the TV's SeriesDetail opens on: the first one not fully watched.
+ * The phone and the web open on the NextUp episode's season and fall back to this. */
 /** @param {Jf.BaseItemDto[]} seasons @returns {number} index into `seasons` */
 export function startSeason(seasons) {
   const i = seasons.findIndex((s) => !(s.UserData && s.UserData.Played));
