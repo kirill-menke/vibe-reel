@@ -106,6 +106,18 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   episode" stays the only control, and its group's footer says when Up Next asks. That is the
   whole footer: the mock's "Up Next counts down for 10 seconds before it plays."
   (screens/11-settings.html) is gone, the card shows its own countdown.
+- **Episodes in the player**: for an episode the player has an "Episodes" chip (portrait: in
+  the chip row before Lock; landscape: in the bottom row after Chapters) that opens the playing
+  episode's season in ChapterPanel's shell (`player/EpisodePanel.svelte`, `P.panel ===
+  'episodes'`): a bottom sheet in portrait, the narrow side panel in landscape. Rows are text
+  only (number · title, runtime, "Now playing" / "Watched"): stills and synopses of unwatched
+  episodes spoil. Only episodes with a file are asked for (`IsMissing=false`), so every row
+  plays. A tap on another row is `P.next = ep; playNext(true)` (the stop is reported where it
+  is, the loading card shows the one picked, and it counts as a touch for "Still watching?");
+  a tap on the playing row closes the list. No chip for a trailer, nor with `P.pending` (a
+  file still downloading, a saved copy without the server). The list is kept while the same
+  episode plays. The web has its own panel (`web/src/player/EpisodePanel.svelte`); the two
+  share no code. The chip's icon is drawn inline in Player.svelte: the design's set has none.
 - **No web font from Google at runtime**: Instrument Serif is self-hosted (`phone/public/fonts/`).
 - **Design asset bug**: `docs/ios/vibereel-iphone/icons/home.svg` is corrupt (bell markup + a chunk
   of the gallery page); `phone/scripts/icons.mjs` overrides `home` with the tab bar's glyph.
@@ -291,7 +303,7 @@ semantics:
   `home, movies, shows, search, chart, detail, person, lookup, pending, settings, downloads`.
   `detail` dispatches on `params.type` to MovieDetail / SeriesDetail (like the TV `Detail.svelte`).
 - Sheets register the same way in `phone/src/sheets/index.js`: `accounts, notifications,
-  filter, offline` (player pickers — the "tracks" panel — are the player's own, not router sheets).
+  filter, offline` (player pickers — the tracks, chapters and episodes panels — are the player's own, not router sheets).
   A sheet receives `{ params }` and renders `components/Sheet.svelte`; App's host adds scrim and
   the present/dismiss animation. Behind a `large` sheet the page recedes into a card (SHT-03):
   `.presenter` wraps the stage, the tab bar and the offline banner and is scaled on the sheet's

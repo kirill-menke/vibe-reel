@@ -31,14 +31,14 @@
   import Scrubber from './Scrubber.svelte';
   import TrackPanel from './TrackPanel.svelte';
   import ChapterPanel from './ChapterPanel.svelte';
+  import EpisodePanel from './EpisodePanel.svelte';
   import UpNextCard from './UpNextCard.svelte';
   import { S } from '$lib/nav.svelte.js';
   import { imgUrl } from '$lib/api.js';
   import { fmtTime, fmtRuntime } from '$lib/format.js';
   import { decoded } from '$lib/decoded.js';
   import { SET } from '$lib/settings.svelte.js';
-  import { toast } from '$lib/toast.svelte.js';
-  import { describeTracks, streamByIndex } from '$lib/tracks.js';
+  import { describeTracks } from '$lib/tracks.js';
   import { mlActivity } from '$lib/medialib.js';
   import {
     P, setVideoEl, setPgsCanvas, showOsd, hideOsd, togglePause, seekTo, seekBy, effectivePos,
@@ -261,11 +261,6 @@
   });
   const hasSubs = $derived(tracks.subs.length > 1);
   const hasAudioChoice = $derived(!P.trailer && tracks.audio.length > 0);
-  const pgsActive = $derived.by(() => {
-    const s = streamByIndex(P.source, P.subIndex);
-    const c = ((s && s.Codec) || '').toLowerCase();
-    return c === 'pgssub' || c === 'pgs';
-  });
 
   /** @param {VR.TrackTab} tab */
   function openTracks(tab) {
@@ -276,6 +271,23 @@
   function openChapters() {
     P.panel = 'chapters';
     showOsd();
+  }
+  /* Episodes: the playing episode's season, to switch without leaving the
+   * player. Not while its file is still downloading or it plays from a saved
+   * copy (P.pending): the list could not be asked for, or not all of it plays. */
+  const canEps = $derived(P.item?.Type === 'Episode' && !!P.item.SeriesId && !P.trailer && !P.pending);
+  function openEpisodes() {
+    P.panel = 'episodes';
+    showOsd();
+  }
+  /* A tap on a row: the playing one only closes the list; another one goes
+   * the way of Up Next's "Play now" (reports the stop where it is, shows the
+   * loading card and resumes or starts the one picked). */
+  /** @param {Jf.BaseItemDto} ep */
+  function pickEpisode(ep) {
+    if (!P.item || ep.Id === P.item.Id) return closePanels();
+    P.next = ep;
+    playNext(true);
   }
   function closePanels() {
     closePanel();
@@ -918,6 +930,9 @@
   });
 </script>
 
+<!-- the Episodes chip's icon: the design's set (lib/icons.js) has none; the web player draws the same one -->
+{#snippet epsIcon()}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM6.5 7h11M9 4h6" /></svg>{/snippet}
+
 <svelte:window onkeydown={onKey} />
 
 <!-- portrait swipe-down: the page under the card, dimmed (PLY-02) -->
@@ -1019,6 +1034,9 @@
           <div class="player__row vr-fadeable">
             {#if P.chapters.length && !P.trailer}
               <button class="pchip" type="button" onclick={openChapters}><Icon name="chapters" />Chapters</button>
+            {/if}
+            {#if canEps}
+              <button class="pchip" type="button" onclick={openEpisodes}>{@render epsIcon()}Episodes</button>
             {/if}
             <span class="player__spacer"></span>
             {#if hasAudioChoice}
@@ -1152,6 +1170,7 @@
         {#if hasSubs}<button class="pchip" type="button" onclick={() => openTracks('subs')}><Icon name="subtitles" />{P.subIndex < 0 ? 'Subtitles off' : [subChip.main, subChip.dim].filter(Boolean).join(' ')}</button>{/if}
         {#if !P.pending}<button class="pchip" type="button" onclick={() => openTracks('quality')}><Icon name="settings" />Quality</button>{/if}
         {#if P.chapters.length && !P.trailer}<button class="pchip" type="button" onclick={openChapters}><Icon name="chapters" />Chapters</button>{/if}
+        {#if canEps}<button class="pchip" type="button" onclick={openEpisodes}>{@render epsIcon()}Episodes</button>{/if}
         {#if !P.trailer}<button class="pchip" type="button" onclick={lock}><Icon name="unlock" />Lock</button>{/if}
       </div>
       <!-- the "peek" layout: what this is about, clamped; a tap opens it all -->
@@ -1190,5 +1209,7 @@
     <TrackPanel {portrait} initial={trackTab} onclose={closePanels} />
   {:else if P.panel === 'chapters'}
     <ChapterPanel {portrait} onclose={closePanels} />
+  {:else if P.panel === 'episodes'}
+    <EpisodePanel {portrait} onclose={closePanels} onpick={pickEpisode} />
   {/if}
 </div>

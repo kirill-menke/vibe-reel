@@ -192,7 +192,9 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   (> 0.5 px/ms past 24 px), else springs back (`spring()` from `safe.js`). Pinch = fit ↔ fill.
 - Portrait: the video box is `position: sticky` in the scrolling player. The bare buffering ring
   waits 450 ms; hidden controls are `visibility: hidden`.
-- Pickers (`P.panel` = `'tracks' | 'chapters'`; TrackPanel, ChapterPanel): portrait = a real
+- Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes'`; TrackPanel, ChapterPanel,
+  EpisodePanel — the last takes `onpick(ep)` too and is offered only for an episode, never for a
+  trailer or with `P.pending`): portrait = a real
   `<Sheet class="vr-sheet">` inside `.vr-picker` (fixed layer: `.scrim.vr-sheetscrim` +
   `.vr-sheethost`) — slides up on the smooth spring, drags/flicks down to dismiss, stops under the
   16:9 video (the track sheet at a fixed height, `.vr-sheet--fixed`, so segment taps don't resize
