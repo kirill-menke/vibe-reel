@@ -410,7 +410,7 @@
 
   const actions = $derived([
     trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: series.Name, art: bg }) },
-    { id: 'watched', icon: 'check-circle', label: __WEB__ && !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu }
+    { id: 'watched', icon: 'check-circle', label: !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu }
   ]);
 
   /* ------------------------------------------------------------- pills */

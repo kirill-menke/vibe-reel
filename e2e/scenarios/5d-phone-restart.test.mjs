@@ -1,5 +1,5 @@
 /* Phone: starting the current episode over from a show's page.
- * Under Resume the page offers Trailer and Watched only (no "From start": it
+ * Under Resume the page offers Trailer and the watched action only (no "From start": it
  * restarted the episode under a label that read like restarting the show).
  * The way to start an episode over is a long press on its row → "Play from
  * beginning" (phone/src/screens/SeriesDetail.svelte epMenu).
@@ -25,7 +25,7 @@ test('phone restart: a show\'s page has no From start under Resume; a long press
   await page.waitFor(`/^Resume/.test((${top})().querySelector('.btn--primary')?.textContent.trim() || '')`, { what: 'Resume', timeout: 10000 });
 
   const captions = await page.eval(`[...(${top})().querySelectorAll('button.action')].filter((b) => b.checkVisibility()).map((b) => b.textContent.trim())`);
-  assert.deepEqual(captions, ['Trailer', 'Watched'], 'under Resume: Trailer and Watched');
+  assert.deepEqual(captions, ['Trailer', 'Mark as watched'], 'under Resume: Trailer and the watched action');
 
   // the fake has no transcoder: hold the segments, the player stays on its loading card
   const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });

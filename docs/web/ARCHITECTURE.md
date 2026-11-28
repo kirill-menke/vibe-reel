@@ -358,8 +358,8 @@ is not wired on the web): a click of any length stays a click.
   `aria-describedby`); Overview's "more" is its own button; My library's Delete and
   LookupDetail's Add leave focus on the neighbour / the new status.
 - The Watched pill of a movie, episode or show page names what a click does while it is off:
-  "Mark as watched" (neutral), then "Watched" (gold, `aria-pressed=true`). A script branch on
-  the action's label in MovieDetail and SeriesDetail; the phone keeps "Watched" in both states.
+  "Mark as watched" (neutral), then "Watched" (gold, `aria-pressed=true`). The action's label
+  in MovieDetail and SeriesDetail, the same words on the phone (since 2026-11-28).
   The pills keep their words on one line and the row wraps in a narrow window (`web.css`).
 - A show's action row has no "From start" on either surface: it restarted the current
   episode, not the show. An episode in progress is started over from its row's menu,

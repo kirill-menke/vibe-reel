@@ -321,6 +321,14 @@ semantics:
   `components/Rail.svelte` keeps a track resting at its start there when tiles are added
   (scroll snapping would follow the old first tile and cut the new one off).
   `e2e/scenarios/5f-phone-home-pending.test.mjs`, `test/phone/pendmenu.test.js`.
+- The watched action under Play on a title page (ActionBar, `id: 'watched'`) names what a tap
+  does while it is off: "Mark as watched" (neutral), then "Watched" (gold,
+  `aria-pressed=true`); the words of the long-press menus and of the web's pill. The design
+  source (SPEC.md ActionBar, screens/04 and 05) captions it "Watched" in both states, which
+  read as a status on an unwatched title. The caption is one line beside up to three other
+  actions and wraps to two, centred under its circle ("Mark as / watched"), when the text is
+  large (`.action` `text-align: center`, which changes nothing on the web's one-line pills).
+  `e2e/scenarios/5g-phone-watched.test.mjs`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

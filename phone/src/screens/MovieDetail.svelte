@@ -137,7 +137,7 @@
 
   const actions = $derived([
     trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: item.Name, art: bg }) },
-    { id: 'watched', icon: 'check-circle', label: __WEB__ && !watchedOn ? 'Mark as watched' : 'Watched', on: watchedOn, onclick: toggleWatched },
+    { id: 'watched', icon: 'check-circle', label: !watchedOn ? 'Mark as watched' : 'Watched', on: watchedOn, onclick: toggleWatched },
     canResume && !wantWatched && { id: 'restart', icon: 'restart', label: 'From start', onclick: () => playItem(item, 0) },
     isEp && item.SeriesId && { id: 'show', icon: 'shows', label: 'Show', onclick: () => openItem(item.SeriesId, 'Series') },
     offlineSupported() && dlAction

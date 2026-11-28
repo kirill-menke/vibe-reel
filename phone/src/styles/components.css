@@ -311,7 +311,7 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .actions { display: flex; justify-content: space-around; gap: var(--s-2); }
 .action {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
-  min-width: 72px; padding: var(--s-1) 0;
+  min-width: 72px; padding: var(--s-1) 0; text-align: center;
   color: var(--text-dim); font: var(--t-caption); letter-spacing: var(--t-caption-ls);
 }
 .action__icon {
