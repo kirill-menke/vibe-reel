@@ -101,7 +101,9 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   player (also while locked), a key, a lock-screen / Control Centre control. A touch while the
   card holds does not start the countdown under the finger; a seek back before the credits
   releases the hold. `upNextHeld()` is the card's reactive reader. No setting: "Autoplay next
-  episode" stays the only control, and its group's footer says when Up Next asks.
+  episode" stays the only control, and its group's footer says when Up Next asks. That is the
+  whole footer: the mock's "Up Next counts down for 10 seconds before it plays."
+  (screens/11-settings.html) is gone, the card shows its own countdown.
 - **No web font from Google at runtime**: Instrument Serif is self-hosted (`phone/public/fonts/`).
 - **Design asset bug**: `docs/ios/vibereel-iphone/icons/home.svg` is corrupt (bell markup + a chunk
   of the gallery page); `phone/scripts/icons.mjs` overrides `home` with the tab bar's glyph.

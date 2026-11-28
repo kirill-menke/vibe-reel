@@ -126,7 +126,7 @@
     <p class="pagehead__sub">{cfg.userName || 'Signed out'} · this iPhone</p>
   </header>
 
-  <List label="Playback" foot="Up Next counts down for 10 seconds before it plays. After three episodes in a row without a touch, it asks if you’re still watching.">
+  <List label="Playback" foot="After three episodes in a row without a touch, Up Next asks if you’re still watching.">
     <Row wrap title="Skip recaps automatically" sub="“Previously on” and previews">
       {#snippet trail()}<Switch on={SET.autoSkipRecap} label="Skip recaps automatically" onchange={(v) => setSetting('autoSkipRecap', v)} />{/snippet}
     </Row>
