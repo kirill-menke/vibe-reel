@@ -743,13 +743,16 @@
     }
   }
 
-  /** @param {string} kind @param {Jf.BaseItemDto} item @returns {VR.CtxItem[]} */
-  function menuFor(kind, item) {
+  /** The hero's menu has no "Go to …": Details sits beside it.
+   * @param {string} kind @param {Jf.BaseItemDto} item @param {boolean} [hero] @returns {VR.CtxItem[]} */
+  function menuFor(kind, item, hero) {
     const ep = isEp(item);
     if (kind === 'cw' || kind === 'nextup') {
+      /** @type {VR.CtxItem[]} */
+      const go = hero ? [] : [{ label: ep ? 'Go to show' : 'Go to movie', icon: ep ? 'shows' : 'movies', action: () => details(item) }];
       return [
         { label: 'Play from beginning', icon: 'restart', action: () => playLive(item, (x) => playItem(x, 0)), disabled: conn.offline },
-        { label: ep ? 'Go to show' : 'Go to movie', icon: ep ? 'shows' : 'movies', action: () => details(item) },
+        ...go,
         { label: 'Mark as watched', icon: 'check-circle', action: () => markPlayed(item, true) },
         { sep: true },
         {
@@ -767,13 +770,13 @@
     ];
   }
 
-  /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail */
-  function openMenu(kind, item, detail) {
+  /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail @param {boolean} [hero] */
+  function openMenu(kind, item, detail, hero) {
     if (kind === 'cw' && nextIds.has(item.Id)) kind = 'nextup';
-    ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item) };
+    ctx = { kind, item, rect: detail.rect, items: menuFor(kind, item, hero) };
   }
   /* phone: a long press on the hero's text opens the menu of the title it
-   * resumes or plays next, the one its tile would have. The web's is the
+   * resumes or plays next: its tile's, without "Go to …". The web's is the
    * hero's ⋯ below. The shared markup holds the press to 'cw' slides; what
    * counts is read at the press: every slide but a new arrival takes it. */
   /** @type {import('svelte/action').Action<HTMLElement, VR.LongPressOptions>} */
@@ -799,7 +802,7 @@
       if (!p) return;
       const open = (/** @type {Event} */ e) => {
         const s = slides[0];
-        if (s && s.kind !== 'new') openMenu('cw', s.it, /** @type {CustomEvent<VR.LongPressDetail>} */ (e).detail);
+        if (s && s.kind !== 'new') openMenu('cw', s.it, /** @type {CustomEvent<VR.LongPressDetail>} */ (e).detail, true);
       };
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
@@ -952,7 +955,7 @@
             data-i={i}
             aria-hidden={!on}
             inert={!on || undefined}
-            use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d), disabled: s.kind !== 'cw' }}
+            use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d, true), disabled: s.kind !== 'cw' }}
           >
             <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : s.kind === 'next' ? 'Next episode' : 'New in your library'}</p>
             <h1 class="hero__title">{titleOf(it)}</h1>

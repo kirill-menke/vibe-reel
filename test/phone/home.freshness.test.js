@@ -259,7 +259,7 @@ describe('the title the hero resumes shows once', () => {
     await clock.tick(200);
     m.svelte.flushSync();
     const items = () => [...document.querySelectorAll('.ctx [role="menuitem"]')];
-    expect(items().map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Go to movie', 'Mark as watched', 'Remove from Continue Watching']);
+    expect(items().map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Mark as watched', 'Remove from Continue Watching']);
     expect(document.querySelector('.ctx').getAttribute('aria-label')).toBe('Live Resume One');
     body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   });
@@ -283,7 +283,7 @@ describe('the title the hero resumes shows once', () => {
     body.querySelector('.hero__title').dispatchEvent(down);
     await clock.tick(600);
     m.svelte.flushSync();
-    expect([...document.querySelectorAll('.ctx [role="menuitem"]')].map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Next Up']);
+    expect([...document.querySelectorAll('.ctx [role="menuitem"]')].map((b) => b.textContent.trim())).toEqual(['Play from beginning', 'Mark as watched', 'Remove from Next Up']);
     body.dispatchEvent(new Event('pointerup', { bubbles: true }));
   });
 

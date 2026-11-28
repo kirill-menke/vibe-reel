@@ -85,7 +85,7 @@ test('phone Home: the title the hero resumes is not in the rail; a hold on the h
     const m = [...document.querySelectorAll('.ctx [role="menuitem"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim());
     return m.length ? m : null;
   }, { what: 'the hero\'s menu', timeout: 5000 });
-  assert.deepEqual(items, ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching']);
+  assert.deepEqual(items, ['Play from beginning', 'Mark as watched', 'Remove from Continue Watching'], 'the tile\'s menu without Go to show: Details is on the hero');
   assert.equal(await page.eval(() => document.querySelector('.ctx').getAttribute('aria-label')), 'Northern Line', 'the menu is the hero title\'s');
   assert.equal(srv.requests({ origin: 'jf' }).filter((e) => /PlaybackInfo/.test(e.path)).length, 0, 'the hold did not start playback');
   await page.waitFor(() => [...document.querySelectorAll('.ctx__menu')].every((m) => m.getAnimations().every((a) => a.playState !== 'running')), { what: 'menu settled', timeout: 5000 });
@@ -98,6 +98,14 @@ test('phone Home: the title the hero resumes is not in the rail; a hold on the h
   await page.tapSel('.toast .toast__action');
   await homeIs(page, 'Northern Line', 2, 'as before the removal');
   assert.deepEqual(srv.requests({ origin: 'jf' }).filter((e) => e.method !== 'GET' && /Played|UserData|PlaybackInfo/.test(e.path)).map((e) => e.method + ' ' + e.path), [], 'nothing written to the server');
+
+  // Details is the hero's way to the show
+  await tapIn(page, '.homehero__body:not([inert]) button', /^Details$/, { scope: 'doc' });
+  await page.waitFor(() => {
+    const r = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility());
+    const top = r[r.length - 1];
+    return /^detail-/.test(top?.dataset.key || '') && top.querySelector('.detail__title')?.textContent.trim() === 'Northern Line';
+  }, { what: 'the show\'s page', timeout: 10000 });
 });
 
 /* F-011: TabBar's click swallow (meant for the click that follows a lens drop)

@@ -303,7 +303,8 @@ semantics:
   Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). With
   nothing in progress the first slide is the first Next Up episode instead (kind `next`: "Next
   episode", Play, no bar); `paint` takes it out of Next Up and its show is no new arrival's
-  slide. That title's tile menu opens with a hold on the hero's text (`heroPress`, which
+  slide. That title's tile menu, without "Go to show / movie" (Details is the button under
+  it), opens with a hold on the hero's text (`heroPress`, which
   re-arms the long press at each touch for every slide but a new arrival; `.holding` dims the
   text, home.css). The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on

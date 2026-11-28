@@ -304,7 +304,8 @@ is not wired on the web): a click of any length stays a click.
   title or plays a next episode (the markup's `.hero__progress` row; a Tab stop, "More
   actions for <title>") and takes a right-click / Shift+F10 on
   the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
-  effect in Home.svelte opens the `cw` menu for `slides[0]`. After Remove from Continue
+  effect in Home.svelte opens the `cw` menu for `slides[0]` without its "Go to show / movie"
+  (`menuFor(…, hero)`: Details is the button beside the ⋯). After Remove from Continue
   Watching the next title in progress is the hero (its cell shrinks out of the rail) and
   focus lands on its ⋯. The phone's way to that menu, a hold on the hero's text
   (`heroPress`), is a no-op action in the web build.

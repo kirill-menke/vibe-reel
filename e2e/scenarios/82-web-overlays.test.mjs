@@ -125,7 +125,7 @@ test('web Home hero: its ⋯ opens the menu of the title it resumes; Remove from
 
   await clickOn(page, 'button', /^More actions for Northern Line$/);
   await menuUp();
-  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching'], 'the menu its tile had');
+  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Mark as watched', 'Remove from Continue Watching'], 'the menu its tile had, without Go to show: Details is beside the ⋯');
   assert.equal(await page.eval(() => document.querySelector('[aria-label="More actions for Northern Line"]').getAttribute('aria-expanded')), 'true', 'the ⋯ says its menu is open');
 
   // Esc: closed, focus back on the ⋯
@@ -179,7 +179,7 @@ test('web Home hero: with nothing in progress it is the next episode of the show
 
   await clickOn(page, 'button', /^More actions for Northern Line$/);
   await page.waitFor(() => [...document.querySelectorAll('[role="menu"]')].some((x) => x.checkVisibility() && x.querySelector('[role="menuitem"]')), { what: 'a context menu', timeout: 5000 });
-  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching'], 'the menu its tile had');
+  assert.deepEqual(await menuItems(page), ['Play from beginning', 'Mark as watched', 'Remove from Continue Watching'], 'the menu its tile had, without Go to show: Details is beside the ⋯');
   await webKey(page, 'Escape');
   await page.waitFor(() => ![...document.querySelectorAll('[role="menu"]')].some((x) => x.checkVisibility()), { what: 'the menu closed', timeout: 5000 });
 
@@ -191,6 +191,10 @@ test('web Home hero: with nothing in progress it is the next episode of the show
   await webKey(page, 'Escape');
   await page.waitFor(() => !document.querySelector('[role="application"][aria-label="Video player"]')?.checkVisibility(), { what: 'the player closed', timeout: 8000 });
   hold.remove();
+
+  // Details is the hero's way to the show
+  await clickOn(page, '[data-route="home"] section[aria-label="Featured"] button', /^Details$/);
+  await waitRoute(page, 'detail', { h1: 'Northern Line', path: '/show/' + next.SeriesId });
 });
 
 test('web Home: a next episode sits in Continue Watching without a progress bar; its menu removes it from Continue Watching, Ctrl+Z brings it back', { app: 'web' }, async (t) => {

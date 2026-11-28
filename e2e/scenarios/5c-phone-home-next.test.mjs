@@ -64,7 +64,7 @@ test('phone Home hero: with nothing in progress it is the next episode (Play, no
     const m = [...document.querySelectorAll('.ctx [role="menuitem"]')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim());
     return m.length ? m : null;
   }, { what: 'the hero\'s menu', timeout: 5000 });
-  assert.deepEqual(items, ['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Next Up']);
+  assert.deepEqual(items, ['Play from beginning', 'Mark as watched', 'Remove from Next Up'], 'the tile\'s menu without Go to show: Details is on the hero');
   assert.equal(await page.eval(() => document.querySelector('.ctx').getAttribute('aria-label')), 'Northern Line', 'the menu is the hero title\'s');
   assert.equal(srv.requests({ origin: 'jf' }).filter((e) => /PlaybackInfo/.test(e.path)).length, 0, 'the hold did not start playback');
   await page.waitFor(() => [...document.querySelectorAll('.ctx__menu')].every((m) => m.getAnimations().every((a) => a.playState !== 'running')), { what: 'menu settled', timeout: 5000 });

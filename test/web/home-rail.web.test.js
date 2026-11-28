@@ -113,7 +113,7 @@ describe('web Home: one Continue Watching rail', () => {
     expect(t.querySelector('.hero__progress .progress, .hero__progress [role="progressbar"]')).toBe(null);
   });
 
-  it('the hero’s menu on a next episode is the rail’s; Remove from Continue Watching makes the following next episode the hero', async () => {
+  it('the hero’s menu on a next episode is the rail’s without Go to show; Remove from Continue Watching makes the following next episode the hero', async () => {
     const t = await home({
       nextup: [
         episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
@@ -125,7 +125,7 @@ describe('web Home: one Continue Watching rail', () => {
     body.dispatchEvent(new CustomEvent('vr-heromenu', { bubbles: true, detail: { x: 0, y: 0, rect: body.getBoundingClientRect(), node: body } }));
     m.svelte.flushSync();
     const items = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('[role="menuitem"]')]);
-    expect(items.map((i) => i.textContent?.trim())).toEqual(['Play from beginning', 'Go to show', 'Mark as watched', 'Remove from Continue Watching']);
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Play from beginning', 'Mark as watched', 'Remove from Continue Watching']);
     // the cells that leave slide out: let each animation end at once (happy-dom never ends one)
     const animate = Element.prototype.animate;
     vi.spyOn(Element.prototype, 'animate').mockImplementation(function (/** @type {any[]} */ ...a) {
@@ -133,7 +133,7 @@ describe('web Home: one Continue Watching rail', () => {
       queueMicrotask(() => an.finish());
       return an;
     });
-    items[3].click();
+    items[2].click();
     await vi.advanceTimersByTimeAsync(1000);
     m.svelte.flushSync();
     expect(heroText(t)).toEqual({ eyebrow: 'Next episode', title: 'Show C', button: 'Play' });
