@@ -27,6 +27,8 @@ describe('keyAction', () => {
     ['f', 'full'],
     ['F', 'full'],
     ['p', 'pip'],
+    ['e', 'episodes'],
+    ['E', 'episodes'],
     ['?', 'help']
   ])('%j → %s', (key, act) => {
     expect(k(key)).toEqual({ act });
@@ -92,7 +94,7 @@ describe('SHORTCUTS (the "?" list)', () => {
 
   it('lists every action the map has', () => {
     const listed = new Set(SHORTCUTS.flatMap(([keys]) => keys.flatMap((n) => press(n).map((a) => a && a.act))));
-    expect([...listed].sort()).toEqual(['close', 'full', 'help', 'jump', 'mute', 'next', 'pause', 'pip', 'seek', 'skip', 'subs', 'volume']);
+    expect([...listed].sort()).toEqual(['close', 'episodes', 'full', 'help', 'jump', 'mute', 'next', 'pause', 'pip', 'seek', 'skip', 'subs', 'volume']);
   });
 
   it('alternatives on one row do the same thing', () => {

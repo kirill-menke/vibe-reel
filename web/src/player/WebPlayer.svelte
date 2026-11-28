@@ -16,7 +16,7 @@
  *             (on the picture: without pausing); the wheel over the speaker
  *             sets the volume
  *   keyboard  shortcuts.js maps keys to actions (Space / K, ← → / J L, 0–9,
- *             ↑ ↓, M, C, S, Shift+N, F, P, ?, Esc); "?" lists them. Each
+ *             ↑ ↓, M, C, S, E, Shift+N, F, P, ?, Esc); "?" lists them. Each
  *             action that changes nothing visible in the bar answers with a
  *             flash on the picture (play/pause, ∓10 s that adds up while the
  *             key repeats, volume %, the time a digit jumped to). Esc closes
@@ -24,15 +24,18 @@
  *             the player
  *   pieces    the phone's Scrubber (trickplay while dragging, plus a hover
    *             preview here), UpNextCard, ChapterPanel, TrackPanel (as the
-   *             right-hand panels), the skip chip, loading / buffering /
-   *             error cards; volume slider, Picture in Picture (where the
-   *             browser has it) and full screen in the bottom row. */
+   *             right-hand panels, with our own EpisodePanel: the playing
+   *             episode's season, a click switches episode in place), the
+   *             skip chip, loading / buffering / error cards; volume slider,
+   *             Picture in Picture (where the browser has it) and full screen
+   *             in the bottom row. */
   import { onMount, untrack, tick, flushSync } from 'svelte';
   import { fade } from 'svelte/transition';
   import Icon from '$p/components/Icon.svelte';
   import Scrubber from '$p/player/Scrubber.svelte';
   import TrackPanel from '$p/player/TrackPanel.svelte';
   import ChapterPanel from '$p/player/ChapterPanel.svelte';
+  import EpisodePanel from './EpisodePanel.svelte';
   import UpNextCard from '$p/player/UpNextCard.svelte';
   import { imgUrl, pickSize } from '$lib/api.js';
   import { fmtTime } from '$lib/format.js';
@@ -341,6 +344,23 @@
   function openChapters() {
     P.panel = P.panel === 'chapters' ? null : 'chapters';
     showOsd();
+  }
+  /* Episodes: the playing episode's season, to switch without leaving the
+   * player. Not for a title watched while it downloads (P.pending): that one
+   * is no library item yet. */
+  const canEps = $derived(!!P.item && P.item.Type === 'Episode' && !!P.item.SeriesId && !P.trailer && !P.pending);
+  function openEpisodes() {
+    P.panel = P.panel === 'episodes' ? null : 'episodes';
+    showOsd();
+  }
+  /* A row of the list: the playing one only closes it; another goes the way
+   * of Next episode (the engine reports where this one was left, shows the
+   * loading card and resumes or starts the one picked). */
+  /** @param {Jf.BaseItemDto} ep */
+  function pickEpisode(ep) {
+    if (!P.item || ep.Id === P.item.Id) return closePanel();
+    P.next = ep;
+    playNext(true);
   }
 
   /* C: subtitles off, or back on — the last track this session, else the
@@ -874,6 +894,9 @@
       case 'pip':
         if (pipOk && live) act = togglePip;
         break;
+      case 'episodes':
+        if (live && canEps) act = openEpisodes;
+        break;
       case 'next':
         if (P.next && !P.trailer) act = () => playNext(true);
         break;
@@ -886,7 +909,7 @@
   }
 
   /* the "?" list names only the keys that do something now */
-  const keyRows = $derived(shortcutRows({ pip: pipOk, skip: !P.trailer && P.skips.length > 0, next: !!P.next && !P.trailer, subs: hasSubs }));
+  const keyRows = $derived(shortcutRows({ pip: pipOk, skip: !P.trailer && P.skips.length > 0, episodes: canEps, next: !!P.next && !P.trailer, subs: hasSubs }));
 
   /* the position slider is a Tab stop here (the phone's is touch-only): ← →
    * seek, Home / End, and its aria-valuetext reads "0:42 of 1:52:10" */
@@ -1039,6 +1062,11 @@
         {#if quality}
           <button class="pchip" class:pchip--on={P.panel === 'tracks' && trackTab === 'quality'} type="button" data-ptoggle data-tip="Streaming quality" aria-haspopup="dialog" aria-expanded={P.panel === 'tracks' && trackTab === 'quality'} aria-label="Streaming quality: {quality.label}" onclick={() => openTracks('quality')}><Icon name="settings" />{quality.reduced ? quality.res || 'Reduced' : 'Original'} <span class="pchip__dim">{quality.reduced ? quality.mbit + ' Mbit/s' : 'fits ' + quality.mbit + ' Mbit/s'}</span></button>
         {/if}
+        {#if canEps}
+          <button class="wpbtn" class:wpbtn--on={P.panel === 'episodes'} type="button" data-ptoggle aria-label="Episodes" data-tip="Episodes (E)" aria-haspopup="dialog" aria-expanded={P.panel === 'episodes'} onclick={openEpisodes}>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM6.5 7h11M9 4h6" /></svg>
+          </button>
+        {/if}
         {#if P.next && !P.trailer}
           <button class="wpbtn" type="button" aria-label="Next episode" data-tip={nextTip} onclick={() => playNext(true)}><Icon name="skip" /></button>
         {/if}
@@ -1128,6 +1156,8 @@
     <TrackPanel initial={trackTab} onclose={closePanel} />
   {:else if P.panel === 'chapters'}
     <ChapterPanel onclose={closePanel} />
+  {:else if P.panel === 'episodes'}
+    <EpisodePanel onclose={closePanel} onpick={pickEpisode} />
   {/if}
 
   {#if help}

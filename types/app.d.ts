@@ -104,8 +104,9 @@ declare namespace VR {
   }
 
   /** Which OSD dropdown is open. TV: audio / subs / picture (PlayerMenu) and chapters (VideoLayer);
-   * phone: tracks (TrackPanel) and chapters (ChapterPanel). */
-  type PlayerPanel = 'audio' | 'subs' | 'picture' | 'chapters' | 'tracks';
+   * phone: tracks (TrackPanel) and chapters (ChapterPanel); web: those two and episodes
+   * (web/src/player/EpisodePanel.svelte). */
+  type PlayerPanel = 'audio' | 'subs' | 'picture' | 'chapters' | 'tracks' | 'episodes';
 
   /** A Skip-chip kind (segments.js). */
   type SkipKind = 'intro' | 'recap' | 'preview';

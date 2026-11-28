@@ -141,7 +141,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   60 s, it rechecks the server and the token.
 - `player/WebPlayer.svelte` maps the mouse and keyboard onto `src/lib/player.svelte.js`:
   - Space or K: play/pause. ← → or J L: ∓10 s. 0–9: jump to 0–90 %. ↑ ↓: volume.
-    M: mute. C: subtitles. S: skip intro/recap. Shift+N: next episode.
+    M: mute. C: subtitles. S: skip intro/recap. E: the Episodes list. Shift+N: next episode.
     F: full screen. P: Picture in Picture. ?: the list of shortcuts.
   - Esc: closes the shortcut list, else a panel, else leaves full screen, else
     dismisses Up Next, else closes the player. In full screen the browser takes Esc
@@ -151,7 +151,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     and keyboard focus inside them keeps them up. The player holds MODAL `player`. On
     close, focus goes back to whatever opened it (Trailer/Play button, episode row,
     Continue Watching tile), else to the page's main action (`player/focusnav.js`).
-  - Popovers (tracks, chapters) take focus on the selected option; ↑ ↓ Home End move
+  - Popovers (tracks, chapters, episodes) take focus on the selected option; ↑ ↓ Home End move
     within a column, ← → between Audio · Quality · Subtitles, Space/Enter choose, and
     closing gives focus back to the chip. The "?" list focuses its Close, traps Tab and
     lists only the keys that apply now (`shortcutRows`). The volume slider is 0–100 %
@@ -171,6 +171,17 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     bottom row; a keyboard-focus tooltip fades after ~2.4 s.
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left.
+  - Episodes (`player/EpisodePanel.svelte`, web only): while a library episode plays
+    (not a trailer, not a title watched while it downloads) the bar has an Episodes
+    button before Next episode; it or E opens `P.panel = 'episodes'`, a popover in the
+    Chapters panel's shell headed "Season N". It lists the playing episode's season from
+    `/Shows/{id}/Episodes?SeasonId=…&IsMissing=false` (every row has a file), kept while
+    that episode plays: number · title, runtime, "Now playing" or "Watched". Text only:
+    stills and synopses spoil. The list arrives after the panel took focus, so the panel
+    moves focus from its Close to the playing row. A click on another row sets `P.next`
+    to it and calls `playNext(true)`: the engine reports where the episode was left and
+    resumes or starts the one picked; a click on the playing row only closes
+    (`test/web/player-episodes.web.test.js`, `e2e/scenarios/8e-web-episodes.test.mjs`).
   - The phone's Track/Chapter panels are popovers over the right end of the bar; a
     click anywhere outside closes them (on the picture without pausing). The Up Next
     card is the phone's, with its "Still watching?" hold after two episodes that

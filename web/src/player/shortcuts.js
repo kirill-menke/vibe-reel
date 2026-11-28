@@ -9,7 +9,7 @@ export const SEEK_STEP = 10;
 export const VOL_STEP = 0.05;
 export const VOL_KEY = 'reel.web.volume';
 
-/** @typedef {'close' | 'pause' | 'seek' | 'jump' | 'volume' | 'mute' | 'subs' | 'skip' | 'full' | 'pip' | 'next' | 'help'} PlayerAct */
+/** @typedef {'close' | 'pause' | 'seek' | 'jump' | 'volume' | 'mute' | 'subs' | 'skip' | 'full' | 'pip' | 'episodes' | 'next' | 'help'} PlayerAct */
 
 /** The action a key press means, or null for a key the player leaves alone
  * (anything with Ctrl, ⌘ or Alt — browser and OS shortcuts stay theirs).
@@ -49,6 +49,8 @@ export function keyAction(e) {
       return { act: 'pip' };
     case 'n':
       return e.shiftKey ? { act: 'next' } : null;
+    case 'e':
+      return { act: 'episodes' };
     case '?':
       return { act: 'help' };
   }
@@ -69,6 +71,7 @@ export const SHORTCUTS = [
   [['M'], 'Mute'],
   [['C'], 'Subtitles on / off'],
   [['S'], 'Skip intro / recap'],
+  [['E'], 'Episodes'],
   [['Shift+N'], 'Next episode'],
   [['F'], 'Full screen (or double-click)'],
   [['P'], 'Picture in Picture'],
@@ -77,13 +80,14 @@ export const SHORTCUTS = [
 ];
 
 /** The rows that apply right now: S only while a skip chip can show (never
- * for a trailer), Shift+N only with a next episode, C only with subtitles to
- * switch, P only where the browser has Picture in Picture.
- * @param {{ pip?: boolean, skip?: boolean, next?: boolean, subs?: boolean }} [now]
+ * for a trailer), E only while an episode plays, Shift+N only with a next
+ * episode, C only with subtitles to switch, P only where the browser has
+ * Picture in Picture.
+ * @param {{ pip?: boolean, skip?: boolean, episodes?: boolean, next?: boolean, subs?: boolean }} [now]
  * @returns {[string[], string][]} */
-export function shortcutRows({ pip = true, skip = true, next = true, subs = true } = {}) {
+export function shortcutRows({ pip = true, skip = true, episodes = true, next = true, subs = true } = {}) {
   /** @type {Record<string, boolean>} */
-  const off = { P: !pip, S: !skip, 'Shift+N': !next, C: !subs };
+  const off = { P: !pip, S: !skip, E: !episodes, 'Shift+N': !next, C: !subs };
   return SHORTCUTS.filter(([keys]) => !off[keys[0]]);
 }
 

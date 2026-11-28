@@ -1,7 +1,8 @@
 /* The desktop player's keyboard and wheel helpers (UX round, player lane):
  *
  *   shortcutRows()  the "?" list names only keys that do something now — no
- *                   "S Skip intro" or "Shift+N Next episode" over a trailer
+ *                   "S Skip intro", "E Episodes" or "Shift+N Next episode"
+ *                   over a trailer
  *   wheelSteps()    the volume follows the distance scrolled: one step per
  *                   mouse notch, one per WHEEL_PX of trackpad travel (counting
  *                   events, a short swipe went 0.85 → 0.35)
@@ -18,13 +19,21 @@ describe('shortcutRows', () => {
     expect(shortcutRows()).toEqual(SHORTCUTS);
   });
 
-  it('drops S without a skip, Shift+N without a next episode, C without subtitles, P without PiP', () => {
-    const k = keysOf(shortcutRows({ skip: false, next: false, subs: false, pip: false }));
+  it('drops S without a skip, E while no episode plays, Shift+N without a next episode, C without subtitles, P without PiP', () => {
+    const k = keysOf(shortcutRows({ skip: false, episodes: false, next: false, subs: false, pip: false }));
     expect(k).not.toContain('S');
+    expect(k).not.toContain('E');
     expect(k).not.toContain('Shift+N');
     expect(k).not.toContain('C');
     expect(k).not.toContain('P');
     expect(k).toEqual(['Space', '←', '→', '0–9', '↑', 'M', 'F', '?', 'Esc']);
+  });
+
+  it('E sits before Shift+N: the last episode of a show still lists its season', () => {
+    const k = keysOf(shortcutRows({ next: false }));
+    expect(k).toContain('E');
+    expect(k).not.toContain('Shift+N');
+    expect(keysOf(SHORTCUTS).indexOf('E') + 1).toBe(keysOf(SHORTCUTS).indexOf('Shift+N'));
   });
 
   it('Esc says what it closes, in order', () => {
