@@ -164,9 +164,10 @@
     if (!scrollBlur && !term) morph(() => (engaged = false));
   }
 
-  /* scrolling the results puts the keyboard away, as iOS search does — search
-   * mode stays (UISearchController keeps Cancel up), so nothing jumps under
-   * the finger */
+/* scrolling the results puts the keyboard away, as iOS search does — search
+ * mode stays (UISearchController keeps Cancel up), so nothing jumps under
+ * the finger. A desktop has no keyboard to put away: there the cursor stays
+ * in the pinned field and typing goes on refining the query */
   let focusY = 0; // scrollTop at focus: the scroll-blur reference
   let backY = 0; // scrollTop before search mode: Cancel returns there
   let scrollBlur = false;
@@ -174,7 +175,7 @@
   function onScroll() {
     if (!el) return;
     atTop = el.scrollTop < 8;
-    if (focused && Math.abs(el.scrollTop - focusY) > 24) {
+    if (!__WEB__ && focused && Math.abs(el.scrollTop - focusY) > 24) {
       scrollBlur = true;
       inputEl?.blur();
       scrollBlur = false;

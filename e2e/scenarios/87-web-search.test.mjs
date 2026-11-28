@@ -2,7 +2,8 @@
  * `searching` is always on under `__WEB__`). The field heads the page and
  * the charts sit under it whether the field has the focus or not: arriving
  * from the navigation, Esc, a click into the field and Tab move nothing, and
- * a card clicked while the field has the focus opens.
+ * a card clicked while the field has the focus opens. Scrolling the results
+ * leaves the cursor in the field, so typing goes on.
  * UI-agnostic: the search input, the first chart button, their positions. */
 import { test, assert } from '../lib/runner.mjs';
 import { sleep } from '../lib/page.mjs';
@@ -69,4 +70,46 @@ test('web search: the field and the charts stay where they are when the field ta
   });
   await page.click(edge.x, edge.y);
   await waitRoute(page, 'chart', { h1: /Top/, path: /^\/search\/chart\// });
+});
+
+test('web search: the cursor stays in the field while the results scroll, and typing goes on', { app: 'web' }, async (t) => {
+  const { page } = t;
+  await bootWeb(t);
+  await waitRoute(page, 'home');
+  await openSection(page, 'Search');
+  await waitRoute(page, 'search', { h1: 'Search', path: '/search' });
+  await page.waitFor((sel) => document.activeElement?.matches(sel), { what: 'the field has the focus' }, FIELD);
+
+  // the indexers' answer too: it returns the results to their top
+  await page.chars('harbor');
+  await page.waitFor(() => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    return /Harbor Lights/.test(route?.textContent || '');
+  }, { what: 'results for "harbor" from the indexers', timeout: 10000 });
+
+  // the wheel over the results: the page scrolls by more than the phone's 24 px
+  const scrolled = () => page.eval((sel) => {
+    const main = document.querySelector(sel).closest('main');
+    return Math.max(main.scrollTop, document.scrollingElement.scrollTop);
+  }, FIELD);
+  await page.s.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 600, deltaX: 0, deltaY: 300 });
+  await page.waitFor((sel) => {
+    const main = document.querySelector(sel).closest('main');
+    return Math.max(main.scrollTop, document.scrollingElement.scrollTop) > 24;
+  }, { what: 'the results scrolled by more than 24 px' }, FIELD);
+  await sleep(SETTLE);
+  const y = await scrolled();
+  assert(y > 24, 'the results scrolled: ' + y);
+
+  const field = () => page.eval((sel) => {
+    const f = document.querySelector(sel);
+    const b = f.getBoundingClientRect();
+    return { focus: document.activeElement === f, value: f.value, visible: b.top >= 0 && b.bottom <= innerHeight };
+  }, FIELD);
+  assert.deepEqual(await field(), { focus: true, value: 'harbor', visible: true }, 'the pinned field kept the cursor');
+
+  // the next keystroke refines the query
+  await page.chars(' l');
+  assert.deepEqual(await field(), { focus: true, value: 'harbor l', visible: true }, 'typing reached the field');
+  await page.waitFor(() => /[?&]q=harbor(\+|%20)l/.test(location.search), { what: 'the address follows the longer query', timeout: 10000 });
 });
