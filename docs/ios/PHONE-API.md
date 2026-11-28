@@ -76,7 +76,9 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   mounts the one `ActionSheet`; scrim / Cancel / Escape → false; a newer confirm answers the open one
   false). `confirmMenu(items)` shows cancel.svelte.js's `confirmItems()` shape as an action sheet and
   runs its action on yes: `confirmMenu(confirmItems(what, n, fn))` instead of a second ContextMenu.
-  Wired: Library pending tile, PendingDetail (Cancel action + episode rows) and SeriesDetail
+  Wired: the pending tile of Library and of Home's Recently Added rails (`pendmenu.js`:
+  `pendingMenu(g)` → the tile's menu items, Open · Cancel download…, the latter only with
+  `canCancelGroup(g)`), PendingDetail (Cancel action + episode rows) and SeriesDetail
   (episode rows) cancels via `confirmMenu`; SeriesDetail's Watched (whole series) via `confirm()`
   (red only for *unwatched*, which drops resume points); Downloads → Delete; Sign out;
   My library → Delete (`askDelete`, below).
@@ -116,7 +118,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   image's blurhash → tinted loading placeholder), download ({status: 'downloading'|'queued', p,
   sub}), onclick, onlongpress(detail), label, class, children`. No play glyph and no library-status
   badge/caption: the quick-add "+" (`onadd`) is the only mark of an addable title (round 3).
-- **Rail** `title, sub, head snippet, label, bind:track, children` — no "See all" (round 3).
+- **Rail** `title, sub, head snippet, label, bind:track, children` — no "See all" (round 3). A
+  track resting at its start stays there when its tiles change (a tile added before the first).
 - **Grid** `class, style, bind:el, children`.
 - **TopBar** `title (''→wordmark), overlay, solid, actions snippet`; bell count = news + landed; bell →
   `notifications` sheet, avatar → `accounts` sheet. Solid: glass fades in (`::before`), the mark

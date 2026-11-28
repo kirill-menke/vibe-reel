@@ -160,8 +160,8 @@
   import { api, cached, revalidate, errText } from '$lib/api.js';
   import { viewOf, sortOf, setView, isFiltered, clearFilters } from '$lib/libview.svelte.js';
   import { pendingGroups, providerId } from '$lib/activity.svelte.js';
-  import { isCancelling, confirmItems, cancelGroup, canCancelGroup } from '$lib/cancel.svelte.js';
-  import { confirmMenu } from '../lib/confirm.svelte.js';
+  import { isCancelling } from '$lib/cancel.svelte.js';
+  import { pendingMenu } from '../lib/pendmenu.js';
   import { posterThumb } from '$lib/medialib.js';
   import { setPlayed } from '$lib/played.js';
   import { toast } from '$lib/toast.svelte.js';
@@ -552,20 +552,7 @@
   /* actions capture the item: ContextMenu runs them after onclose cleared `menu` */
   const menuItems = $derived.by(() => {
     if (!menu) return [];
-    if (menu.pend) {
-      // a title still downloading: Open · Cancel download… → the action sheet confirms (ACT-01);
-      // Cancel only on the user's own grabs (reel-api's can_cancel: an admin, or a title they added)
-      const g = menu.pend;
-      const open = { label: 'Open', icon: 'info', action: () => openPending(g.key) };
-      if (!g.mediaId || !canCancelGroup(g)) return [open];
-      const n = g.type === 'tv' ? g.items.length : 0;
-      const what = '“' + g.title + '”' + (n ? ' (' + n + (n === 1 ? ' episode' : ' episodes') + ')' : '');
-      return [
-        open,
-        { sep: true },
-        { label: 'Cancel download…', icon: 'x', danger: true, action: () => confirmMenu(confirmItems(what, 1, () => cancelGroup(g))) }
-      ];
-    }
+    if (menu.pend) return pendingMenu(menu.pend); // a title still downloading: Open · Cancel download…
     const it = menu.item;
     const played = !!it.UserData?.Played;
     return [

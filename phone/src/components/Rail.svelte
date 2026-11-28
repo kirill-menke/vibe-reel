@@ -9,6 +9,27 @@
    *   label      aria-label of the section (defaults to title) */
   /** @type {{ title?: string, sub?: string, head?: VR.Snip, label?: string, class?: string, track?: HTMLElement | null, children?: VR.Snip }} */
   let { title = '', sub = '', head, label = '', class: cls = '', track = $bindable(null), children } = $props();
+
+  /* A track resting at its start stays there when a tile arrives before the
+   * first one (Home: a title on its way leads Recently Added): scroll
+   * snapping would follow the old first tile and push the new one out of
+   * view. `rest` is kept by the scroll event, so nothing here reads layout
+   * while tiles mount. */
+  $effect(() => {
+    const t = track;
+    if (!t) return;
+    let rest = true;
+    const onScroll = () => (rest = t.scrollLeft <= 2);
+    const mo = new MutationObserver(() => {
+      if (rest) requestAnimationFrame(() => t.scrollLeft && (t.scrollLeft = 0));
+    });
+    mo.observe(t, { childList: true });
+    t.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      mo.disconnect();
+      t.removeEventListener('scroll', onScroll);
+    };
+  });
 </script>
 
 <section class="rail {cls}" aria-label={label || title || undefined}>

@@ -323,17 +323,18 @@ is not wired on the web): a click of any length stays a click.
   there is neither a title in progress nor a next episode. The phone never makes this
   slide: its hero keeps resume, then new arrivals, and its own Next Up rail.
 - Requested titles lead Recently Added while they download: Home.svelte's `pendMovies` /
-  `pendShows` (computed only inside `__PHONE__ && __WEB__`, while Home is `active` and
-  loaded) are the activity groups no tile of that rail claims (`unclaimedGroups`) and
-  Jellyfin does not have. The rail is only the 16 newest, so each unclaimed group is looked
-  up once with `findJellyfin` (an upgrade or a new episode of an older title resolves and
-  is never drawn; a failed lookup is repeated with the next feed). The tile is the grid's
-  pending tile (dimmed, ring or Queued, status as caption, "<title>, <status>" as its
-  name), opens `/pending/<key>` and has no menu: Cancel is on that page. A rail with no
-  library title yet is drawn for its pending tiles alone. `components/Rail.svelte` keeps a
-  track that rests at its start there when tiles are added (scroll snapping would follow
-  the old first tile). `e2e/scenarios/89-web-home-pending.test.mjs`,
-  `test/web/home-pending.web.test.js`.
+  `pendShows` (shared with the phone; computed while Home is `active` and loaded, a hidden
+  Home keeps its tiles) are the activity groups no tile of that rail claims
+  (`unclaimedGroups`) and Jellyfin does not have. The rail is only the 16 newest, so each
+  unclaimed group is looked up once with `findJellyfin` (an upgrade or a new episode of an
+  older title resolves and is never drawn; a failed lookup is repeated with the next feed).
+  The tile is the grid's pending tile (dimmed, ring or Queued, status as caption,
+  "<title>, <status>" as its name), opens `/pending/<key>` and has the grid tile's menu
+  (`phone/src/lib/pendmenu.js`: Open · Cancel download…, by ⋯, right-click and Shift+F10;
+  dimmed while its cancel is in flight). A rail with no library title yet is drawn for its
+  pending tiles alone. `components/Rail.svelte` keeps a track that rests at its start there
+  when tiles are added (scroll snapping would follow the old first tile).
+  `e2e/scenarios/89-web-home-pending.test.mjs`, `test/web/home-pending.web.test.js`.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
   needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.

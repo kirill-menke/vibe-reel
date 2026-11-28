@@ -61,6 +61,8 @@
   import { onReconnect } from '$lib/reconnect.js';
   import { trending as trend, refreshTrending, lookupOpener, inLibrary, addState, addToLibrary, lookupGroup, findJellyfin } from '$lib/lookup.svelte.js';
   import { pendingGroups, matchGroup, unclaimedGroups, tileStatus } from '$lib/activity.svelte.js';
+  import { isCancelling } from '$lib/cancel.svelte.js';
+  import { pendingMenu } from '../lib/pendmenu.js';
   import { posterThumb } from '$lib/medialib.js';
 
   let { params = {}, active = false } = $props();
@@ -615,7 +617,9 @@
     untrack(() => car.set(n, c));
   });
 
-  let ctx = $state(/** @type {{ kind: string; item: Jf.BaseItemDto; rect: DOMRect; items: VR.CtxItem[]; } | null} */ (null));
+  let ctx = $state(
+    /** @type {{ kind: string; item: Jf.BaseItemDto; pend?: undefined; rect: DOMRect; items: VR.CtxItem[]; } | { kind: 'pend'; item?: undefined; pend: VR.ActivityGroup; rect: DOMRect; items: VR.CtxItem[]; } | null} */ (null)
+  );
 
   /* The full item a "new" slide plays: a movie's own item (the Latest answer
    * carries no MediaSources), a series' next (first) episode. Resolved ahead
@@ -825,47 +829,53 @@
     }
   }
 
+  /* phone: the caption says "Downloading" alone; the ring holds the percent,
+   * and a poster of the phone's rail cut "Downloading 43%" short */
   /** @param {VR.ActivityGroup | null} g @returns {VR.TileDownload | null} */
   function dlOf(g) {
     if (!g) return null;
     const dl = g.status === 'downloading' || g.status === 'importing';
-    return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: tileStatus(g) };
+    const sub = tileStatus(g);
+    return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: __WEB__ ? sub : sub.replace(/ \d+%$/, '') };
   }
 
-  /* web: a requested title Jellyfin does not have yet leads the Recently
-   * Added rail it will land in, as it leads the Movies / Shows grid. A rail
-   * is only the 16 newest titles, so a group none of its tiles claims can
-   * still belong to an older library title (an upgrade, a new episode of a
-   * show): each such group is looked up once (`asked`; a failed lookup is
-   * asked again with the next feed) and drawn only once Jellyfin said it has
-   * no such title (`absent`). The phone's lists stay empty. */
+  /* A requested title Jellyfin does not have yet leads the Recently Added
+   * rail it will land in, as it leads the Movies / Shows grid, with the
+   * grid tile's menu (Open · Cancel download…). A rail is only the 16 newest
+   * titles, so a group none of its tiles claims can still belong to an older
+   * library title (an upgrade, a new episode of a show): each such group is
+   * looked up once (`asked`; a failed lookup is asked again with the next
+   * feed) and drawn only once Jellyfin said it has no such title (`absent`). */
   /** @type {VR.ActivityGroup[]} */
   const NO_GROUPS = [];
   let absent = $state.raw(/** @type {Set<string>} */ (new Set())); // group keys Jellyfin does not have
   /** @type {Set<string>} */
   const asked = new Set();
+  // computed only while Home is shown; a hidden Home keeps its tiles as they were
+  /** @type {{ movie: VR.ActivityGroup[], tv: VR.ActivityGroup[] } | null} */
+  let lastUnclaimed = null;
   const unclaimed = $derived(
-    __PHONE__ && __WEB__ && active && painted && !loading
-      ? { movie: unclaimedGroups(pendingGroups('movie'), movies), tv: unclaimedGroups(pendingGroups('tv'), shows) }
-      : null
+    !painted || loading
+      ? null
+      : active
+        ? (lastUnclaimed = { movie: unclaimedGroups(pendingGroups('movie'), movies), tv: unclaimedGroups(pendingGroups('tv'), shows) })
+        : lastUnclaimed
   );
   const pendMovies = $derived(unclaimed ? unclaimed.movie.filter((g) => absent.has(g.key)) : NO_GROUPS);
   const pendShows = $derived(unclaimed ? unclaimed.tv.filter((g) => absent.has(g.key)) : NO_GROUPS);
-  if (__PHONE__ && __WEB__) {
-    $effect(() => {
-      if (!unclaimed) return;
-      for (const g of [...unclaimed.movie, ...unclaimed.tv]) {
-        if (asked.has(g.key)) continue;
-        asked.add(g.key);
-        findJellyfin({ id: g.mediaId || '', type: g.type, title: g.title, year: g.year }).then(
-          (jf) => {
-            if (!jf && !dead) absent = new Set(absent).add(g.key);
-          },
-          () => asked.delete(g.key)
-        );
-      }
-    });
-  }
+  $effect(() => {
+    if (!unclaimed) return;
+    for (const g of [...unclaimed.movie, ...unclaimed.tv]) {
+      if (asked.has(g.key)) continue;
+      asked.add(g.key);
+      findJellyfin({ id: g.mediaId || '', type: g.type, title: g.title, year: g.year }).then(
+        (jf) => {
+          if (!jf && !dead) absent = new Set(absent).add(g.key);
+        },
+        () => asked.delete(g.key)
+      );
+    }
+  });
 </script>
 
 <main
@@ -1062,11 +1072,14 @@
   rect={ctx?.rect}
   items={ctx?.items || []}
   fit={ctx && (ctx.kind === 'cw' || ctx.kind === 'nextup') ? 'card' : 'rect'}
-  label={ctx ? titleOf(ctx.item) : ''}
+  label={ctx ? (ctx.pend ? ctx.pend.title : titleOf(ctx.item)) : ''}
   onclose={() => (ctx = null)}
 >
   {#snippet preview()}
-    {#if ctx}
+    {#if ctx?.pend}
+      {@const g = ctx.pend}
+      <Tile title={g.title} sub={g.year ? String(g.year) : ''} img={posterThumb(g.poster)} download={dlOf(g)} fluid eager />
+    {:else if ctx}
       {@const it = ctx.item}
       {#if ctx.kind === 'cw' || ctx.kind === 'nextup'}
         <Tile
@@ -1096,7 +1109,9 @@
           img={posterThumb(g.poster)}
           download={dlOf(g)}
           label="{g.title}, {tileStatus(g)}"
+          class={g.items.every(isCancelling) ? 'is-cancelling' : ''}
           onclick={() => openPending(g.key)}
+          onlongpress={(d) => (ctx = { kind: 'pend', pend: g, rect: d.rect, items: pendingMenu(g) })}
         />
       </div>
     {/each}

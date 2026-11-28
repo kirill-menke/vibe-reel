@@ -35,7 +35,7 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   (`addToLibrary` → `undoAdd`, `mlLibraryUndo` with the add's token), Undo after *Get* in the bell
   (`getSeason` → `undoGetSeason`, `mlSeasonSearchUndo`) — both only `if (__PHONE__)`, the TV has no
   undo there — and *Cancel download* (`src/lib/cancel.svelte.js`, `mlCancelDownload`): long-press
-  a downloading/queued episode row (SeriesDetail, PendingDetail), a pending tile (Library) or
+  a downloading/queued episode row (SeriesDetail, PendingDetail), a pending tile (Library, Home) or
   PendingDetail's *Cancel* action → confirm menu. A torrent goes as a whole (a season pack is
   every episode in it); the confirm says so.
   **Owner-only since 2026-10-05** (run/design.md §5, §7.5): reel-api lets a normal user cancel
@@ -308,9 +308,17 @@ semantics:
   text, home.css). The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on
   the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
-  The Recently Added rails list library titles only: the `latest` snippet's pending tiles
-  (`pendMovies` / `pendShows`, a title on its way at the head of the rail) are the web's, and
-  both lists are always empty in the phone build.
+  A requested title Jellyfin does not have yet leads the Recently Added rail of its kind (the
+  `latest` snippet's `pendMovies` / `pendShows`, since 2026-11-28 on the phone too): the
+  activity groups no tile of the rail claims (`unclaimedGroups`), each looked up once with
+  `findJellyfin` (the rail is only the 16 newest; a failed lookup is repeated with the next
+  feed) and drawn when the library has no such title. Computed while Home is shown; a hidden
+  Home keeps its tiles. The tile is dimmed with the ring or Queued, captioned "Downloading"
+  (the ring holds the percent; the web's caption keeps it), opens the pending page and has
+  the grid tile's long-press menu (`lib/pendmenu.js`: Open · Cancel download…).
+  `components/Rail.svelte` keeps a track resting at its start there when tiles are added
+  (scroll snapping would follow the old first tile and cut the new one off).
+  `e2e/scenarios/5f-phone-home-pending.test.mjs`, `test/phone/pendmenu.test.js`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,
