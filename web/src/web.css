@@ -5,7 +5,7 @@
 
      1. tokens        responsive token reassignments (the phone's are px for 393)
      2. shell         top navigation, the stage under it, route fade
-     3. pages         tab roots, rails (◀ ▶), grids, Home hero, title pages
+     3. pages         tab roots, rails (edge paddles), grids, Home hero, title pages
      4. popovers      the phone's sheets as popovers / dialogs, confirm, toast
      5. hover         pointer affordances (the phone has none by design)
      6. player        the desktop player (web/src/player/WebPlayer.svelte)
@@ -90,7 +90,7 @@
    :root comes later in the cascade, so ours win without repeating them) */
 
 /* scrollbars: the phone hides them all (touch has no use for them); a mouse
-   wants the page's — thin, dark — while rails keep theirs hidden (◀ ▶) */
+   wants the page's — thin, dark — while rails keep theirs hidden (edge paddles) */
 .screen, .wsheet .sheet__body { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
 .screen::-webkit-scrollbar, .wsheet .sheet__body::-webkit-scrollbar { display: block; width: 10px; }
 .screen::-webkit-scrollbar-thumb, .wsheet .sheet__body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
@@ -169,13 +169,15 @@ html, body { overflow: hidden; }
 .toast { bottom: var(--s-8); }
 
 /* ================================================================= 3. pages */
-/* rails: the track hides its bar and snaps lightly; edge paddles over it,
-   shown on hover (as streaming sites do), page it for a mouse */
+/* rails: the track hides its bar and snaps lightly; edge paddles over it page
+   it for a mouse. A paddle rests dimmed, so a rail that goes on shows it
+   before the pointer arrives (and where nothing hovers), and is full under
+   the pointer */
 .rail__track { scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); overscroll-behavior-x: contain; }
 .wrail__wrap { position: relative; }
 .wrail__edge {
   position: absolute; top: 0; bottom: 0; z-index: 2; width: var(--gutter); min-width: 36px;
-  display: grid; place-items: center; color: var(--text); opacity: 0;
+  display: grid; place-items: center; color: var(--text); opacity: 0.6;
   transition: opacity var(--dur-fast) linear;
 }
 .wrail__edge--l { left: 0; background: linear-gradient(90deg, rgba(10, 10, 12, 0.9), rgba(10, 10, 12, 0)); }

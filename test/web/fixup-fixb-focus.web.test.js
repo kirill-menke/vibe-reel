@@ -5,7 +5,7 @@
  *  - searchurl.js: Esc on Search's empty field leaves it for the page;
  *  - Rail.svelte (web): ←/→ step between any rail cells (a cast member's
  *    button, a tile wrapped in a cell), never from a nested control; the
- *    hover edge paddles page the track and are named after the rail;
+ *    edge paddles page the track and are named after the rail;
  *  - roving-live.js: Home's stable h1, the slide titles one level down;
  *  - gridkeys-slices.js settleFirst(): a cold grid's wait for the feed. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -225,13 +225,13 @@ describe('Rail (web): ←/→ between any cells; titled edge paddles', () => {
     expect(document.activeElement).toBe(two);
   });
 
-  it('names the hover edge paddles after the rail, out of the Tab order; the head has no buttons', async () => {
+  it('names the edge paddles after the rail for a screen reader, out of the Tab order; the head has no buttons', async () => {
     await rail('');
     expect(document.querySelector('.rail__head button')).toBeNull();
     const edges = [...document.querySelectorAll('.wrail__edge')];
-    expect(edges.map((b) => b.getAttribute('title'))).toEqual(['Scroll Cast & Crew left', 'Scroll Cast & Crew right']);
+    expect(edges.map((b) => b.getAttribute('aria-label'))).toEqual(['Scroll Cast & Crew left', 'Scroll Cast & Crew right']);
     for (const e of edges) {
-      expect(e.getAttribute('aria-hidden')).toBe('true');
+      expect(e.hasAttribute('aria-hidden')).toBe(false);
       expect(e.getAttribute('tabindex')).toBe('-1');
     }
   });
@@ -266,9 +266,33 @@ describe('Rail (web): ←/→ between any cells; titled edge paddles', () => {
     expect(calls).toEqual([680, 680, -680]);
   });
 
+  it('a tile arriving before the first one of a resting rail does not show the left paddle while the track settles', async () => {
+    const track = await rail('<button class="cast">A</button>');
+    const left = /** @type {HTMLButtonElement} */ (document.querySelector('.wrail__edge--l'));
+    let scrollLeft = 0;
+    Object.defineProperty(track, 'clientWidth', { value: 800 });
+    Object.defineProperty(track, 'scrollWidth', { value: 2000 });
+    Object.defineProperty(track, 'scrollLeft', { get: () => scrollLeft, set: (v) => (scrollLeft = v) });
+    await wait(450); // past the hold the test's own cells started
+    track.prepend(document.createElement('button'));
+    await tick(); // the observer
+    scrollLeft = 163; // snapping follows the old first tile
+    track.dispatchEvent(new Event('scroll'));
+    flushSync();
+    expect(left.hidden).toBe(true);
+    await frame(); // pinned back to the start
+    expect(scrollLeft).toBe(0);
+    // the user's own scroll, once it has settled, brings the paddle
+    await wait(450);
+    scrollLeft = 500;
+    track.dispatchEvent(new Event('scroll'));
+    flushSync();
+    expect(left.hidden).toBe(false);
+  });
+
   it('an unnamed rail still says which way', async () => {
     await rail('', { title: '' });
-    expect([...document.querySelectorAll('.wrail__edge')].map((b) => b.getAttribute('title'))).toEqual(['Scroll left', 'Scroll right']);
+    expect([...document.querySelectorAll('.wrail__edge')].map((b) => b.getAttribute('aria-label'))).toEqual(['Scroll left', 'Scroll right']);
   });
 });
 

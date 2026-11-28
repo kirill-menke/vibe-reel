@@ -1,9 +1,10 @@
 <script>
   /* Web variant of phone/src/components/Rail.svelte (swapped in by
-   * web/vite.config.js; same props). A mouse can't swipe: while the pointer is
-   * over the track, a paddle at each edge pages it by most of its width
-   * (smoothly); none at the end it has reached. The track still scrolls by
-   * trackpad / Shift+wheel, and ← / → step between its tiles from the keyboard. */
+   * web/vite.config.js; same props). A mouse can't swipe: a paddle at each
+   * edge of the track pages it by most of its width (smoothly), dimmed until
+   * the pointer is over the track; none at the end it has reached. The track
+   * still scrolls by trackpad / Shift+wheel, and ← / → step between its tiles
+   * from the keyboard. */
   import Icon from '$p/components/Icon.svelte';
 
   /** @type {{ title?: string, sub?: string, head?: VR.Snip, label?: string, class?: string, track?: HTMLElement | null, children?: VR.Snip }} */
@@ -11,26 +12,39 @@
 
   let atStart = $state(true);
   let atEnd = $state(true);
+  /* until then a track resting at its start counts as there, whatever it reads */
+  let heldUntil = 0;
+  const HOLD_MS = 400;
 
   function measure() {
     const t = track;
     if (!t) return;
-    atStart = t.scrollLeft <= 2;
+    atStart = t.scrollLeft <= 2 || performance.now() < heldUntil;
     atEnd = t.scrollLeft + t.clientWidth >= t.scrollWidth - 2;
   }
 
   /* re-measure on scroll, on resize, and when tiles come and go. A track
    * resting at its start stays there when a tile arrives before the first one
    * (Home: a title on its way leads Recently Added): scroll snapping would
-   * follow the old first tile and push the new one out of view. */
+   * follow the old first tile and push the new one out of view. The snap
+   * moves the track for a few frames before it is back at 0 (163 px, then 7
+   * to 0 over 200 ms, measured): the start is held meanwhile, or the left
+   * paddle would show for that moment. */
   $effect(() => {
     const t = track;
     if (!t) return;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(t);
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let held;
     const mo = new MutationObserver(() => {
       const rest = atStart;
+      if (rest) {
+        heldUntil = performance.now() + HOLD_MS;
+        clearTimeout(held);
+        held = setTimeout(measure, HOLD_MS);
+      }
       requestAnimationFrame(() => {
         if (rest && t.scrollLeft) t.scrollLeft = 0;
         measure();
@@ -40,6 +54,7 @@
     t.addEventListener('scroll', measure, { passive: true });
     return () => {
       ro.disconnect();
+      clearTimeout(held);
       mo.disconnect();
       t.removeEventListener('scroll', measure);
     };
@@ -51,6 +66,7 @@
   function page(dir) {
     const t = track;
     if (!t) return;
+    heldUntil = 0; // the user moves it: the paddles follow at once
     const step = Math.max(200, t.clientWidth * 0.85);
     t.scrollBy({ left: dir * step, behavior: smooth() });
   }
@@ -74,12 +90,11 @@
   /* A cell's own stop: the track's child itself when it takes focus (a cast
    * member's button), else the first focusable inside it (Home and Search wrap
    * a tile in a .home__cell). A nested control — the quick-add "+", the ⋯ —
-   * comes after its tile in the cell and is never the cell's stop. A cell that
-   * isn't drawn (Continue Watching's first, which is Home's hero) has none. */
+   * comes after its tile in the cell and is never the cell's stop. */
   const STOP = 'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])';
   /** @param {Element | undefined} cell @returns {HTMLElement | null} */
   const stopOf = (cell) =>
-    /** @type {HTMLElement | null} */ (!cell || (cell.checkVisibility && !cell.checkVisibility()) ? null : cell.matches(STOP) ? cell : cell.querySelector(STOP));
+    /** @type {HTMLElement | null} */ (!cell ? null : cell.matches(STOP) ? cell : cell.querySelector(STOP));
   /** the target's cell when the target is that cell's stop @param {EventTarget | null} t */
   function cellOf(t) {
     const tr = track;
@@ -139,10 +154,10 @@
     <!-- tabindex -1: Firefox makes a scrolling track a Tab stop of its own (an
          empty one before the first tile); the tiles are the stops -->
     <div class="rail__track" bind:this={track} onkeydown={onKey} onfocusin={onFocusIn} role="presentation" tabindex="-1">{@render children?.()}</div>
-    <!-- hover paddles, the mouse's way to page the track: out of the Tab order
-         and the accessibility tree (← / → and Tab reach every tile), named
-         after the rail in a tooltip -->
-    <button type="button" class="wrail__edge wrail__edge--l" tabindex="-1" aria-hidden="true" title={leftName} hidden={atStart} onclick={() => page(-1)}><Icon name="chevron-left" /></button>
-    <button type="button" class="wrail__edge wrail__edge--r" tabindex="-1" aria-hidden="true" title={rightName} hidden={atEnd} onclick={() => page(1)}><Icon name="chevron-right" /></button>
+    <!-- edge paddles, the mouse's way to page the track: out of the Tab order
+         (← / → and Tab reach every tile), named after the rail for a screen
+         reader and, through tiletips.js, in a tooltip -->
+    <button type="button" class="wrail__edge wrail__edge--l" tabindex="-1" aria-label={leftName} hidden={atStart} onclick={() => page(-1)}><Icon name="chevron-left" /></button>
+    <button type="button" class="wrail__edge wrail__edge--r" tabindex="-1" aria-label={rightName} hidden={atEnd} onclick={() => page(1)}><Icon name="chevron-right" /></button>
   </div>
 </section>

@@ -270,9 +270,10 @@ is not wired on the web): a click of any length stays a click.
   the grid; ↑ ↓ cross into the next grid on the page). Tiles stay Tab stops.
 - Rails: ← → step between a rail's cells (tiles, Home cells, cast members); Tab onto a
   half-visible cell glides it into view as ← → do. A mouse pages a rail with the edge
-  paddles that show while the pointer is over its track (`tabindex=-1`, `aria-hidden`,
-  the rail's name in their title; none at the end the track has reached); the rail's
-  head carries no buttons (the ◀ ▶ there did the same job and went on 2026-11-28).
+  paddles over its track: dimmed at rest, full while the pointer is over the track,
+  `tabindex=-1`, the rail's name in their `aria-label` (tiletips.js shows it as the
+  tooltip); none at the end the track has reached. The rail's head carries no buttons
+  (the ◀ ▶ there did the same job and went on 2026-11-28).
   Region names include the sub line.
 - Sort & filter opened from the Genre chip lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
