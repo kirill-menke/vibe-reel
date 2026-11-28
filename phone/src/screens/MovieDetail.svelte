@@ -186,7 +186,7 @@
     <Overview text={item.Overview || ''} />
     <TechBadges {badges} />
     {#if slow}
-      <p class="detail__hint"><Icon name="info" />{slow.capped ? 'At your streaming quality this needs' : 'This file needs'} about {slow.need} Mbit/s; the phone got about {slow.got} earlier — expect buffering.</p>
+      <p class="detail__hint"><Icon name="info" />{slow.capped ? 'At your streaming quality this needs' : 'This file needs'} about {slow.need} Mbit/s; {__WEB__ ? 'this computer' : 'the phone'} got about {slow.got} earlier — expect buffering.</p>
     {/if}
   </div>
 
