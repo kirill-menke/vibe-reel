@@ -97,7 +97,10 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   hash, w=32, h=18)`, `blurFor(item, url)` — the `ImageBlurHashes` entry of the exact image an
   `imgUrl()` URL names (type + `tag=`), else that type's first hash.
 - `homesnap.svelte.js` (Home only): `seedHome(paths)` seeds the api.js store from
-  `localStorage['reel.homeSnap.<userId>']` (≤ 14 days) → `{trend}` | null; `saveHome(paths, trend)`
+  `localStorage['reel.homeSnap.<userId>']` (≤ 14 days) → `{trend}` | null (null too when the snapshot
+  lacks one of the paths and holds no title Home would show (titles removed from Continue Watching or
+  Next Up do not count): Home then loads instead of painting an empty library, as after a release
+  that changed a rail's request); `saveHome(paths, trend)`
   (debounced 1.5 s; trimmed items, ~35 KB); `homeSnap.shown` — Home painted something this session
   (the offline banner's "Showing what was loaded last."). Snapshots of accounts no longer in
   `reel.accounts` are pruned at boot. A snapshot item has no `MediaSources`: never play from it.

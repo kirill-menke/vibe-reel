@@ -10,7 +10,8 @@
  * under the banner ("Showing what was loaded last").
  *
  *   seedHome(paths)        → { trend } | null: seeds the store for these paths
- *                            from the snapshot (≤ 14 days old)
+ *                            from the snapshot (≤ 14 days old); null as well when
+ *                            it lacks one of them and holds no title Home would show
  *   saveHome(paths, trend) debounced (1.5 s) write
  *   homeSnap.shown         Home has painted content this session (live or from
  *                          the snapshot) — the offline banner's copy
@@ -23,6 +24,7 @@
 import { cfg } from '$lib/config.js';
 import { seedStore, storeEntries } from '$lib/api.js';
 import { accounts } from '$lib/account.svelte.js';
+import { hiddenFilter } from '$lib/homehide.js';
 
 const PREFIX = 'reel.homeSnap.';
 const V = 1;
@@ -100,6 +102,20 @@ export function seedHome(paths) {
   const want = new Set(paths);
   const entries = s.entries.filter((e) => Array.isArray(e) && want.has(e[0]));
   if (!entries.length) return null;
+  /* A rail is missing (saved under another request, or it never answered) and
+   * no other holds a title Home would show (one removed from Continue Watching
+   * or Next Up is not shown): that says nothing about the library, and painted
+   * it would read "Your library is empty". Home loads instead. */
+  if (entries.length < want.size) {
+    const h = hiddenFilter();
+    /** @type {(e: [string, VR.StoreEntry]) => boolean} */
+    const shows = (e) => {
+      const d = /** @type {any} */ (e[1]?.data);
+      const items = Array.isArray(d) ? d : d?.Items;
+      return Array.isArray(items) && items.some((/** @type {Jf.BaseItemDto} */ it) => it && !h.cw(it) && !h.nu(it));
+    };
+    if (!entries.some(shows)) return null;
+  }
   seedStore(entries);
   return { trend: s.trend || {} };
 }

@@ -484,6 +484,75 @@ describe('Home and its snapshot', () => {
     expect(pi[0].body.MediaSourceId).toBe(srv.resume[1].MediaSources[0].Id);
   });
 
+  // with nothing in progress the hero's first slide is a new show: it asks for that show's first episode
+  const firstEpisode = () => net.on('GET', /\/Shows\/[^/]+\/Episodes/, { Items: [], TotalRecordCount: 0 });
+  /* session 1 with nothing in progress writes the snapshot; `edit` changes it; session 2 mounts with the server silent */
+  async function restart(edit = (s) => s) {
+    await setup();
+    firstEpisode();
+    srv.resume = [];
+    srv.nextup = [];
+    edit(srv);
+    await mountScreen('Home', { active: true });
+    await clock.tick(2000);
+    const snap = readJSON('reel.homeSnap.u1');
+    m.svelte.unmount(comp);
+    comp = null;
+    for (const [t, type, fn, o] of added) t.removeEventListener(type, fn, o);
+    added = [];
+    return snap;
+  }
+
+  it('a snapshot whose Recently Added was saved under another request, nothing in progress: Home loads, it does not call the library empty', async () => {
+    const snap = await restart();
+    // what an update that changes the rails' request leaves behind: the old keys
+    for (const e of snap.entries) if (e[0].startsWith('/Items/Latest')) e[0] += '%2COverview';
+    await setup({ storage: { 'reel.homeSnap.u1': snap }, hang: true });
+    srv.resume = [];
+    srv.nextup = [];
+    const gate = {};
+    const live = new Promise((res) => (gate.open = res));
+    net.on('GET', /./, () => live.then(() => ({ Items: [], TotalRecordCount: 0 })));
+    net.on('GET', '/Items/Latest', (req) => live.then(() => (kindOf(req) === 'Movie' ? srv.latestMovies : srv.latestShows)));
+    net.on('GET', /\/api\/trending\?type=/, []);
+    const target = await mountScreen('Home', { active: true });
+    expect(text(target)).not.toContain('Your library is empty');
+    expect(target.querySelector('main').getAttribute('aria-busy')).toBe('true');
+    expect(target.querySelector('.skel--hero')).not.toBe(null);
+
+    gate.open();
+    await clock.tick(1000);
+    expect(target.querySelector('main').hasAttribute('aria-busy')).toBe(false);
+    expect(text(target)).toContain('Latest Movie One');
+    expect(text(target)).not.toContain('Your library is empty');
+  });
+
+  it('a snapshot of a library that was empty is painted as that, before any answer', async () => {
+    const snap = await restart((s) => {
+      s.latestMovies = [];
+      s.latestShows = [];
+    });
+    await setup({ storage: { 'reel.homeSnap.u1': snap }, hang: true });
+    net.on('GET', /./, net.hang());
+    const target = await mountScreen('Home', { active: true });
+    expect(text(target)).toContain('Your library is empty');
+    expect(target.querySelector('.skel--hero')).toBe(null);
+  });
+
+  it('the same snapshot, the only title in progress removed from Continue Watching: Home loads, it does not call the library empty', async () => {
+    const snap = await restart((s) => {
+      s.resume = [movie({ Id: 'cw1', Name: 'Live Resume One', UserData: { PlaybackPositionTicks: 6e9, PlayedPercentage: 20, Played: false } })];
+    });
+    expect(snap.entries.find((e) => e[0].startsWith('/UserItems/Resume'))[1].data.Items.map((i) => i.Id)).toEqual(['cw1']);
+    for (const e of snap.entries) if (e[0].startsWith('/Items/Latest')) e[0] += '%2COverview';
+    await setup({ storage: { 'reel.homeSnap.u1': snap, 'reel.homeHidden.u1': { cw: { cw1: String(6e9) }, nu: {} } }, hang: true });
+    net.on('GET', /./, net.hang());
+    const target = await mountScreen('Home', { active: true });
+    expect(text(target)).not.toContain('Your library is empty');
+    expect(target.querySelector('main').getAttribute('aria-busy')).toBe('true');
+    expect(target.querySelector('.skel--hero')).not.toBe(null);
+  });
+
   it('another user’s snapshot is never painted', async () => {
     await setup();
     await mountScreen('Home', { active: true });

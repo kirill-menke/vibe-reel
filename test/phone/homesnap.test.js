@@ -250,6 +250,33 @@ describe('seedHome(): the store seeded from this user’s snapshot', () => {
     expect(m.api.cached(RESUME)).toBe(null);
   });
 
+  it('a rail missing and no title in the others → null, nothing seeded; every rail there and empty → seeded', async () => {
+    const none = { at: 1000, data: { Items: [] } };
+    // saved under another Recently Added request: only the play-state rails match, both empty
+    await load({ [snapKey()]: snapshot({ entries: [[RESUME, none], [NEXTUP, none], [LATEST_M + '&old', { at: 1, data: [{ Id: 'lm1' }] }]] }) });
+    expect(m.snap.seedHome(PATHS)).toBe(null);
+    expect(m.api.cached(RESUME)).toBe(null);
+    // a library that really was empty
+    await load({ [snapKey()]: snapshot({ entries: [[RESUME, none], [NEXTUP, none], [LATEST_M, { at: 1, data: [] }], [LATEST_S, { at: 1, data: [] }]] }) });
+    expect(m.snap.seedHome(PATHS)).not.toBe(null);
+    expect(m.api.cached(LATEST_M)).toEqual([]);
+    // a rail missing, a title in progress: still painted
+    await load({ [snapKey()]: snapshot({ entries: [[RESUME, { at: 1, data: { Items: [{ Id: 'cw1' }] } }], [NEXTUP, none]] }) });
+    expect(m.snap.seedHome(PATHS)).not.toBe(null);
+  });
+
+  it('a rail missing and the only title in progress was removed from Continue Watching → null, nothing seeded; not removed → seeded', async () => {
+    const none = { at: 1000, data: { Items: [] } };
+    const cw = { Id: 'cw1', UserData: { LastPlayedDate: '2026-01-01T00:00:00Z', PlaybackPositionTicks: 42 } };
+    const snap = () => snapshot({ entries: [[RESUME, { at: 1, data: { Items: [cw] } }], [NEXTUP, none]] });
+    await load({ [snapKey()]: snap(), 'reel.homeHidden.u1': { cw: { cw1: '2026-01-01T00:00:00Z' }, nu: {} } });
+    expect(m.snap.seedHome(PATHS)).toBe(null);
+    expect(m.api.cached(RESUME)).toBe(null);
+    await load({ [snapKey()]: snap() });
+    expect(m.snap.seedHome(PATHS)).not.toBe(null);
+    expect(m.api.cached(RESUME)).toEqual({ Items: [cw] });
+  });
+
   it('a path already answered this session wins over the snapshot', async () => {
     await load({ [snapKey()]: snapshot() });
     seedLive([[RESUME, { Items: [{ Id: 'live' }] }]]);
