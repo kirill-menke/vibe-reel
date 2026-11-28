@@ -219,18 +219,6 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
   transition: transform var(--dur-spring-quick) var(--spring-snappy), scale var(--dur-release) var(--spring-snappy),
     background-color var(--dur-fast) linear;
 }
-/* Drag (NAV-17, TabBar.svelte): the bar takes horizontal drags itself; the
-   lens lifts and brightens while it follows the finger (inline transform, no
-   glide), glides over at the start when the drag began on another item, and
-   the base rule's glide snaps it into its slot on release. */
-.tabbar { touch-action: none; }
-.tabbar--drag .tabbar__lens {
-  scale: 1.1; background-color: rgba(230, 180, 80, 0.26);
-  transition: scale var(--dur-press) var(--ease-out), background-color var(--dur-fast) linear;
-}
-.tabbar--drag.tabbar--catch .tabbar__lens {
-  transition: transform var(--dur-fast) var(--ease-out), scale var(--dur-press) var(--ease-out), background-color var(--dur-fast) linear;
-}
 .tabbar__item {
   position: relative;   /* above the lens */
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -247,7 +235,7 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 /* SF Symbols switch to their filled variant when selected: a light tint of
    the glyph's closed shapes (the search handle is a line and stays open) */
 .tabbar__item--active .i { fill: currentColor; fill-opacity: 0.22; }
-@media (prefers-reduced-motion: reduce) { .tabbar__lens, .tabbar--drag .tabbar__lens { transition: none; scale: none; } }
+@media (prefers-reduced-motion: reduce) { .tabbar__lens { transition: none; scale: none; } }
 /* A soft fade under the floating bar so rails don't collide with it */
 .tabbar-fade {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: calc(var(--z-tabbar) - 1);

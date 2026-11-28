@@ -108,15 +108,15 @@ test('phone Home: the title the hero resumes is not in the rail; a hold on the h
   }, { what: 'the show\'s page', timeout: 10000 });
 });
 
-/* F-011: TabBar's click swallow (meant for the click that follows a lens drop)
- * started at 0, so every tap in the first 400 ms of the page's life was eaten.
- * A probe installed before the app's first byte clicks the Movies item the
- * moment the bar mounts (MutationObserver, as the E2E-43 measurement did); the
- * tab must switch. The mount lands anywhere from ~230 ms (warm) to well past
- * 400 ms on a slow machine, so the probe does not rely on it (R-4): for the
- * one synchronous click() it shifts performance.now() so the page's clock reads
- * ~50 ms — inside the old swallow window on every run — and puts it back
- * right after. Reverting TabBar's `-Infinity` makes this test fail. */
+/* F-011: the tab bar once swallowed the click that followed a lens drop, and
+ * that window started at 0, so every tap in the first 400 ms of the page's
+ * life was eaten. The drag and its swallow are gone; this keeps the first tap
+ * safe. A probe installed before the app's first byte clicks the Movies item
+ * the moment the bar mounts (MutationObserver, as the E2E-43 measurement did);
+ * the tab must switch. The mount lands anywhere from ~230 ms (warm) to well
+ * past 400 ms on a slow machine, so the probe does not rely on it (R-4): for
+ * the one synchronous click() it shifts performance.now() so the page's clock
+ * reads ~50 ms on every run, and puts it back right after. */
 const TAP_AT_MOUNT = `(() => {
   const go = () => {
     const items = document.querySelectorAll('.tabbar .tabbar__item');

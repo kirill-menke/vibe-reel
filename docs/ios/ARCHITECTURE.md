@@ -245,9 +245,8 @@ semantics:
   App draws the bar only while a root is on screen (at rest, in a push from / pop to it, under
   `R.peek`) and makes it inert off-root; deep routes pad to the home indicator (`--page-bottom`),
   and the toast and offline banner drop to the bottom edge there. App's inline route z-indexes
-  (leaving page, `replace()` lift) are relative to `--z-route-deep`. The bar's lens can be
-  dragged: a horizontal drag anywhere on the bar lifts it under the finger, and the drop switches
-  to the tab under it (TabBar.svelte; a drop on the active tab does not pop to root).
+  (leaving page, `replace()` lift) are relative to `--z-route-deep`. The bar takes taps only;
+  its lens glides to the tapped tab (TabBar.svelte).
 - **Transitions are interruptible** (polish NAV-01): App's push/pop start from where the pages
   are (`cur()`), a pop's leaving page is animated by App itself (Svelte's `out:` only keeps it
   alive), durations scale with the distance left (`DUR.push` = `--dur-push`, one token). An edge
