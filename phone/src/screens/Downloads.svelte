@@ -1,7 +1,9 @@
 <script>
   /* Route `downloads`: titles saved on this iPhone (lib/offline.svelte.js).
    * Reached from Settings and from the offline banner — it works with the
-   * server unreachable. Tap a finished one to play it from the phone; tap a
+   * server unreachable. One section per show, its episodes in watch order,
+   * and one for movies; the section saved to last is on top (lib/dlgroups.js).
+   * Tap a finished one to play it from the phone; tap a
    * running one to pause it, a paused one to resume; long-press for Delete
    * (confirmed in an action sheet: a copy can take an evening to fetch).
    * The trailing control carries the state (DL-01): a ring with a stop
@@ -20,6 +22,7 @@
   import ContextMenu from '../components/ContextMenu.svelte';
   import { scrollPast, longpress } from '../lib/gestures.js';
   import { OFF, refreshStorage, freeBytes, playOffline, pauseDownload, resumeDownload, deleteDownload, artUrl, offlineSupported } from '../lib/offline.svelte.js';
+  import { groupDownloads, episodeCode } from '../lib/dlgroups.js';
   import { humanBytes } from '$lib/activity.svelte.js';
   import { cfg } from '$lib/config.js';
   import { conn } from '../lib/conn.svelte.js';
@@ -33,7 +36,8 @@
     if (active) refreshStorage();
   });
 
-  const mine = $derived(OFF.list.filter((e) => e.user === cfg.userId).slice().sort((a, b) => b.added - a.added));
+  const mine = $derived(OFF.list.filter((e) => e.user === cfg.userId));
+  const groups = $derived(groupDownloads(mine));
   const others = $derived(OFF.list.length - mine.length);
   const used = $derived(mine.reduce((a, e) => a + (e.bytes || 0), 0));
   const free = $derived(freeBytes());
@@ -170,14 +174,19 @@
     <StateMessage
       icon="download"
       title="Nothing downloaded"
-      text="Tap Download on a movie or episode to watch it without your server. Downloads only run while VibeReel is open."
+      text="Tap Download on a movie or a show to watch it without your server. Downloads only run while VibeReel is open."
     />
   {:else}
-    <List label="Saved on this iPhone" foot="Tap to play. While downloading, tap to pause. Press and hold to delete. Where you stop is sent to Jellyfin the next time it can be reached.">
-      {#each mine as e (e.id)}
+    {#each groups as g, i (g.key)}
+      <List
+        label={g.label}
+        group={i > 0}
+        foot={i === groups.length - 1 ? 'Tap to play. While downloading, tap to pause. Press and hold to delete. Where you stop is sent to Jellyfin the next time it can be reached.' : ''}
+      >
+      {#each g.entries as e (e.id)}
         <!-- the wrapper holds the long-press; .dl__item + .dl__item draws the hairline the wrapper hid from .row + .row -->
         <div class="dl__item" use:longpress={(/** @type {VR.LongPressDetail & { detail?: VR.LongPressDetail }} */ d) => openMenu(e, d.detail || d)}>
-          <Row title={e.title || 'Untitled'} sub={e.line} onclick={() => tap(e)}>
+          <Row title={e.title || 'Untitled'} sub={g.key === 'movies' ? e.line : episodeCode(e)} onclick={() => tap(e)}>
             {#snippet lead()}
               <Art class="dl__art" src={cover(e)} label={lettering(e)} labelSm eager />
             {/snippet}
@@ -202,7 +211,8 @@
           </Row>
         </div>
       {/each}
-    </List>
+      </List>
+    {/each}
     {#if others}<p class="dl__others">{others} more saved by another account on this iPhone.</p>{/if}
   {/if}
 </main>

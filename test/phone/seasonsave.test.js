@@ -3,8 +3,8 @@
  * offline.svelte.js queueDownload() takes the list.
  *
  * What a user relies on: the set is what is left to watch and not on the
- * iPhone yet; the batch is one toast, downloads in episode order and stays in
- * that order in the Downloads list (which sorts by `added`, newest first);
+ * iPhone yet; the batch is one toast and downloads in episode order (the
+ * Downloads list puts a show's episodes in watch order itself, lib/dlgroups.js);
  * the action says where the season's copies stand. */
 import { describe, it, expect } from 'vitest';
 import path from 'node:path';

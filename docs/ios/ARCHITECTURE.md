@@ -365,11 +365,18 @@ semantics:
   (E3–E8)", the range only without a gap), fetches each episode for its file's bitrate, shows
   the set's total per quality and "Download 6 episodes · 8.4 GB". `queueDownload(list,
   quality)` appends them in episode order under one `added` stamp with one toast, so they
-  download in that order and Downloads (newest first, a stable sort) lists them in it. While
+  download in that order; Downloads lists them by season and episode under their show. While
   a copy of the season is unfinished the action reads Downloading (the running copy's ring) /
   Waiting / Paused, with nothing left to save Downloaded (gold); each leads to Downloads. A
   single episode is still saved from its row's long press.
   `test/phone/seasonsave.test.js`, `e2e/scenarios/5i-phone-season-download.test.mjs`.
+- Downloads lists the copies in sections (`lib/dlgroups.js` `groupDownloads(list)`): one per
+  show, headed by its name, the episodes in watch order (season, then episode) with "S1E3" as
+  their second line, and one "Movies", newest first. Sections are ordered by their newest
+  copy; the footer stands once, under the last. Season and episode are parsed from the
+  entry's `line`; an entry without `seriesId` joins the section of the show's name, one
+  without any show name the section "Episodes".
+  `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

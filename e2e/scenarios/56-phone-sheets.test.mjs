@@ -153,7 +153,7 @@ test('phone settings: server host, streaming quality persists per device, Downlo
     return { title: r.querySelector('.pagehead__title')?.textContent.trim(), text: r.textContent.replace(/\s+/g, ' ') };
   });
   assert.equal(dl.title, 'Downloads');
-  assert(/Nothing downloaded/.test(dl.text) && /Tap Download on a movie or episode/.test(dl.text), 'empty state: ' + dl.text.slice(0, 200));
+  assert(/Nothing downloaded/.test(dl.text) && /Tap Download on a movie or a show/.test(dl.text), 'empty state: ' + dl.text.slice(0, 200));
 });
 
 test('phone settings: as a home-screen app a notification switch asks /api/push/config (enabled:false) → "Notifications aren’t set up on the server", switch back off, nothing subscribes', { app: 'phone', timeout: 60000 }, async (t) => {
