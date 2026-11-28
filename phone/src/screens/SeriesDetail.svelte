@@ -6,7 +6,9 @@
    * interleaved as dimmed rows (a season that exists only in the queue gets
    * its own dim pill with its %; a season the news feed knows and nobody has
    * yet gets a dim pill too: selected, it says when it premieres or offers
-   * "Get season N"). Tap an episode = play it (from its
+   * "Get season N"). The next episode of a continuing show that has not
+   * aired yet is one more dimmed row in its season, "Airs 3 Dec 2026": not
+   * tappable, no menu. Tap an episode = play it (from its
    * progress); long-press = Play · Mark (un)watched · Mark E1–En · Mark
    * season; long-press a season pill = mark the season. Downloading/queued
    * rows aren't tappable; long-press one = Cancel download (with a confirm
@@ -34,7 +36,7 @@
   import SeasonPills from '../components/detail/SeasonPills.svelte';
   import EpisodeRow from '../components/detail/EpisodeRow.svelte';
   import StateMessage from '../components/StateMessage.svelte';
-  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn } from '../components/detail/detail.js';
+  import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, seLabel, pendStatus, dlOf, newsSeasons, solidPoint, epTitle, lateIn, nextAiring, airsLine, localDay } from '../components/detail/detail.js';
   import { scrollPast } from '../lib/gestures.js';
   import { safeInsets, reducedMotion, DUR, EASE } from '../lib/safe.js';
   import { cfg } from '$lib/config.js';
@@ -163,9 +165,14 @@
    * starts (NextUp), so the button, the active pill and the "Up next" row
    * agree; without a NextUp episode (nothing watched, a failure, a season not
    * in the list) the first season not fully watched. Only the first open: a
-   * refresh keeps the user's pill. The rows wait for NextUp at most 1 s from
-   * mount (Detail warms both requests) and never swap seasons afterwards. */
+   * refresh keeps the user's pill. The rows wait for NextUp at most 1 s
+   * (Detail warms both requests) and never swap seasons afterwards. A retry
+   * of a failed seasons request asks NextUp again, under the same limit. */
   let opening = /** @type {Promise<Jf.BaseItemDto | null>} */ (Promise.resolve(null));
+  function openSeasons() {
+    opening = Promise.race([loadNext(), new Promise((/** @type {(v: null) => void} */ done) => setTimeout(done, 1000, null))]);
+    return loadSeasons();
+  }
 
   async function loadSeasons() {
     try {
@@ -199,6 +206,7 @@
    * seasons keeping the selection by identity, the episodes on screen and the
    * next-up episode. Failures keep what is shown. */
   async function refreshAll() {
+    today = localDay();
     loadNext();
     try {
       /** @type {Jf.QueryResult} */
@@ -241,8 +249,7 @@
   }
 
   untrack(() => {
-    opening = Promise.race([loadNext(), new Promise((/** @type {(v: null) => void} */ done) => setTimeout(done, 1000, null))]);
-    loadSeasons();
+    openSeasons();
     loadSimilar();
   });
 
@@ -257,22 +264,30 @@
   /* ---------------------------------------------------- download activity */
   const pend = $derived(matchGroup(pendingGroups('tv'), series));
   const pendEps = $derived(pend ? pend.items : []);
-  let pendMeta = $state(/** @type {Reel.Metadata | null} */ (null));
+  /* Sonarr's episode list of the show: titles and stills for the queue's
+   * rows, and the air date of the next episode. Asked once (session-cached
+   * by mlMetadata), only for a show with a download pending or still
+   * running: an ended one has nothing to come, and the answer is large.
+   * A failure leaves the rows as they are. */
+  let meta = $state(/** @type {Reel.Metadata | null} */ (null));
   /** @type {string | null} */
-  let pendMetaFor = null;
+  let metaFor = null;
   $effect(() => {
-    const id = pend?.mediaId;
-    if (!id || pendMetaFor === id) return;
-    pendMetaFor = id;
+    const id = pend?.mediaId || (series.Status === 'Continuing' && series.ProviderIds?.Tvdb) || null;
+    if (!id || metaFor === id) return;
+    metaFor = id;
     mlMetadata('tv', id)
-      .then((m) => !dead && (pendMeta = m))
+      .then((m) => !dead && (meta = m))
       .catch(() => {});
   });
   const epMeta = $derived.by(() => {
     const m = new Map();
-    for (const e of pendMeta?.episodes || []) m.set(e.season + ':' + e.episode, e);
+    for (const e of meta?.episodes || []) m.set(e.season + ':' + e.episode, e);
     return m;
   });
+  /* the local day the air date is held against; renewed by every refresh */
+  let today = $state(localDay());
+  const upcoming = $derived(nextAiring(meta?.episodes, today));
   const pendSeasons = $derived.by(() => {
     if (!pendEps.length) return [];
     const have = new Set(seasons.map((s) => s.IndexNumber));
@@ -283,10 +298,11 @@
    * feed may answer after the page painted, so they come last: no pill moves */
   const newSeasons = $derived(newsSeasons(news.items, series.ProviderIds?.Tvdb, [...seasons.map((s) => s.IndexNumber), ...pendSeasons]));
 
-  /* real episodes + the not-yet-imported ones of the season they belong to */
+  /* real episodes + the not-yet-imported ones of the season they belong to +
+   * the show's next unaired episode, when that season is its own */
   const rows = $derived.by(() => {
-    /** An episode row (`e`) or a not-yet-imported grab (`p`); `n` orders them.
-     * @type {Array<{ k: string, e: Jf.BaseItemDto, p?: undefined, n: number } | { k: string, e?: undefined, p: Reel.ActivityItem, n: number }>} */
+    /** An episode row (`e`), a not-yet-imported grab (`p`) or the next unaired episode (`u`); `n` orders them.
+     * @type {Array<{ k: string, e: Jf.BaseItemDto, p?: undefined, u?: undefined, n: number } | { k: string, e?: undefined, p: Reel.ActivityItem, u?: undefined, n: number } | { k: string, e?: undefined, p?: undefined, u: NonNullable<typeof upcoming>, n: number }>} */
     const out = eps.map((e) => ({ k: 'e' + e.Id, e, n: e.IndexNumber ?? 0 }));
     if (epsSeason != null) {
       for (const p of pendEps) {
@@ -294,6 +310,8 @@
         if (p.episode != null && eps.some((e) => e.IndexNumber === p.episode)) continue;
         out.push({ k: 'p' + p.id, p, n: p.episode ?? 1e9 });
       }
+      const u = upcoming;
+      if (u && u.season === epsSeason && !out.some((r) => r.n === u.episode)) out.push({ k: 'u' + u.episode, u, n: u.episode });
       out.sort((a, b) => a.n - b.n);
     }
     return out;
@@ -661,7 +679,7 @@
 
   {#if seasonsErr}
     <div class="detail__cardwrap">
-      <LoadError card title="Couldn’t load the seasons" error={seasonsErr} retry={loadSeasons} />
+      <LoadError card title="Couldn’t load the seasons" error={seasonsErr} retry={openSeasons} />
     </div>
   {:else}
     <div class="detail__gap" bind:this={gapEl}></div>
@@ -709,6 +727,15 @@
               dl={dlOf(p)}
               class={isCancelling(p) ? 'is-cancelling' : ''}
               onlongpress={isCancelling(p) || !canCancelPack(p) ? null : (d) => pendMenu(p, d)}
+            />
+          {:else if row.u}
+            {@const u = row.u}
+            <EpisodeRow
+              img={u.still || null}
+              num={epTitle(u.title) ? 'E' + u.episode : ''}
+              title={epTitle(u.title) || 'Episode ' + u.episode}
+              status={airsLine(u.air_date, today)}
+              dl={{ status: 'queued', p: 0 }}
             />
           {:else}
             {@const e = row.e}

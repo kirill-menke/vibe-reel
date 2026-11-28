@@ -6,7 +6,7 @@
  * UI-agnostic: the button's text, the selected tab, the rows' text. */
 import { test, assert } from '../lib/runner.mjs';
 import { series, ep, setPlayed } from '../lib/world.mjs';
-import { bootWeb, waitRoute } from '../lib/web.mjs';
+import { bootWeb, waitRoute, clickOn } from '../lib/web.mjs';
 
 /* the visible show page once its rows are up → { button, season, rows: [{ title, status }] } */
 const state = (page) => page.waitFor(() => {
@@ -58,4 +58,23 @@ test('web season: when the next episode does not answer, the rows still come, on
   assert.equal(s.season, 'Season 1', 'the first season with something left to watch');
   assert(s.rows.some((r) => r.title === ep(w, nl, 1, 3).Name), 'its rows are up');
   assert(Date.now() - t0 < 8000, 'well before the request would time out (30 s)');
+});
+
+test('web season: Retry after the seasons failed asks for the next episode again and opens on its season', { app: 'web', timeout: 60000, allowErrors: [/the server responded with a status of 500/] }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const nl = series(w, 'Northern Line');
+  setPlayed(w, 'alice', ep(w, nl, 2, 1));
+  // the first try: neither the seasons nor the next episode answer
+  const noSeasons = srv.fault({ origin: 'jf', path: '/Shows/' + nl.Id + '/Seasons' }, { status: 500 });
+  const noNext = srv.fault({ origin: 'jf', path: '/Shows/NextUp' }, { status: 500 });
+  await bootWeb(t, { path: '/show/' + nl.Id });
+  await waitRoute(page, 'detail', { h1: nl.Name });
+  await page.waitFor(() => [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility())?.innerText.includes('Couldn’t load the seasons'), { what: 'the seasons error card', timeout: 15000 });
+  noSeasons.remove();
+  noNext.remove();
+  await clickOn(page, 'button', /^Retry$/);
+  const s = await state(page);
+  assert.equal(s.season, 'Season 2', 'the retry opens on the season of the NextUp episode, not on the first unfinished one');
+  assert.deepEqual(s.rows.filter((r) => r.upNext).map((r) => r.title), [ep(w, nl, 2, 2).Name], 'its row is marked Up next');
 });

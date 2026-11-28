@@ -260,6 +260,35 @@ export function newsSeasons(items, tvdb, have) {
     .sort((a, b) => a.season - b.season);
 }
 
+/* Today as a local calendar day, 'YYYY-MM-DD': what a date-only air_date is
+ * compared with (as strings; `new Date('2026-12-03')` would be UTC midnight). */
+/** @param {Date} [d] @returns {string} */
+export function localDay(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* The show's next episode that has not aired: the lowest season and episode
+ * dated `today` or later without a file. Specials (season 0), undated
+ * episodes and ones that aired and are missing are never it: a season list
+ * ends with at most this one row, not with everything Sonarr knows. */
+/** @param {Reel.EpisodeMetadata[] | null | undefined} episodes @param {string} today 'YYYY-MM-DD' @returns {(Reel.EpisodeMetadata & { season: number, episode: number, air_date: string }) | null} */
+export function nextAiring(episodes, today) {
+  /** @type {ReturnType<typeof nextAiring>} */
+  let best = null;
+  for (const e of episodes || []) {
+    const { season: s, episode: n, air_date: d } = e;
+    if (s == null || s < 1 || n == null || e.has_file || !d || !/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today) continue;
+    if (!best || s < best.season || (s === best.season && n < best.episode)) best = { ...e, season: s, episode: n, air_date: d };
+  }
+  return best;
+}
+
+/* Its row's status line: "Airs 3 Dec 2026", "Airs today" on the day */
+/** @param {string} day 'YYYY-MM-DD' @param {string} today @returns {string} */
+export function airsLine(day, today) {
+  return day === today ? 'Airs today' : 'Airs ' + fmtDate(day);
+}
+
 /* The status button: { pct: '43%' | '', rate: '7.4 MB/s', eta: '1 h 12 min left',
  * rest: rate · eta | 'Queued · waiting for a slot', p }. The ETA reads like the
  * episode rows' ("1 h 12 min left", etaLeft) — one format everywhere, and no

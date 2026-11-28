@@ -54,6 +54,19 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   stands in place of the episode rows: an aired season offers *Get season N* (`getSeason`, the
   bell's states and Undo toast), an upcoming one says when it premieres and has no button. Once
   a grab is in the activity feed the queue-only pill of the same number takes over.
+- **The next unaired episode on the show's page** (2026-11-28, phone and web): a season's list
+  ends with one dimmed row for the show's next episode that has not aired, "Airs 3 Dec 2026"
+  ("Airs today" on the day): an EpisodeRow in the queued look without `onclick` or
+  `onlongpress`, so no tap, no Tab stop and no ⋯. `nextAiring()` in `components/detail/detail.js`
+  picks it from `mlMetadata('tv', <tvdb>).episodes`: the lowest season ≥ 1 and episode with a
+  date-only `air_date` of today or later (compared as local `YYYY-MM-DD` strings; `localDay()`,
+  read at mount and again by every `refreshAll()`) and no file. One row, in its own season
+  only, and never an episode that aired and is missing.
+  SeriesDetail asks for the metadata once, when the show has a download pending (as before, for
+  the queue rows' titles and stills) or `series.Status === 'Continuing'`; an ended show's page
+  makes no such request. The row is left out when the list already has that episode (in the
+  library or the queue). Tests: `test/phone/detail.airing.test.js`, `53-phone-detail`,
+  `8c-web-airing`.
 - **More Like This on the show's page** (2026-11-27, phone and web): SeriesDetail ends, under
   the cast, with the same rail as MovieDetail: up to 12 library shows from
   `/Items/<seriesId>/Similar` (no Fields), asked once at mount beside the seasons and the

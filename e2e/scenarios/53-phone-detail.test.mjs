@@ -143,7 +143,7 @@ test('phone detail: series page shows the start season’s episodes, season pill
   }, { what: 'start season rows', timeout: 10000 }, seasons[start].childIds.length);
   let v = await seriesView(page);
   assert.deepEqual(v.pills.filter((p) => !p.dim).map((p) => p.text), seasons.map((s) => s.Name), 'one pill per season');
-  assert.equal(v.pills.findIndex((p) => p.active), start, 'start season = first not fully watched');
+  assert.equal(v.pills.findIndex((p) => p.active), start, 'start season = the NextUp episode’s season, else the first not fully watched (the same one in the seed)');
   assert.deepEqual(v.rows.map((r) => r.title), epNames(seasons[start]), 'rows = that season’s episodes');
   assert(srv.requests({ origin: 'jf', path: '/Shows/' + nl.Id + '/Seasons' }).length >= 1, 'Seasons fetched');
   const epq = srv.requests({ origin: 'jf', path: '/Shows/' + nl.Id + '/Episodes' }).map((e) => Object.fromEntries(new URLSearchParams(e.search)));
@@ -195,6 +195,45 @@ test('phone detail: series page shows the start season’s episodes, season pill
   assert.equal(stop.body.ItemId, e1.Id);
   hold.remove();
   await detailSettled(page, nl.Name);
+});
+
+test('phone detail: the next unaired episode closes its season’s list after the pending row, dimmed, with its air date; a tap on it does nothing', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const nl = w.byName('Series', 'Northern Line'); // Continuing; S3E7 is in the download queue
+  // Sonarr lists season 3 up to E29: E8–E28 aired and are missing, E29 airs in 3 days
+  w.ml.lookup('tv', nl.ProviderIds.Tvdb).seasons[2] = 29;
+  const ymd = w.ml.date(w.now + 3 * 86_400_000);
+  const airs = 'Airs ' + +ymd.slice(8) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+ymd.slice(5, 7) - 1] + ' ' + ymd.slice(0, 4);
+  const s3 = nl.childIds.map((id) => w.items.get(id)).find((s) => s.IndexNumber === 3);
+  await bootPhone(t);
+  await openTab(page, 'Shows');
+  await page.waitFor(() => document.querySelectorAll('.screen.lib .lib__grid .tile[role="button"]').length >= 6, { what: 'shows grid', timeout: 10000 });
+  await tapTile(page, nl.Name);
+  await detailSettled(page, nl.Name);
+  await tapButton(page, '.route', new RegExp('^' + s3.Name));
+  const at = await page.waitFor(() => {
+    const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+    const list = [...top.querySelectorAll('.episode:not(.episode--preview)')];
+    const el = list.find((e) => /^Airs /.test(e.querySelector('.episode__status')?.textContent.trim() || ''));
+    if (!el || top.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)) return null;
+    el.scrollIntoView({ block: 'center' });
+    const b = el.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2, last: list.at(-1) === el, status: el.querySelector('.episode__status').textContent.trim(), tabStop: el.hasAttribute('tabindex') };
+  }, { what: 'the unaired episode’s row in Season 3', timeout: 10000 });
+  const v = await seriesView(page);
+  assert.deepEqual(v.rows.slice(-2).map((r) => [r.num, r.title, r.disabled]), [['E7', 'Episode 7', true], ['E29', 'Episode 29', true]], 'the queued E7, then the unaired E29; nothing in between');
+  assert.equal(v.rows.length, s3.childIds.length + 2, 'the aired, missing E8–E28 are not listed');
+  assert(at.last && !at.tabStop, 'it is the last row and no control');
+  assert.equal(at.status, airs, 'it says when it airs');
+
+  const key = await topRoute(page);
+  const p0 = srv.requests({ origin: 'jf', method: 'POST' }).length;
+  await page.tap(at.x, at.y);
+  await sleep(500);
+  assert.equal(await topRoute(page), key, 'a tap keeps the page');
+  assert.equal(await page.eval(() => !!document.querySelector('.vr-pload--show')), false, 'and starts no player');
+  assert.equal(srv.requests({ origin: 'jf', method: 'POST' }).length, p0, 'nothing was sent');
 });
 
 test('phone detail: a show’s page ends with More Like This under the cast; a tap on its tile pushes that show’s page, and a show with nothing similar has no rail', { app: 'phone', timeout: 60000 }, async (t) => {
