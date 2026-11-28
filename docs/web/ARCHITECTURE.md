@@ -58,21 +58,11 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 - `App.svelte` is the desktop shell. It shows `WebNav` instead of the tab bar and renders
   sheets as popovers or dialogs. A route's screen mounts the first time it shows (a deep
   link no longer loads the hidden Home or grid underneath) and then stays mounted, so
-  scroll and loaded data survive Back. It also hosts `WebPlayer` (mounted for good once its
-  chunk has arrived: the `<video>` survives across playbacks), Login, the toast and the
-  offline banner, and prunes zoom.js's origins (`keepOrigins`) with the focus memory.
-- **The player is a chunk of its own** (`player/lazy.svelte.js`): `WebPlayer.svelte` and what
-  only it draws (59 KB of 476 KB script) are asked for while the shell starts and mounted when
-  they arrive, so the first screen paints without them (Home's first paint 208 → 188 ms at
-  4× CPU, 2026-11-27). Asked for at boot, not at the first Play: a start never waits for it
-  and a tab left open across a deploy still has it. Until `WebPlayer` hands over its
-  `<video>` the engine holds a stand-in in no document (leaving the player reads the
-  position from the element). A start that got ahead of the chunk is repeated in the real
-  player once that is mounted (`playerWanted()` → `retryPlayback()`); when the chunk cannot
-  be had, the player closes and a toast says "Couldn’t open the player. Reload the page."
-  Don't import `WebPlayer.svelte` statically anywhere, or the chunk folds back into the
-  entry. No e2e reaches the late or lost chunk (the harness cannot hold one file):
-  `test/web/player-lazy.web.test.js` covers the logic.
+  scroll and loaded data survive Back. It also hosts `WebPlayer` (always mounted: the
+  `<video>` survives across playbacks), Login, the toast and the offline banner, and prunes
+  zoom.js's origins (`keepOrigins`) with the focus memory. `WebPlayer.svelte` is imported
+  statically: as a chunk of its own it took about 20 ms off Home's first paint at 4× CPU
+  and put a late and a lost chunk in front of playback (tried and withdrawn, 2026-11-28).
 - **One fixed bar.** `WebNav` is the only fixed or sticky bar, apart from the series' season
   bar (`top: var(--wnav-h)`; it scrolls with the page under 600 px of window height) and
   Search's field bar. Pages render the phone's `NavBar`, which the web swaps for
