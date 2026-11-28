@@ -338,6 +338,20 @@ semantics:
   added to `LIST_FIELDS`: Jellyfin always returns `RunTimeTicks` and `CommunityRating`.
   `test/phone/sortsub.test.js`, `e2e/scenarios/5h-phone-sort-caption.test.mjs` (also that
   both captions fit their line at +24 % text on a 375 pt screen).
+- A show page's action row has Download on the phone (`lib/seasonsave.js` `seasonAction(eps)`,
+  added by `screens/SeriesDetail.svelte` inside `...(__WEB__ ? [] : […])`, so the web bundle
+  has neither the action nor the module). A tap saves what is left to watch of the shown
+  season: its unwatched episodes (all of them when the whole season is watched) that are not
+  saved or on their way on this iPhone; a failed copy counts as not saved. It opens the
+  Download sheet with `{ items }`: the sheet names the set ("Show · Season 1 · 6 episodes
+  (E3–E8)", the range only without a gap), fetches each episode for its file's bitrate, shows
+  the set's total per quality and "Download 6 episodes · 8.4 GB". `queueDownload(list,
+  quality)` appends them in episode order under one `added` stamp with one toast, so they
+  download in that order and Downloads (newest first, a stable sort) lists them in it. While
+  a copy of the season is unfinished the action reads Downloading (the running copy's ring) /
+  Waiting / Paused, with nothing left to save Downloaded (gold); each leads to Downloads. A
+  single episode is still saved from its row's long press.
+  `test/phone/seasonsave.test.js`, `e2e/scenarios/5i-phone-season-download.test.mjs`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

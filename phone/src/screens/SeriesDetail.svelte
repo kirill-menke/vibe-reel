@@ -52,6 +52,7 @@
   import { mlMetadata } from '$lib/medialib.js';
   import { OFF, offlineSupported } from '../lib/offline.svelte.js';
   import { openSheet as openSheetR, push as pushRouteR } from '../lib/router.svelte.js';
+  import { seasonAction } from '../lib/seasonsave.js';
 
   let { series, refresh = 0, active = false, late = false } = $props();
 
@@ -408,9 +409,12 @@
     seriesUd = null;
   });
 
+  /* Download (phone only; the branch folds away in the web build): what is
+   * left to watch of the shown season, saved in one go (lib/seasonsave.js) */
   const actions = $derived([
     trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: series.Name, art: bg }) },
-    { id: 'watched', icon: 'check-circle', label: !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu }
+    { id: 'watched', icon: 'check-circle', label: !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu },
+    ...(__WEB__ ? [] : [offlineSupported() && seasonAction(eps)])
   ]);
 
   /* ------------------------------------------------------------- pills */

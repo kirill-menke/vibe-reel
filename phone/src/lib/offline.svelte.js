@@ -241,9 +241,12 @@ function imgsOf(item) {
 }
 
 /* From the tap: asks for persistent storage (iOS decides; a Home Screen app
- * usually gets it) and queues the item. */
-/** @param {Jf.BaseItemDto} item @param {VR.OfflineQuality} quality */
-export function queueDownload(item, quality) {
+ * usually gets it) and queues the item. A list (a season's episodes, from
+ * the show page) is queued in its order with one toast and one `added`
+ * stamp, which keeps that order in the Downloads list; what is already
+ * saved or on its way is left alone. */
+/** @param {Jf.BaseItemDto | Jf.BaseItemDto[]} what @param {VR.OfflineQuality} quality */
+export function queueDownload(what, quality) {
   if (!offlineSupported()) {
     toast('Downloads need iOS 17.1 or later');
     return;
@@ -251,45 +254,57 @@ export function queueDownload(item, quality) {
   try {
     navigator.storage.persist && navigator.storage.persist().then((p) => (OFF.persisted = p)).catch(() => {});
   } catch {}
-  const old = entryOf(item.Id);
-  if (old && old.state !== 'error') {
-    toast(old.state === 'done' ? 'Already downloaded' : 'Already downloading');
+  const items = Array.isArray(what) ? what : [what];
+  // a failed copy is replaced; any other entry stays as it is
+  const fresh = items.filter((item) => (entryOf(item.Id)?.state || 'error') === 'error');
+  if (!fresh.length) {
+    toast(items.every((item) => entryOf(item.Id)?.state === 'done') ? 'Already downloaded' : 'Already downloading');
     return;
   }
-  if (old) OFF.list = OFF.list.filter((e) => !same(e, old));
-  const dir = cfg.userId + '.' + item.Id;
-  OFF.list = [
-    ...OFF.list,
-    {
-      id: item.Id,
-      user: cfg.userId,
-      dir,
-      // start from an empty folder: files left by a failed copy, or by a
-      // delete that was cut short, would otherwise be taken as already fetched
-      sweep: [...new Set([dir, ...(old ? [dirOf(old)] : [])])],
-      type: /** @type {Jf.ItemKind} */ (item.Type), // a queued item is a Movie/Episode, fetched with its Type
-      title: item.Type === 'Episode' ? item.Name || '' : item.Name || '',
-      line: lineOf(item),
-      series: item.SeriesName || null,
-      seriesId: item.SeriesId || null,
-      img: imgsOf(item),
-      pics: 0,
-      quality,
-      state: 'queued',
-      error: null,
-      done: 0,
-      total: 0,
-      bytes: 0,
-      est: estimateBytes(item, quality),
-      added: Date.now(),
-      pos: Math.floor(((item.UserData || {}).PlaybackPositionTicks || 0) / TICKS),
-      dur: (item.RunTimeTicks || 0) / TICKS,
-      posAt: 0,
-      sync: false
-    }
-  ];
+  const added = Date.now();
+  let list = OFF.list;
+  for (const item of fresh) {
+    const old = entryOf(item.Id);
+    if (old) list = list.filter((e) => !same(e, old));
+    const dir = cfg.userId + '.' + item.Id;
+    list = [
+      ...list,
+      {
+        id: item.Id,
+        user: cfg.userId,
+        dir,
+        // start from an empty folder: files left by a failed copy, or by a
+        // delete that was cut short, would otherwise be taken as already fetched
+        sweep: [...new Set([dir, ...(old ? [dirOf(old)] : [])])],
+        type: /** @type {Jf.ItemKind} */ (item.Type), // a queued item is a Movie/Episode, fetched with its Type
+        title: item.Type === 'Episode' ? item.Name || '' : item.Name || '',
+        line: lineOf(item),
+        series: item.SeriesName || null,
+        seriesId: item.SeriesId || null,
+        img: imgsOf(item),
+        pics: 0,
+        quality,
+        state: 'queued',
+        error: null,
+        done: 0,
+        total: 0,
+        bytes: 0,
+        est: estimateBytes(item, quality),
+        added,
+        pos: Math.floor(((item.UserData || {}).PlaybackPositionTicks || 0) / TICKS),
+        dur: (item.RunTimeTicks || 0) / TICKS,
+        posAt: 0,
+        sync: false
+      }
+    ];
+  }
+  OFF.list = list;
   save(true);
-  toast('Downloading “' + (item.Name || 'title') + '” — keep VibeReel open until it’s done');
+  toast(
+    fresh.length > 1
+      ? 'Downloading ' + fresh.length + ' episodes — keep VibeReel open until they’re done'
+      : 'Downloading “' + (fresh[0].Name || 'title') + '” — keep VibeReel open until it’s done'
+  );
   pump();
 }
 

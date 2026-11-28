@@ -14,7 +14,8 @@ this is the overview.
   `window.__router` exposes it for CDP tests.
 - Route names: `home, movies, shows, search, chart, detail {id,type}, person {id,name},
   lookup {item}, pending {key}, settings, downloads, mylibrary`. Sheets: `accounts, notifications, sortfilter,
-  offline {item}` (the Download quality sheet).
+  offline {item} or {items}` (the Download quality sheet: one movie or episode, or the episodes
+  of one season saved together, from `lib/seasonsave.js`).
 - Screens get `{ params, active }` (`active` = visible top of the active tab and no modal over it).
   A screen renders its TopBar / NavBar as a **sibling** of its `<main class="screen">`.
 - Register in `screens/index.js` / `sheets/index.js` (one line each). Sheets get `{ params }` and

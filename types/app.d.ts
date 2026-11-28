@@ -417,6 +417,8 @@ declare namespace VR {
     name?: string;
     /** lookup: the /api/lookup result (or the bell's partial ref); offline sheet: the Jellyfin item. */
     item?: Reel.LookupResult | Reel.LookupRef | Jf.BaseItemDto;
+    /** offline sheet: episodes of one season to save together, in order (instead of `item`). */
+    items?: Jf.BaseItemDto[];
     /** pending: the activity group key; chart: the chart key. */
     key?: string;
     /** chart: the category title. */
