@@ -258,6 +258,88 @@ describe('syncPositions(): positions watched offline → Jellyfin UserData', () 
   });
 });
 
+/* The other direction: what Jellyfin says about Played, for the Downloads
+ * list's "Watched" and its "Delete watched". One GET /Items?Ids= for all. */
+describe('refreshWatched(): Jellyfin\'s Played → the finished copies', () => {
+  const serverItems = (h, answer) => {
+    const calls = [];
+    h.net.on('GET', (r) => r.path === '/Items', (req) => {
+      calls.push(req);
+      return typeof answer === 'function' ? answer(req) : { Items: answer };
+    });
+    return calls;
+  };
+
+  it('one request for the finished copies of this account; a title watched elsewhere is marked, one un-marked there loses the mark', async () => {
+    const h = await bootOffline({
+      index: [
+        entry({ pos: 0 }),
+        entry({ id: 'm2', dir: 'u1.m2', played: true }),
+        entry({ id: 'm3', dir: 'u1.m3', state: 'paused' }),
+        entry({ id: 'm4', user: 'u2', dir: 'u2.m4' })
+      ]
+    });
+    const calls = serverItems(h, [{ Id: 'M1', UserData: { Played: true } }, { Id: 'm2', UserData: { Played: false } }]);
+    await h.off.refreshWatched();
+    expect(calls).toHaveLength(1);
+    const q = new URLSearchParams(calls[0].query);
+    expect(q.get('Ids')).toBe('m1,m2');
+    expect(q.get('userId')).toBe('u1');
+    expect(q.get('EnableUserData')).toBe('true');
+    expect(h.entry('m1').played).toBe(true);
+    expect(h.entry('m2').played).toBe(false);
+    expect(h.index().map((e) => !!e.played)).toEqual([true, false, false, false]);   // saved at once
+    expect(h.entry('m1').pos).toBe(0);   // no later LastPlayedDate: the spot stays
+  });
+
+  it('a copy with a spot still to send keeps its own value: it is newer than the server', async () => {
+    const h = await bootOffline({ index: [entry({ played: true, posAt: START - 5, sync: true }), entry({ id: 'm2', dir: 'u1.m2', played: false, pos: 400, posAt: START - 5, sync: true })] });
+    serverItems(h, [{ Id: 'm1', UserData: { Played: false } }, { Id: 'm2', UserData: { Played: true } }]);
+    await h.off.refreshWatched();
+    expect(h.entry('m1').played).toBe(true);
+    expect(h.entry('m2').played).toBe(false);
+  });
+
+  it('a watched title begun again elsewhere takes the server\'s later spot; a copy with a spot still to send keeps its own', async () => {
+    const h = await bootOffline({ index: [entry({ played: true, posAt: START - 60000 }), entry({ id: 'm2', dir: 'u1.m2', played: true, pos: 0, posAt: START - 60000, sync: true })] });
+    const ud = { Played: true, PlaybackPositionTicks: 600 * T, LastPlayedDate: iso(START - 1000) };
+    serverItems(h, [{ Id: 'm1', UserData: ud }, { Id: 'm2', UserData: ud }]);
+    await h.off.refreshWatched();
+    expect(h.entry('m1')).toMatchObject({ played: true, pos: 600, posAt: START - 1000 });
+    expect(h.index()[0].pos).toBe(600);   // saved, though `played` did not change
+    expect(h.entry('m2')).toMatchObject({ pos: 0, posAt: START - 60000, sync: true });
+  });
+
+  it('a title the server does not answer for keeps its mark', async () => {
+    const h = await bootOffline({ index: [entry({ played: true }), entry({ id: 'm2', dir: 'u1.m2' })] });
+    serverItems(h, [{ Id: 'm2', UserData: { Played: true } }]);
+    await h.off.refreshWatched();
+    expect(h.entry('m1').played).toBe(true);
+    expect(h.entry('m2').played).toBe(true);
+  });
+
+  it('a failed request changes nothing, and the next one asks again', async () => {
+    const h = await bootOffline({ index: [entry({ played: true })] });
+    let fail = true;
+    const calls = serverItems(h, () => (fail ? h.net.networkError() : { Items: [{ Id: 'm1', UserData: { Played: false } }] }));
+    await h.off.refreshWatched();
+    expect(h.entry('m1').played).toBe(true);
+    fail = false;
+    await h.off.refreshWatched();
+    expect(calls).toHaveLength(2);
+    expect(h.entry('m1').played).toBe(false);
+  });
+
+  it('nothing finished, or signed out: no request', async () => {
+    const h = await bootOffline({ index: [entry({ state: 'queued' })] });
+    await h.off.refreshWatched();
+    expect(h.net.calls).toEqual([]);
+    const out = await bootOffline({ signedIn: false, storage: { 'reel.userId': 'u1', 'reel.server': 'http://jf.test' }, index: [entry()] });
+    await out.off.refreshWatched();
+    expect(out.net.calls).toEqual([]);
+  });
+});
+
 describe('the position of an offline copy: checkpoint / exit', () => {
   it('checkpoint (pause, backgrounding) records the spot at once and marks it for sync — no request', async () => {
     const h = await bootOffline({ index: [entry({ pos: 0 })], stubFeeder: true });

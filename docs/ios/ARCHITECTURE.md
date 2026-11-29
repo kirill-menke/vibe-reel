@@ -477,6 +477,19 @@ semantics:
   adds "9 of 12 downloaded" under the space line: an unfinished row sits at its episode's
   place and can be below the first screen.
   `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
+- Downloads marks watched copies and removes them in one step. A finished copy's status line
+  ends in "· Watched" when its entry is `played` and it was not begun again (`pos` over 60 s
+  reads "watched to N min" instead). `played` comes from the copy's own playback (`record()`)
+  and from Jellyfin: `refreshWatched()` (`lib/offline.svelte.js`), called when the page comes
+  up or the server returns, asks `/Items?Ids=` once for the account's finished copies and
+  takes `UserData.Played` for every entry without a pending `sync`, and with it the server's
+  position when its `LastPlayedDate` is later than the copy's (`takeNewer()`: a watched title
+  begun again on the TV reads "watched to N min"); an id the answer lacks and
+  a failed request change nothing. While at least one copy
+  reads "Watched", a row "Delete watched" with their number and size ("6 · 2.2 GB") stands
+  between the head and the sections; one action sheet names both, then `deleteDownload(id)`
+  runs for exactly those copies. No selection mode and nothing automatic.
+  `test/phone/offline.play.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
 - Saved episodes roll on. `playOffline(id)` looks up the copy that directly follows
   (`lib/dlgroups.js` `nextSaved(list, entry)`: same show and account, state `done`, E+1 of the
   season, or E1 of the next season when no later episode of this one is saved; never across a

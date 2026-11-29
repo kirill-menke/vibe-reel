@@ -8,12 +8,17 @@
    * Tap a finished one to play it from the phone; tap a
    * running one to pause it, a paused one to resume; long-press for Delete
    * (confirmed in an action sheet: a copy can take an evening to fetch).
+   * A finished copy that was watched says so (Jellyfin's Played, asked again
+   * each time the page comes up: refreshWatched()), and while there is one
+   * the row "Delete watched" above the sections removes them all after one
+   * action sheet that names their number and size. A copy stopped part-way
+   * says "watched to N min" instead and is not among them.
    * The trailing control carries the state (DL-01): a ring with a stop
    * square while downloading, a dashed ring while waiting, the ring at its %
    * with the arrow while paused, the play disc when done — and a finished
    * download completes its ring and pops into the play disc while you look.
    * The storage line is navigator.storage.estimate(). */
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import NavBar from '../components/NavBar.svelte';
   import List from '../components/List.svelte';
   import Row from '../components/Row.svelte';
@@ -23,7 +28,7 @@
   import StateMessage from '../components/StateMessage.svelte';
   import ContextMenu from '../components/ContextMenu.svelte';
   import { scrollPast, longpress } from '../lib/gestures.js';
-  import { OFF, refreshStorage, freeBytes, playOffline, pauseDownload, resumeDownload, deleteDownload, artUrl, offlineSupported } from '../lib/offline.svelte.js';
+  import { OFF, refreshStorage, refreshWatched, freeBytes, playOffline, pauseDownload, resumeDownload, deleteDownload, artUrl, offlineSupported } from '../lib/offline.svelte.js';
   import { groupDownloads, episodeCode } from '../lib/dlgroups.js';
   import { humanBytes } from '$lib/activity.svelte.js';
   import { cfg } from '$lib/config.js';
@@ -35,7 +40,10 @@
   let solid = $state(false);
 
   $effect(() => {
-    if (active) refreshStorage();
+    if (!active) return;
+    refreshStorage();
+    // only when the page comes up or the server returns, not on every change of the list
+    if (!conn.offline) untrack(refreshWatched);
   });
 
   const mine = $derived(OFF.list.filter((e) => e.user === cfg.userId));
@@ -44,6 +52,10 @@
   const ready = $derived(mine.filter((e) => e.state === 'done').length);
   const used = $derived(mine.reduce((a, e) => a + (e.bytes || 0), 0));
   const free = $derived(freeBytes());
+  /* Watched and not begun again: what the row says is what "Delete watched" removes. */
+  const isWatched = (/** @type {VR.OfflineEntry} */ e) => e.state === 'done' && !!e.played && !(e.pos > 60);
+  const watched = $derived(mine.filter(isWatched));
+  const watchedSize = $derived(humanBytes(watched.reduce((a, e) => a + (e.bytes || 0), 0)));
 
   /* Covers from the offline cache (object URLs), for every state: offline.svelte.js
    * caches the artwork when a download starts. Re-read when an entry's `pics`
@@ -89,7 +101,7 @@
   /** @param {VR.OfflineEntry} e */
   function status(e) {
     const pct = e.total ? Math.floor((e.done / e.total) * 100) : 0;
-    if (e.state === 'done') return humanBytes(e.bytes) + (e.pos > 60 ? ' · watched to ' + Math.floor(e.pos / 60) + ' min' : '');
+    if (e.state === 'done') return humanBytes(e.bytes) + (e.pos > 60 ? ' · watched to ' + Math.floor(e.pos / 60) + ' min' : e.played ? ' · Watched' : '');
     if (e.state === 'downloading') return (e.total ? pct + '% · ' : 'Starting · ') + humanBytes(e.bytes) + (e.est ? ' of ~' + humanBytes(e.est) : '');
     if (e.state === 'queued') return 'Waiting' + (e.total ? ' · ' + pct + '%' : '');
     if (e.state === 'paused') return (e.error || 'Paused') + (e.total ? ' · ' + pct + '%' : '');
@@ -137,6 +149,18 @@
     if (ok) deleteDownload(e.id);
   }
 
+  async function askDeleteWatched() {
+    const ids = watched.map((e) => e.id);
+    const one = ids.length === 1;
+    const ok = await confirm({
+      message: (one ? '1 watched download is' : ids.length + ' watched downloads are') + ' removed from this iPhone (' + watchedSize + '). Watching ' + (one ? 'it' : 'them') + ' again needs the server.',
+      action: one ? 'Delete Download' : 'Delete ' + ids.length + ' Downloads',
+      cancel: 'Cancel'
+    });
+    // all at once: each call takes its row out before it starts on the files
+    if (ok) for (const id of ids) deleteDownload(id);
+  }
+
   /** @param {VR.OfflineEntry} e */
   function tap(e) {
     if (e.state === 'done') playOffline(e.id);
@@ -181,10 +205,15 @@
       text="Tap Download on a movie or a show to watch it without your server. Downloads only run while VibeReel is open."
     />
   {:else}
+    {#if watched.length}
+      <List>
+        <Row icon="trash" title="Delete watched" value={watched.length + ' · ' + watchedSize} onclick={askDeleteWatched} />
+      </List>
+    {/if}
     {#each groups as g, i (g.key)}
       <List
         label={g.label}
-        group={i > 0}
+        group={i > 0 || watched.length > 0}
         foot={i === groups.length - 1 ? 'Tap to play. While downloading, tap to pause. Press and hold to delete. Where you stop is sent to Jellyfin the next time it can be reached.' : ''}
       >
       {#each g.entries as e (e.id)}

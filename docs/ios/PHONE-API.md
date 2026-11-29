@@ -83,7 +83,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   `pendingMenu(g)` → the tile's menu items, Open · Cancel download…, the latter only with
   `canCancelGroup(g)`), PendingDetail (Cancel action + episode rows) and SeriesDetail
   (episode rows) cancels via `confirmMenu`; SeriesDetail's Watched (whole series) via `confirm()`
-  (red only for *unwatched*, which drops resume points); Downloads → Delete; Sign out;
+  (red only for *unwatched*, which drops resume points); Downloads → Delete and Delete watched
+  (one sheet for the set, with its number and size); Sign out;
   My library → Delete (`askDelete`, below).
 - `mylib.js` (My library, run/design.md §7): `askDelete(t)` — `confirm({title: 'Delete “X”?',
   message: deleteMessage(type), action: 'Delete', cancel: 'Keep'})`, then the shared

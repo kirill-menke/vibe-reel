@@ -27,4 +27,5 @@ export async function artUrl() {
 }
 export async function playOffline() {}
 export async function syncPositions() {}
+export async function refreshWatched() {}
 export function initOffline() {}

@@ -41,7 +41,7 @@
  * Room: a download stops with less than MIN_FREE left in the origin's quota —
  * a full quota also breaks the service worker's update (its precache). */
 import { cfg } from '$lib/config.js';
-import { api, qs, TICKS, errText, itemPath, imgUrl } from '$lib/api.js';
+import { api, qs, TICKS, errText, itemPath, itemsPath, imgUrl } from '$lib/api.js';
 import { deviceProfile, pickSource } from '$lib/tracks.js';
 import { startTracks } from '$lib/trackprefs.js';
 import { playFeedStream, feedNext, QUALITY_CAPS, videoEl } from '$lib/player.svelte.js';
@@ -975,6 +975,39 @@ export async function syncPositions() {
     }
   } finally {
     syncing = false;
+  }
+}
+
+/* Jellyfin's Played and position → the finished copies, in one request
+ * (Downloads calls it when it comes up with the server in reach): a title
+ * watched on the TV, or un-marked there, reads the same here, and one begun
+ * again there takes its later spot (takeNewer). A copy with a spot still to
+ * send is newer than the server and keeps its own values.
+ * /Items?Ids= answers only the items that exist: the others keep theirs, and
+ * so does every copy when the request fails. */
+let asking = false;
+export async function refreshWatched() {
+  const user = cfg.userId;
+  const ids = OFF.list.filter((e) => e.state === 'done' && e.user === user).map((e) => e.id);
+  if (asking || !cfg.token || !ids.length) return;
+  asking = true;
+  try {
+    const res = /** @type {Jf.QueryResult} */ (await api(itemsPath({ Ids: ids.join(','), EnableUserData: true, EnableImages: false })));
+    let changed = false;
+    for (const it of res?.Items || []) {
+      const id = String(it.Id).toLowerCase();
+      const e = OFF.list.find((x) => x.user === user && x.id.toLowerCase() === id);
+      if (!e || e.sync || !it.UserData) continue;
+      const pos = e.pos;
+      takeNewer(e, it);
+      const played = !!it.UserData.Played;
+      if (e.pos !== pos || !!e.played !== played) changed = true;
+      e.played = played;
+    }
+    if (changed) save(true);
+  } catch {
+  } finally {
+    asking = false;
   }
 }
 
