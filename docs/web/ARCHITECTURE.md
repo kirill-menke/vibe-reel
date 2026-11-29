@@ -400,6 +400,16 @@ is not wired on the web): a click of any length stays a click.
 - A Library tile's caption follows the sort, as on the phone (shared
   `phone/src/lib/sortsub.js`): the runtime under Runtime, "year · ★ rating" under Rating,
   the year otherwise. `e2e/scenarios/8b-web-sort-caption.test.mjs`.
+- Web only (the `__WEB__` branch of `sortSub`): a show that is partly watched reads
+  "6 episodes left" ("1 episode left") instead of the year, except sorted by First aired
+  (sort id `year`), where the year is what the grid is ordered by and stays on every tile
+  (Runtime and Rating keep their value too). The condition is the one under which
+  `Tile.svelte` draws the progress bar
+  (`UserData.PlayedPercentage` and not `Played`) plus `UnplayedItemCount > 0`, so bar and
+  count appear together; a show not started or watched keeps the year, a tile with a
+  download in flight its download caption. The count is the list's own `UserData` (no
+  request, no field). `test/web/sortsub.web.test.js`, the second test of
+  `8b-web-sort-caption.test.mjs`.
 - Search has one layout: `Search.svelte`'s `searching` is always true under `__WEB__`, so
   the field is the sticky head of the page under the navigation, with the charts or the
   results below it, and there is no large title. Focus, blur, Esc and Tab move nothing
