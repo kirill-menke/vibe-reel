@@ -1,5 +1,6 @@
-/* The desktop player's keyboard map and volume memory, kept free of Svelte
- * and of the engine so test/web can pin them (test/web/shortcuts.test.js).
+/* The desktop player's keyboard map, playback speeds and volume memory, kept
+ * free of Svelte and of the engine so test/web can pin them
+ * (test/web/shortcuts.web.test.js).
  * WebPlayer.svelte decides what an action does in the current state (a seek
  * only while something plays, Shift+N only with a next episode, …); this file
  * only says which action a key means, and lists the keys for the "?" overlay.
@@ -9,13 +10,39 @@ export const SEEK_STEP = 10;
 export const VOL_STEP = 0.05;
 export const VOL_KEY = 'reel.web.volume';
 
-/** @typedef {'close' | 'pause' | 'seek' | 'jump' | 'volume' | 'mute' | 'subs' | 'skip' | 'full' | 'pip' | 'episodes' | 'next' | 'help'} PlayerAct */
+/** The playback speeds, slowest first; 1 is listed as "Normal". */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
+
+/** The next speed of SPEEDS above (dir > 0) or below `rate`; `rate` itself at
+ * either end of the list.
+ * @param {number} rate @param {number} dir @returns {number} */
+export function stepSpeed(rate, dir) {
+  let to = rate;
+  for (const s of SPEEDS) {
+    if (dir > 0 ? s > rate + 0.001 : s < rate - 0.001) {
+      to = s;
+      if (dir > 0) break;
+    }
+  }
+  return to;
+}
+
+/** A speed as the bar's button and the flash write it: "1.25×".
+ * @param {number} rate */
+export const speedText = (rate) => Math.round(rate * 100) / 100 + '×';
+
+/** A speed as the list and a screen reader name it: "Normal", else "1.25×".
+ * @param {number} rate */
+export const speedName = (rate) => (rate === 1 ? 'Normal' : speedText(rate));
+
+/** @typedef {'close' | 'pause' | 'seek' | 'jump' | 'volume' | 'speed' | 'mute' | 'subs' | 'skip' | 'full' | 'pip' | 'episodes' | 'next' | 'help'} PlayerAct */
 
 /** The action a key press means, or null for a key the player leaves alone
  * (anything with Ctrl, ⌘ or Alt — browser and OS shortcuts stay theirs).
  *   seek    arg = seconds (±SEEK_STEP)
  *   jump    arg = fraction of the runtime (digit keys: 0 = start … 9 = 90 %)
  *   volume  arg = change (±VOL_STEP)
+ *   speed   arg = direction (−1 slower, +1 faster)
  * @param {{ key: string, shiftKey?: boolean, ctrlKey?: boolean, metaKey?: boolean, altKey?: boolean }} e
  * @returns {{ act: PlayerAct, arg?: number } | null} */
 export function keyAction(e) {
@@ -37,6 +64,10 @@ export function keyAction(e) {
       return { act: 'volume', arg: VOL_STEP };
     case 'ArrowDown':
       return { act: 'volume', arg: -VOL_STEP };
+    case '<':
+      return { act: 'speed', arg: -1 };
+    case '>':
+      return { act: 'speed', arg: 1 };
     case 'm':
       return { act: 'mute' };
     case 'c':
@@ -67,6 +98,7 @@ export const SHORTCUTS = [
   [['←', 'J'], 'Back 10 s'],
   [['→', 'L'], 'Forward 10 s'],
   [['0–9'], 'Jump to 0 … 90 %'],
+  [['<', '>'], 'Slower / faster'],
   [['↑', '↓'], 'Volume'],
   [['M'], 'Mute'],
   [['C'], 'Subtitles on / off'],
@@ -80,14 +112,14 @@ export const SHORTCUTS = [
 ];
 
 /** The rows that apply right now: S only while a skip chip can show (never
- * for a trailer), E only while an episode plays, Shift+N only with a next
- * episode, C only with subtitles to switch, P only where the browser has
- * Picture in Picture.
- * @param {{ pip?: boolean, skip?: boolean, episodes?: boolean, next?: boolean, subs?: boolean }} [now]
+ * for a trailer), < > never for a trailer, E only while an episode plays,
+ * Shift+N only with a next episode, C only with subtitles to switch, P only
+ * where the browser has Picture in Picture.
+ * @param {{ pip?: boolean, skip?: boolean, speed?: boolean, episodes?: boolean, next?: boolean, subs?: boolean }} [now]
  * @returns {[string[], string][]} */
-export function shortcutRows({ pip = true, skip = true, episodes = true, next = true, subs = true } = {}) {
+export function shortcutRows({ pip = true, skip = true, speed = true, episodes = true, next = true, subs = true } = {}) {
   /** @type {Record<string, boolean>} */
-  const off = { P: !pip, S: !skip, E: !episodes, 'Shift+N': !next, C: !subs };
+  const off = { P: !pip, S: !skip, '<': !speed, E: !episodes, 'Shift+N': !next, C: !subs };
   return SHORTCUTS.filter(([keys]) => !off[keys[0]]);
 }
 

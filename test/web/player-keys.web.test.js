@@ -26,7 +26,11 @@ describe('shortcutRows', () => {
     expect(k).not.toContain('Shift+N');
     expect(k).not.toContain('C');
     expect(k).not.toContain('P');
-    expect(k).toEqual(['Space', '←', '→', '0–9', '↑', 'M', 'F', '?', 'Esc']);
+    expect(k).toEqual(['Space', '←', '→', '0–9', '<', '↑', 'M', 'F', '?', 'Esc']);
+  });
+
+  it('drops < > for a trailer', () => {
+    expect(keysOf(shortcutRows({ speed: false }))).not.toContain('<');
   });
 
   it('E sits before Shift+N: the last episode of a show still lists its season', () => {

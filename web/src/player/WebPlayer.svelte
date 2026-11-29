@@ -16,16 +16,18 @@
  *             (on the picture: without pausing); the wheel over the speaker
  *             sets the volume
  *   keyboard  shortcuts.js maps keys to actions (Space / K, ← → / J L, 0–9,
- *             ↑ ↓, M, C, S, E, Shift+N, F, P, ?, Esc); "?" lists them. Each
- *             action that changes nothing visible in the bar answers with a
- *             flash on the picture (play/pause, ∓10 s that adds up while the
- *             key repeats, volume %, the time a digit jumped to). Esc closes
+ *             < >, ↑ ↓, M, C, S, E, Shift+N, F, P, ?, Esc); "?" lists them.
+ *             Each action that changes nothing visible in the bar answers
+ *             with a flash on the picture (play/pause, ∓10 s that adds up
+ *             while the key repeats, volume %, the time a digit jumped to,
+ *             the speed). Esc closes
  *             the shortcut list, else a panel, else leaves full screen, else
  *             the player
  *   pieces    the phone's Scrubber (trickplay while dragging, plus a hover
    *             preview here), UpNextCard, ChapterPanel, TrackPanel (as the
    *             right-hand panels, with our own EpisodePanel: the playing
-   *             episode's season, a click switches episode in place), the
+   *             episode's season, a click switches episode in place, and the
+   *             Speed list), the
    *             skip chip, loading / buffering / error cards; volume slider,
    *             Picture in Picture (where the browser has it) and full screen
    *             in the bottom row. */
@@ -52,7 +54,8 @@
   } from '$lib/player.svelte.js';
   import { pickQuality } from '../lib/net.svelte.js';
   import { holdInert, releaseInert } from '../lib/modal.svelte.js';
-  import { SEEK_STEP, VOL_STEP, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
+  import { SEEK_STEP, VOL_STEP, SPEEDS, stepSpeed, speedText, speedName, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
+  import { panelIn, panelOut } from '$p/player/pickers.js';
   import { choiceIn, panelStep, trapTab, canRefocus, routeAction } from './focusnav.js';
   import { stageClicks, fullScreenStuck, chipName } from './stage.js';
 
@@ -344,6 +347,39 @@
   function openChapters() {
     P.panel = P.panel === 'chapters' ? null : 'chapters';
     showOsd();
+  }
+  /* Playback speed, for a film or an episode (never a trailer): the bar's
+   * button lists SPEEDS, < and > step through them. It holds while the player
+   * stays open, the next episodes included, and is Normal again each time the
+   * player opens. defaultPlaybackRate as well: loading a source (the next
+   * episode, another quality or audio track) puts playbackRate back to it. A
+   * rate set from outside (a browser extension) is taken over, so the button
+   * never disagrees with the element. */
+  let rate = $state(1);
+  $effect(() => {
+    if (!open || P.trailer) rate = 1;
+  });
+  $effect(() => {
+    const v = video;
+    if (!v) return;
+    if (v.defaultPlaybackRate !== rate) v.defaultPlaybackRate = rate;
+    if (v.playbackRate !== rate) v.playbackRate = rate;
+  });
+  $effect(() => {
+    const v = video;
+    if (!v) return;
+    const on = () => (rate = v.playbackRate);
+    v.addEventListener('ratechange', on);
+    return () => v.removeEventListener('ratechange', on);
+  });
+  function openSpeed() {
+    P.panel = P.panel === 'speed' ? null : 'speed';
+    showOsd();
+  }
+  /** @param {number} s */
+  function pickSpeed(s) {
+    rate = s;
+    closePanel();
   }
   /* Episodes: the playing episode's season, to switch without leaving the
    * player. Not for a title watched while it downloads (P.pending): that one
@@ -879,6 +915,9 @@
       case 'volume':
         act = () => setVolume(volume + arg, true);
         break;
+      case 'speed':
+        if (live && !P.trailer) act = () => ((rate = stepSpeed(rate, arg)), showFlash({ kind: 'text', text: speedName(rate) }));
+        break;
       case 'mute':
         act = () => toggleMute(true);
         break;
@@ -909,7 +948,7 @@
   }
 
   /* the "?" list names only the keys that do something now */
-  const keyRows = $derived(shortcutRows({ pip: pipOk, skip: !P.trailer && P.skips.length > 0, episodes: canEps, next: !!P.next && !P.trailer, subs: hasSubs }));
+  const keyRows = $derived(shortcutRows({ pip: pipOk, skip: !P.trailer && P.skips.length > 0, speed: !P.trailer, episodes: canEps, next: !!P.next && !P.trailer, subs: hasSubs }));
 
   /* the position slider is a Tab stop here (the phone's is touch-only): ← →
    * seek, Home / End, and its aria-valuetext reads "0:42 of 1:52:10" */
@@ -1062,6 +1101,9 @@
         {#if quality}
           <button class="pchip" class:pchip--on={P.panel === 'tracks' && trackTab === 'quality'} type="button" data-ptoggle data-tip="Streaming quality" aria-haspopup="dialog" aria-expanded={P.panel === 'tracks' && trackTab === 'quality'} aria-label="Streaming quality: {quality.label}" onclick={() => openTracks('quality')}><Icon name="settings" />{quality.reduced ? quality.res || 'Reduced' : 'Original'} <span class="pchip__dim">{quality.reduced ? quality.mbit + ' Mbit/s' : 'fits ' + quality.mbit + ' Mbit/s'}</span></button>
         {/if}
+        {#if !P.trailer}
+          <button class="wpbtn wspeed" class:wpbtn--on={P.panel === 'speed'} type="button" data-ptoggle aria-label="Playback speed: {speedName(rate)}" data-tip="Playback speed (< >)" aria-haspopup="dialog" aria-expanded={P.panel === 'speed'} onclick={openSpeed}>{speedText(rate)}</button>
+        {/if}
         {#if canEps}
           <button class="wpbtn" class:wpbtn--on={P.panel === 'episodes'} type="button" data-ptoggle aria-label="Episodes" data-tip="Episodes (E)" aria-haspopup="dialog" aria-expanded={P.panel === 'episodes'} onclick={openEpisodes}>
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM6.5 7h11M9 4h6" /></svg>
@@ -1158,6 +1200,23 @@
     <ChapterPanel onclose={closePanel} />
   {:else if P.panel === 'episodes'}
     <EpisodePanel onclose={closePanel} onpick={pickEpisode} />
+  {:else if P.panel === 'speed'}
+    <div class="panel panel--narrow" role="dialog" aria-label="Speed" data-component="SpeedPicker" in:panelIn|global out:panelOut|global>
+      <div class="panel__head">
+        <h2 class="panel__title">Speed</h2>
+        <button class="closebtn" type="button" aria-label="Close" onclick={closePanel}><Icon name="x" /></button>
+      </div>
+      <div class="panel__body">
+        <div role="radiogroup" aria-label="Playback speed">
+          {#each SPEEDS as s (s)}
+            <button class="option {s === rate ? 'option--selected' : ''}" type="button" role="radio" aria-checked={s === rate} onclick={() => pickSpeed(s)} data-component="SpeedOption">
+              <Icon name="check" class="option__check {s === rate ? '' : 'option__check--off'}" />
+              <span class="option__main"><span class="option__title">{speedName(s)}</span></span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    </div>
   {/if}
 
   {#if help}

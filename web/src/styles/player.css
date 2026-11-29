@@ -33,7 +33,12 @@
   .wplayer__row .pchip { font-size: 0; gap: 0; padding: 0 11px; }
   .wplayer__row .pchip .i { flex: none; }
   .wplayer__time { padding: 6px 4px; }
+  .wplayer__row .wspeed { width: 44px; font-size: 13px; }
 }
+/* the speed button: text in a round button's place, wide enough for "0.75×"
+   so the row does not move when the speed changes (the round buttons' own
+   width in a narrow window, where every chip in the row is already an icon) */
+.wspeed { width: 52px; font: var(--t-num); font-size: 15px; font-variant-numeric: tabular-nums; }
 
 /* ---- tooltips (G-14, G-19) ----
    The bottom row's tooltips opened over the scrubber line (y 705–730 over the

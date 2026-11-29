@@ -1,0 +1,192 @@
+/* Desktop web client: playback speed. While a film or an episode plays, the
+ * bar has a button showing the speed ("1×") before Episodes; it lists 0.5×,
+ * 0.75×, Normal, 1.25×, 1.5×, and the keys < and > step through them with the
+ * new speed flashed on the picture. The speed holds while the player stays
+ * open, also into another episode (a new source), and is Normal again when
+ * the player is opened the next time. A trailer has neither button nor keys.
+ *
+ * The fake has no transcoder: every PlaybackInfo answer is turned into a
+ * direct play of its progressive MP4 (`directPlay`, as 8e-web-episodes).
+ * UI-agnostic: accessible names, the options' text, the <video>'s own rate. */
+import { test, assert } from '../lib/runner.mjs';
+import { series, ep } from '../lib/world.mjs';
+import { sleep } from '../lib/page.mjs';
+import { bootWeb, waitRoute, clickOn, webKey } from '../lib/web.mjs';
+
+const PLAYER = '[role="application"][aria-label="Video player"]';
+const DIALOG = '[role="dialog"][aria-label="Speed"]';
+
+const directPlay = (page) => page.eval(() => {
+  const f = window.fetch;
+  window.fetch = async (u, o) => {
+    const r = await f(u, o);
+    if (!/PlaybackInfo/.test(String((u && u.url) || u))) return r;
+    const j = await r.json();
+    for (const s of j.MediaSources || []) {
+      s.Container = 'mp4';
+      s.SupportsDirectPlay = true;
+      delete s.TranscodingUrl;
+    }
+    return new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+});
+const playing = (page, line) => page.waitFor((sel, line) => {
+  const p = document.querySelector(sel);
+  const v = p?.querySelector('video');
+  return !!p?.checkVisibility() && !!v && v.readyState >= 2 && !p.querySelector('.vr-pload--show') && p.querySelector('.player__ep')?.textContent.trim() === line;
+}, { what: 'playing ' + line, timeout: 20000 }, PLAYER, line);
+
+/* the element's rates, and what the bar's button says */
+const speed = (page) => page.eval((sel) => {
+  const v = document.querySelector(sel + ' video');
+  const b = document.querySelector(sel + ' button[aria-label^="Playback speed"]');
+  return { rate: v.playbackRate, def: v.defaultPlaybackRate, name: b?.getAttribute('aria-label') ?? null, text: b?.textContent.trim() ?? null };
+}, PLAYER);
+/* the speed reached `rate`, on the element and on the button */
+const speedIs = (page, rate, name, text) => page.waitFor((sel, rate, name, text) => {
+  const v = document.querySelector(sel + ' video');
+  const b = document.querySelector(sel + ' button[aria-label^="Playback speed"]');
+  return v.playbackRate === rate && v.defaultPlaybackRate === rate && b?.getAttribute('aria-label') === 'Playback speed: ' + name && b.textContent.trim() === text;
+}, { what: 'speed ' + name + ' on the video and the button', timeout: 5000 }, PLAYER, rate, name, text);
+const flashed = (page, text) => page.waitFor((sel, text) => [...document.querySelectorAll(sel + ' [role="status"]')].some((x) => x.checkVisibility() && x.textContent.trim() === text), { what: 'the flash "' + text + '"', timeout: 3000, interval: 40 }, PLAYER, text);
+const options = (page) => page.eval((sel) => {
+  const d = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility());
+  return d ? [...d.querySelectorAll('[role="radiogroup"][aria-label="Playback speed"] [role="radio"]')].map((o) => (o.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + o.innerText.trim()) : null;
+}, DIALOG);
+const listUp = (page) => page.waitFor((sel) => {
+  const d = [...document.querySelectorAll(sel)].find((x) => x.checkVisibility());
+  return !!d && d.contains(document.activeElement) && document.activeElement.getAttribute('aria-checked') === 'true';
+}, { what: 'the Speed list, focus on the ticked speed', timeout: 8000 }, DIALOG);
+const listGone = (page) => page.waitFor((sel) => ![...document.querySelectorAll(sel)].some((x) => x.checkVisibility()), { what: 'the Speed list closed', timeout: 5000 }, DIALOG);
+
+/* Northern Line's page → Resume: S1E3 plays */
+async function playE3(t) {
+  const { page, srv } = t;
+  const nl = series(srv.world, 'Northern Line');
+  const e3 = ep(srv.world, nl, 1, 3);
+  await bootWeb(t, { path: '/show/' + nl.Id });
+  await waitRoute(page, 'detail', { h1: nl.Name });
+  await directPlay(page);
+  await clickOn(page, '.btn--primary', /^Resume/);
+  await playing(page, 'S1 · E3 · ' + e3.Name);
+  return { nl, e3, e4: ep(srv.world, nl, 1, 4) };
+}
+
+test('web speed: > and < step the speed and flash it; it stays into the episode picked next, plays on at 0.5×, and is Normal when the player is opened again', { app: 'web', timeout: 120000 }, async (t) => {
+  const { page } = t;
+  const { nl, e3, e4 } = await playE3(t);
+  assert.deepEqual(await speed(page), { rate: 1, def: 1, name: 'Playback speed: Normal', text: '1×' }, 'it starts at normal speed');
+
+  await webKey(page, '>', { settle: 0 });
+  await flashed(page, '1.25×');
+  await speedIs(page, 1.25, '1.25×', '1.25×');
+  await webKey(page, '>');
+  await speedIs(page, 1.5, '1.5×', '1.5×');
+  await webKey(page, '>', { settle: 0 });
+  await flashed(page, '1.5×');
+  assert.equal((await speed(page)).rate, 1.5, 'the fastest speed is the end of the list');
+
+  // another episode is another source: the speed comes along
+  await webKey(page, 'e');
+  await page.waitFor(() => document.activeElement?.getAttribute('aria-current') === 'true', { what: 'the Episodes list on the playing row', timeout: 8000 });
+  await webKey(page, 'ArrowDown');
+  await webKey(page, 'Enter');
+  await playing(page, 'S1 · E4 · ' + e4.Name);
+  await speedIs(page, 1.5, '1.5×', '1.5×');
+
+  await webKey(page, '<');
+  await webKey(page, '<', { settle: 0 });
+  await flashed(page, 'Normal');
+  await speedIs(page, 1, 'Normal', '1×');
+  await webKey(page, '<');
+  await webKey(page, '<');
+  await webKey(page, '<');
+  await speedIs(page, 0.5, '0.5×', '0.5×');
+  // half speed is still playing: the picture moves on, slower than the clock, and no Buffering card comes
+  await page.waitFor((sel) => {
+    const v = document.querySelector(sel + ' video');
+    return !v.paused && !v.seeking && v.readyState >= 3;
+  }, { what: 'playing at 0.5×', timeout: 10000 }, PLAYER);
+  const at = () => page.eval((sel) => document.querySelector(sel + ' video').currentTime, PLAYER);
+  const t0 = await at();
+  await sleep(4000);
+  const moved = (await at()) - t0;
+  assert(moved > 0.8 && moved < 3.2, 'about 2 s of film in 4 s: ' + moved.toFixed(2));
+  assert.equal(await page.eval((sel) => !!document.querySelector(sel + ' .pcard')?.checkVisibility(), PLAYER), false, 'no buffering or error card at half speed');
+
+  await webKey(page, 'Escape');
+  await page.waitFor((sel) => !document.querySelector(sel)?.checkVisibility(), { what: 'the player closed', timeout: 8000 }, PLAYER);
+  await waitRoute(page, 'detail', { h1: nl.Name });
+  await clickOn(page, '.btn--primary', /^Resume/);
+  await page.waitFor((sel) => {
+    const p = document.querySelector(sel);
+    const v = p?.querySelector('video');
+    return !!p?.checkVisibility() && !!v && v.readyState >= 2 && !p.querySelector('.vr-pload--show');
+  }, { what: 'playing again', timeout: 20000 }, PLAYER);
+  assert.deepEqual(await speed(page), { rate: 1, def: 1, name: 'Playback speed: Normal', text: '1×' }, 'opened again: normal speed (was ' + e3.Name + ' → ' + e4.Name + ' at 0.5×)');
+  await webKey(page, 'Escape');
+});
+
+test('web speed: the button sits before Episodes; a click lists the five speeds with the current one ticked, a click on one applies it and closes; arrows and Enter pick by keyboard', { app: 'web', timeout: 90000 }, async (t) => {
+  const { page } = t;
+  await playE3(t);
+  await webKey(page, 'k');   // paused: the bar stays up for the pointer
+
+  const order = await page.eval((sel) => [...document.querySelectorAll(sel + ' .wplayer__row button')].filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') || b.textContent.replace(/\s+/g, ' ').trim()), PLAYER);
+  assert.equal(order.indexOf('Playback speed: Normal') + 1, order.indexOf('Episodes'), 'the speed directly before Episodes: ' + JSON.stringify(order));
+
+  await clickOn(page, 'button', /^Playback speed/, { scope: 'doc' });
+  await listUp(page);
+  assert.deepEqual(await options(page), ['0.5×', '0.75×', '✓ Normal', '1.25×', '1.5×']);
+  assert.equal(await page.eval((sel) => document.querySelector(sel + ' button[aria-label^="Playback speed"]').getAttribute('aria-expanded'), PLAYER), 'true', 'the button says the list is open');
+
+  await clickOn(page, DIALOG + ' [role="radio"]', /^1\.25×$/, { scope: 'doc' });
+  await listGone(page);
+  await speedIs(page, 1.25, '1.25×', '1.25×');
+  assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-label')), 'Playback speed: 1.25×', 'focus is back on the button');
+
+  // by keyboard: Enter on the button opens the list on the ticked speed; ↓ Enter takes the next one
+  await webKey(page, 'Enter');
+  await listUp(page);
+  assert.deepEqual(await options(page), ['0.5×', '0.75×', 'Normal', '✓ 1.25×', '1.5×']);
+  await webKey(page, 'ArrowDown');
+  await webKey(page, 'Enter');
+  await listGone(page);
+  await speedIs(page, 1.5, '1.5×', '1.5×');
+
+  // Esc closes the list and changes nothing
+  await webKey(page, 'Enter');
+  await listUp(page);
+  await webKey(page, 'Escape');
+  await listGone(page);
+  assert.equal((await speed(page)).rate, 1.5);
+  assert.equal(await page.eval((sel) => !!document.querySelector(sel)?.checkVisibility(), PLAYER), true, 'the player is still up');
+  await webKey(page, 'Escape');
+});
+
+test('web speed: a trailer has no speed button, > leaves it at normal speed and the "?" list does not name the keys', { app: 'web', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  assert(srv.media.trailer, 'fixture trailer HLS (ffmpeg): ' + (srv.media.error || 'missing'));
+  const m = w.list('Movie').find((x) => (x.RemoteTrailers || []).length);
+  w.ml.trailers.set(/v=([\w-]{11})/.exec(m.RemoteTrailers[0].Url)[1], {});
+  await bootWeb(t, { path: '/movie/' + m.Id });
+  await waitRoute(page, 'detail', { h1: m.Name });
+  await clickOn(page, 'button, a, [role="button"]', /^Trailer$/);
+  await page.waitFor((sel) => {
+    const p = document.querySelector(sel);
+    const v = p?.querySelector('video');
+    return p?.checkVisibility() && v && v.currentTime > 1 && !v.paused;
+  }, { what: 'the trailer playing past 0:01', timeout: 20000 }, PLAYER);
+
+  await webKey(page, '>');
+  assert.deepEqual(await speed(page), { rate: 1, def: 1, name: null, text: null }, 'no button, normal speed');
+  await webKey(page, '?');
+  const keys = await page.waitFor(() => {
+    const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.checkVisibility() && /Keyboard shortcuts/.test(x.textContent));
+    return d ? [...d.querySelectorAll('dd')].map((x) => x.textContent.trim()) : null;
+  }, { what: 'the shortcut list', timeout: 5000 });
+  assert(keys.includes('Play / pause') && !keys.includes('Slower / faster'), 'the list for a trailer: ' + JSON.stringify(keys));
+  await webKey(page, 'Escape');
+  await webKey(page, 'Escape');
+});

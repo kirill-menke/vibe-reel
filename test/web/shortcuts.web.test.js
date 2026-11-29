@@ -1,4 +1,4 @@
-/* The desktop player's keyboard map and volume memory (web/src/player/
+/* The desktop player's keyboard map, speeds and volume memory (web/src/player/
  * shortcuts.js). WebPlayer.svelte asks keyAction() what a key means and
  * decides whether it applies right now; the "?" list renders SHORTCUTS, so
  * every key it names has to map to the action it describes. The volume left
@@ -6,7 +6,7 @@
  * private window, blocked site data) falls back to full volume instead of
  * breaking the player. */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, clampVolume, loadVolume, saveVolume } from '../../web/src/player/shortcuts.js';
+import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, SPEEDS, stepSpeed, speedText, speedName, clampVolume, loadVolume, saveVolume } from '../../web/src/player/shortcuts.js';
 
 const k = (key, mods = {}) => keyAction({ key, ...mods });
 
@@ -45,6 +45,14 @@ describe('keyAction', () => {
   it('steps the volume on ↑ ↓', () => {
     expect(k('ArrowUp')).toEqual({ act: 'volume', arg: VOL_STEP });
     expect(k('ArrowDown')).toEqual({ act: 'volume', arg: -VOL_STEP });
+  });
+
+  it('steps the speed on < >, whatever the layout needs to type them', () => {
+    expect(k('<')).toEqual({ act: 'speed', arg: -1 });
+    expect(k('>')).toEqual({ act: 'speed', arg: 1 });
+    expect(k('>', { shiftKey: true })).toEqual({ act: 'speed', arg: 1 }); // US: Shift+.
+    expect(k('.')).toBeNull();
+    expect(k(',')).toBeNull();
   });
 
   it('jumps to a tenth of the runtime per digit, 0 = the start', () => {
@@ -94,7 +102,7 @@ describe('SHORTCUTS (the "?" list)', () => {
 
   it('lists every action the map has', () => {
     const listed = new Set(SHORTCUTS.flatMap(([keys]) => keys.flatMap((n) => press(n).map((a) => a && a.act))));
-    expect([...listed].sort()).toEqual(['close', 'episodes', 'full', 'help', 'jump', 'mute', 'next', 'pause', 'pip', 'seek', 'skip', 'subs', 'volume']);
+    expect([...listed].sort()).toEqual(['close', 'episodes', 'full', 'help', 'jump', 'mute', 'next', 'pause', 'pip', 'seek', 'skip', 'speed', 'subs', 'volume']);
   });
 
   it('alternatives on one row do the same thing', () => {
@@ -102,6 +110,30 @@ describe('SHORTCUTS (the "?" list)', () => {
       const acts = new Set(keys.flatMap((n) => press(n).map((a) => a && a.act)));
       expect(acts.size).toBe(1);
     }
+  });
+});
+
+describe('playback speed', () => {
+  it('offers 0.5× to 1.5×, Normal in the middle', () => {
+    expect(SPEEDS).toEqual([0.5, 0.75, 1, 1.25, 1.5]);
+    expect(SPEEDS.map(speedName)).toEqual(['0.5×', '0.75×', 'Normal', '1.25×', '1.5×']);
+    expect(speedText(1)).toBe('1×');
+  });
+
+  it('steps one speed at a time and stops at either end', () => {
+    expect(stepSpeed(1, 1)).toBe(1.25);
+    expect(stepSpeed(1.25, 1)).toBe(1.5);
+    expect(stepSpeed(1.5, 1)).toBe(1.5);
+    expect(stepSpeed(1, -1)).toBe(0.75);
+    expect(stepSpeed(0.75, -1)).toBe(0.5);
+    expect(stepSpeed(0.5, -1)).toBe(0.5);
+  });
+
+  it('from a speed that is not in the list, goes to the next one that is', () => {
+    expect(stepSpeed(1.1, 1)).toBe(1.25);
+    expect(stepSpeed(1.1, -1)).toBe(1);
+    expect(stepSpeed(2, 1)).toBe(2);
+    expect(stepSpeed(2, -1)).toBe(1.5);
   });
 });
 

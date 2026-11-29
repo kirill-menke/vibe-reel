@@ -174,7 +174,8 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   60 s, it rechecks the server and the token.
 - `player/WebPlayer.svelte` maps the mouse and keyboard onto `src/lib/player.svelte.js`:
   - Space or K: play/pause. ← → or J L: ∓10 s. 0–9: jump to 0–90 %. ↑ ↓: volume.
-    M: mute. C: subtitles. S: skip intro/recap. E: the Episodes list. Shift+N: next episode.
+    < >: slower / faster. M: mute. C: subtitles. S: skip intro/recap. E: the Episodes
+    list. Shift+N: next episode.
     F: full screen. P: Picture in Picture. ?: the list of shortcuts.
   - Esc: closes the shortcut list, else a panel, else leaves full screen, else
     dismisses Up Next, else closes the player. In full screen the browser takes Esc
@@ -184,7 +185,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     and keyboard focus inside them keeps them up. The player holds MODAL `player`. On
     close, focus goes back to whatever opened it (Trailer/Play button, episode row,
     Continue Watching tile), else to the page's main action (`player/focusnav.js`).
-  - Popovers (tracks, chapters, episodes) take focus on the selected option; ↑ ↓ Home End move
+  - Popovers (tracks, chapters, episodes, speed) take focus on the selected option; ↑ ↓ Home End move
     within a column (↑ on the first row of the Episodes list reaches its season heading),
     ← → between Audio · Quality · Subtitles, Space/Enter choose, and
     closing gives focus back to the chip. The "?" list focuses its Close, traps Tab and
@@ -194,7 +195,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   - The key map is `player/shortcuts.js` (pure, pinned by
     `test/web/shortcuts.web.test.js`); it also feeds the "?" list. Keys that change
     nothing visible in the bar flash on the picture: play/pause, ∓N s (adding up
-    while the key repeats), the volume %, the time a digit jumped to.
+    while the key repeats), the volume %, the time a digit jumped to, the speed.
   - Mouse: a click on the picture pauses 250 ms later (a double click toggles full
     screen without pausing); the wheel over the speaker sets the volume by distance
     (`wheelSteps`: one step per notch or per 40 px of trackpad travel; remembered in
@@ -205,6 +206,17 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     bottom row; a keyboard-focus tooltip fades after ~2.4 s.
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left.
+  - Speed (web only): for a film or an episode, never a trailer, the bar has a text
+    button with the current speed ("1×") before Episodes. It opens `P.panel = 'speed'`,
+    a popover in the Chapters panel's shell with `SPEEDS` (0.5×, 0.75×, Normal, 1.25×,
+    1.5×) as a radiogroup; a pick applies and closes. `<` and `>` step through the
+    list (`stepSpeed`) and flash the new speed. The `rate` state is written to the
+    video's `playbackRate` and `defaultPlaybackRate` (loading a source, as the next
+    episode or a quality switch does, puts the rate back to the default) and follows
+    the element's `ratechange`. It is 1 again whenever the player closes: nothing is
+    stored. Below 900 px the button is as wide as the round ones; with all nine
+    controls in an 800 px window the icon chips give up 3 px each
+    (`e2e/scenarios/8l-web-speed.test.mjs`).
   - Episodes (`player/EpisodePanel.svelte`, web only): while a library episode plays
     (not a trailer, not a title watched while it downloads) the bar has an Episodes
     button before Next episode; it or E opens `P.panel = 'episodes'`, a popover in the
