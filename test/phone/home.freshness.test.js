@@ -11,7 +11,7 @@
  * The screens are mounted with svelte's mount() into happy-dom against a fake
  * Jellyfin (mockFetch); the freshness markers are the same fake library as in
  * freshness.test.js, driven by the fake clock. */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import path from 'node:path';
 import { freshImport } from '../helpers/modules.js';
 import { mockFetch } from '../helpers/fetch.js';
@@ -100,7 +100,9 @@ async function setup({ storage = {}, hang = false } = {}) {
       Library: 'phone/src/screens/Library.svelte',
       router: 'phone/src/lib/router.svelte.js',
       fr: 'phone/src/lib/freshness.svelte.js',
-      snap: 'phone/src/lib/homesnap.svelte.js'
+      snap: 'phone/src/lib/homesnap.svelte.js',
+      conn: 'phone/src/lib/conn.svelte.js',
+      off: 'phone/src/lib/offline.svelte.js'
     }
   });
   srv = {
@@ -577,5 +579,56 @@ describe('Home and its snapshot', () => {
     expect(target.querySelector('[data-cell="cw-cw1"]')).toBe(null);
     expect(text(target)).not.toContain('Continue Watching');
     expect(m.snap.homeSnap.shown).toBe(false);
+  });
+});
+
+/* ------------------------------------------- Home without the server ---- */
+
+describe('without the server, a title saved on the iPhone plays from Home', () => {
+  const copy = (id, o) => ({ id, user: 'u1', dir: 'u1.' + id, type: 'Movie', title: id, state: 'done', done: 3, total: 3, pos: 0, posAt: 0, sync: false, dur: 3000, ...o });
+  const resume = (target) => [...target.querySelectorAll('.homehero__body:not([inert]) .hero__actions button')].find((b) => b.textContent.trim() === 'Resume');
+  async function offlineHome(index) {
+    await setup({ storage: { 'reel.offline': index } });
+    srv.resume.push(CW2());
+    net.on('POST', /\/PlaybackInfo/, net.hang());
+    const target = await loaded('Home', { active: true });
+    const play = vi.spyOn(m.off, 'playOffline').mockResolvedValue(true);
+    m.conn.conn.offline = true;
+    m.svelte.flushSync();
+    return { target, play };
+  }
+
+  it('the hero’s title is saved: Resume stays enabled and starts the copy; a tile without a copy does nothing', async () => {
+    const { target, play } = await offlineHome([copy('cw1'), copy('cw2', { state: 'paused', done: 1 })]);
+    expect(resume(target).disabled).toBe(false);
+    resume(target).click();
+    await clock.tick(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play.mock.calls[0][0]).toBe('cw1');
+    // the item Home shows goes along: where the title was left, as far as this iPhone knows
+    expect(play.mock.calls[0][1].last).toMatchObject({ Id: 'cw1', UserData: { PlaybackPositionTicks: 6e9 } });
+    target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
+    target.querySelector('[data-cell="nextup-nu1"] [role="button"]').click();
+    await clock.tick(100);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(net.callsTo(/\/PlaybackInfo/)).toEqual([]);
+  });
+
+  it('a tile’s title is saved: a tap starts the copy; the hero has none and its Resume is disabled', async () => {
+    const { target, play } = await offlineHome([copy('cw2'), copy('cw1', { user: 'u2', dir: 'u2.cw1' })]);
+    expect(resume(target).disabled).toBe(true);
+    target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
+    await clock.tick(100);
+    expect(play.mock.calls.map((c) => c[0])).toEqual(['cw2']);
+  });
+
+  it('with the server answering, the same tap streams: the copy is for when it does not', async () => {
+    const { target, play } = await offlineHome([copy('cw1'), copy('cw2')]);
+    m.conn.conn.offline = false;
+    m.svelte.flushSync();
+    target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
+    await clock.tick(500);
+    expect(play).not.toHaveBeenCalled();
+    expect(net.callsTo(/\/Items\/cw2\/PlaybackInfo/).length).toBeGreaterThan(0);
   });
 });

@@ -805,12 +805,26 @@ export async function artUrl(id, parts = ['art', 'still', 'poster']) {
 /* The latest playOffline(): an older one that is still reading gives up. */
 let playSeq = 0;
 
+/* What the server says about an item counts when it is later than the copy's
+ * own spot (watched on the TV since) and the copy has nothing left to send. */
+/** @param {VR.OfflineEntry} e @param {Jf.BaseItemDto | null} it */
+function takeNewer(e, it) {
+  const ud = (it && it.UserData) || {};
+  const theirs = ud.LastPlayedDate ? Date.parse(ud.LastPlayedDate) : 0;
+  if (theirs > (e.posAt || 0) && !e.sync) {
+    e.pos = Math.floor((ud.PlaybackPositionTicks || 0) / TICKS);
+    e.posAt = theirs;
+  }
+}
+
 /** Plays a finished copy. When the episode after it is saved too, the player
  * gets it as `next` (Up Next, the lock screen's Next) and rolls on with
  * `within`: the player is up already and there is no tap to prime the video.
- * @param {string} id @param {{ within?: boolean }} [opts]
+ * `last` is the item as the server last gave it (Home's, started without the
+ * server): its position counts like a fresh answer's.
+ * @param {string} id @param {{ within?: boolean, last?: Jf.BaseItemDto | null }} [opts]
  * @returns {Promise<boolean>} true once the copy was handed to the player */
-export async function playOffline(id, { within = false } = {}) {
+export async function playOffline(id, { within = false, last = null } = {}) {
   const e = entryOf(id);
   if (!e || e.state !== 'done' || (S.screen === 'player') !== within) return false;
   const seq = ++playSeq;
@@ -824,16 +838,11 @@ export async function playOffline(id, { within = false } = {}) {
       v.load();
     } catch {}
   }
+  takeNewer(e, last);
   // online: a position saved on the server since (watched on the TV) wins
   if (cfg.token && navigator.onLine !== false) {
     try {
-      const it = /** @type {Jf.BaseItemDto} */ (await api('/Items/' + id + qs({ userId: cfg.userId }), { signal: AbortSignal.timeout(2500) }));
-      const ud = (it && it.UserData) || {};
-      const theirs = ud.LastPlayedDate ? Date.parse(ud.LastPlayedDate) : 0;
-      if (theirs > (e.posAt || 0) && !e.sync) {
-        e.pos = Math.floor((ud.PlaybackPositionTicks || 0) / TICKS);
-        e.posAt = theirs;
-      }
+      takeNewer(e, /** @type {Jf.BaseItemDto} */ (await api('/Items/' + id + qs({ userId: cfg.userId }), { signal: AbortSignal.timeout(2500) })));
     } catch {}
   }
   const c = await cache();

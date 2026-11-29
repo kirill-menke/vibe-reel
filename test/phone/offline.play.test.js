@@ -478,6 +478,21 @@ describe('playOffline()', () => {
     expect(h.player.playFeedStream).not.toHaveBeenCalled();
   });
 
+  /* started from Home without the server: the item Home painted is the last word of the server */
+  it.each([
+    ['later than the copy’s own spot: the copy starts where the title was left', { pos: 600, posAt: START }, 1200],
+    ['older than the copy’s own spot: the copy’s spot stays', { pos: 600, posAt: START + 20000 }, 600],
+    ['the copy has a spot of its own still to send: it stays', { pos: 600, posAt: START, sync: true }, 600]
+  ])('`last`, %s', async (_, own, start) => {
+    const h = await bootOffline({ index: [entry(own)], stubFeeder: true });
+    seedCopy(h);
+    serverItem(h, 'm1', () => h.net.networkError());
+    await h.off.playOffline('m1', { last: { Id: 'm1', UserData: { PlaybackPositionTicks: 1200 * T, LastPlayedDate: iso(START + 10000) } } });
+    await h.settle(3);
+    expect(h.player.playFeedStream).toHaveBeenCalledTimes(1);
+    expect(h.player.playFeedStream.mock.calls[0][0].start).toBe(start);
+  });
+
   it.each([
     ['the user navigated away (epoch)', (h) => h.S.epoch++],
     ['the player opened meanwhile', (h) => (h.S.screen = 'player')],

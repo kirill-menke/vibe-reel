@@ -103,7 +103,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   that changed a rail's request); `saveHome(paths, trend)`
   (debounced 1.5 s; trimmed items, ~35 KB); `homeSnap.shown` — Home painted something this session
   (the offline banner's "Showing what was loaded last."). Snapshots of accounts no longer in
-  `reel.accounts` are pruned at boot. A snapshot item has no `MediaSources`: never play from it.
+  `reel.accounts` are pruned at boot. A snapshot item has no `MediaSources`: never stream from it
+  (without the server Home plays a title's saved copy instead: `playOffline(id, { last: item })`).
 - `carousel.js` (Home hero): `HeroCarousel` + `use:heroArt={{url, hash}}`; each
   `.homehero__media` is `canvas.homehero__hash` + 2 × `canvas.homehero__blur` + `img` (bottom → top).
   A touch that catches the hero moving only stops it (the click is swallowed).

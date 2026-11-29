@@ -27,7 +27,9 @@
    * (lib/homesnap.svelte.js, seeded into the api.js store) and the live
    * answers replace it the way a background change does. While `stale`, a
    * Continue Watching / Next Up / hero start waits for the live item (a
-   * snapshot item has no MediaSources). Every rail change animates the same
+   * snapshot item has no MediaSources). Without the server (conn.offline)
+   * nothing starts, except on the phone a title saved on the iPhone: its
+   * copy plays (playSaved). Every rail change animates the same
    * way: a new tile grows in, a removed one shrinks away, the rest glide
    * (flip), and a rail that empties folds its height (polish HOME-03/04). */
   import { onMount, onDestroy, untrack, tick } from 'svelte';
@@ -51,6 +53,7 @@
   import { seedHome, saveHome, homeSnap } from '../lib/homesnap.svelte.js';
   import { HeroCarousel, heroArt } from '../lib/carousel.js';
   import { conn } from '../lib/conn.svelte.js';
+  import { entryOf, playOffline } from '../lib/offline.svelte.js';
   import { cfg } from '$lib/config.js';
   import { api, qs, imgUrl, revalidate, cached, empty, errText, itemPath, ITEM_FIELDS, pickSize } from '$lib/api.js';
   import { ticksToSec, yearOf } from '$lib/format.js';
@@ -240,9 +243,23 @@
     }
   }
   let waiting = $state(/** @type {string | null} */ (null)); // id of the item a start is waiting for (pressed look)
+  /* Without the server a title saved on this iPhone still starts: its copy,
+   * from where the copy was left, or from where the item painted here was
+   * left when that is later. */
+  const saved = (/** @type {Jf.BaseItemDto} */ it) => entryOf(it.Id)?.state === 'done';
+  /** @param {Jf.BaseItemDto} it */
+  async function playSaved(it) {
+    if (!saved(it)) return;
+    waiting = it.Id;
+    await playOffline(it.Id, { last: it });
+    if (waiting === it.Id) waiting = null;
+  }
   /** @param {Jf.BaseItemDto} it @param {(x: Jf.BaseItemDto) => unknown} start */
   async function playLive(it, start) {
-    if (conn.offline) return;
+    if (conn.offline) {
+      if (!__WEB__) await playSaved(it);
+      return;
+    }
     if (!stale) {
       // a menu opened over the snapshot may hold its (MediaSources-less) copy
       const x = currentItem(it.Id);
@@ -671,7 +688,14 @@
   let heroWait = $state(/** @type {string | null} */ (null));
   /** @param {VR.HomeSlide} s */
   async function heroPlay(s) {
-    if (conn.offline) return;
+    if (conn.offline) {
+      if (!__WEB__) {
+        heroWait = s.it.Id; // the spinner while the copy is read
+        await playSaved(s.it);
+        if (heroWait === s.it.Id) heroWait = null;
+      }
+      return;
+    }
     if (s.kind !== 'new') {
       // the live copy (lastRaw's): a kept slide item may be an older object
       if (!stale) return playLive(s.it, (x) => playFromHome(x, 'hero'));
@@ -1008,7 +1032,7 @@
               <Button
                 variant="primary"
                 icon="play"
-                disabled={conn.offline || (s.kind === 'new' && ready(it) === null)}
+                disabled={__WEB__ || !conn.offline ? conn.offline || (s.kind === 'new' && ready(it) === null) : !saved(it)}
                 busy={heroWait === it.Id}
                 onclick={() => heroPlay(s)}>{s.kind === 'cw' ? 'Resume' : 'Play'}</Button
               >

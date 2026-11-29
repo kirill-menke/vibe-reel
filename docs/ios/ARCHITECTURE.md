@@ -433,6 +433,17 @@ semantics:
   false (copy deleted or damaged) the player closes over the list. After the last saved
   episode the player closes as before. A copy never rolls on to a stream.
   `test/phone/player.feed.edges.test.js`, `test/phone/offline.play.test.js`.
+- Without the server, Home starts saved copies. While `conn.offline`, the hero's Resume / Play
+  and a Continue Watching / Next Up tile whose item has a finished copy of this account
+  (`entryOf(id)?.state === 'done'`) call `playOffline(id, { last: item })` (`Home.svelte`
+  `playSaved`, inside `!__WEB__`); the hero's button is enabled for such a title and disabled
+  for every other, a tile without a copy does nothing, and "Play from beginning" stays
+  disabled. `last` is the item Home painted (the snapshot keeps `PlaybackPositionTicks` and
+  `LastPlayedDate`): `playOffline` takes its position by the rule it applies to a fresh server
+  answer (later than the copy's `posAt`, and nothing of the copy's left to sync), so Resume
+  starts where the hero's progress bar says. With the server answering, the same taps stream.
+  `test/phone/home.freshness.test.js`, `test/phone/offline.play.test.js`,
+  `e2e/scenarios/5l-phone-home-saved.test.mjs`.
 - Search's results return to their top when a keystroke changes the query (`Search.svelte`
   `onInput`, which sets `focusY` with it so the jump is not read as a scroll that puts the
   keyboard away), never when an answer lands: the titles to add arriving, or Enter on the query
