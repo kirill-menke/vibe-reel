@@ -64,12 +64,13 @@
   import { toast } from '$lib/toast.svelte.js';
   import { onReconnect } from '$lib/reconnect.js';
   import { trending as trend, refreshTrending, lookupOpener, inLibrary, addState, addToLibrary, lookupGroup, findJellyfin } from '$lib/lookup.svelte.js';
-  import { pendingGroups, matchGroup, unclaimedGroups, tileStatus } from '$lib/activity.svelte.js';
+  import { act, pendingGroups, matchGroup, unclaimedGroups, tileStatus } from '$lib/activity.svelte.js';
   import { isCancelling } from '$lib/cancel.svelte.js';
   import { pendingMenu } from '../lib/pendmenu.js';
   import { posterThumb } from '$lib/medialib.js';
   import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
   import { newTabItem } from '../../../web/src/lib/tabintent.js';
+  import { etaText } from './Library.svelte';
 
   let { params = {}, active = false } = $props();
 
@@ -895,6 +896,12 @@
     }
   }
 
+  /* web: a movie that is downloading says when it is done, as its tile in
+   * the Movies grid does ("1 h 11 min left"); the ring holds the percent. A
+   * show's group can hold queued episodes, whose time nobody knows yet. */
+  /** @param {VR.ActivityGroup} g @returns {string} */
+  const etaOf = (g) => (__WEB__ && !act.stale && g.type === 'movie' && g.status === 'downloading' ? etaText(g.timeleft) : '');
+
   /* phone: the caption says "Downloading" alone; the ring holds the percent,
    * and a poster of the phone's rail cut "Downloading 43%" short */
   /** @param {VR.ActivityGroup | null} g @returns {VR.TileDownload | null} */
@@ -902,8 +909,13 @@
     if (!g) return null;
     const dl = g.status === 'downloading' || g.status === 'importing';
     const sub = tileStatus(g);
-    return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: __WEB__ ? sub : sub.replace(/ \d+%$/, '') };
+    return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: __WEB__ ? etaOf(g) || sub : sub.replace(/ \d+%$/, '') };
   }
+
+  /* a pending tile's name: the caption no longer repeats the status once it
+   * is the time left, so the name carries both */
+  /** @param {VR.ActivityGroup} g */
+  const pendName = (g) => [g.title, tileStatus(g), etaOf(g)].filter(Boolean).join(', ');
 
   /* A requested title Jellyfin does not have yet leads the Recently Added
    * rail it will land in, as it leads the Movies / Shows grid, with the
@@ -1180,7 +1192,7 @@
           sub={g.year ? String(g.year) : ''}
           img={posterThumb(g.poster)}
           download={dlOf(g)}
-          label="{g.title}, {tileStatus(g)}"
+          label={pendName(g)}
           class={g.items.every(isCancelling) ? 'is-cancelling' : ''}
           onclick={() => openPending(g.key)}
           onlongpress={(d) => (ctx = { kind: 'pend', pend: g, rect: d.rect, items: pendingMenu(g) })}

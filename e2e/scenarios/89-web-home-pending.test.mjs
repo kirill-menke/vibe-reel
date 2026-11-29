@@ -40,7 +40,7 @@ test('web home pending: a requested movie and show lead Recently Added with thei
   const movies = await railView(page, 'Movies');
   const shows = await railView(page, 'Shows');
   t.log(JSON.stringify({ movies: movies.slice(0, 3), shows }));
-  assert.match(movies[0].name, /^Glass Meridian Rising, Downloading \d+%$/);
+  assert.match(movies[0].name, /^Glass Meridian Rising, Downloading \d+%, (\d+ h )?\d+ min left$/);
   assert(movies[0].left >= 0 && movies[0].left < movies[1].left, 'the pending tile is in view at the head of a rail that scrolls: ' + movies[0].left);
   assert.equal(movies.filter((m) => /^Glass Meridian Rising/.test(m.name)).length, 1, 'once');
   assert(movies.length > 1 && !/,/.test(movies[1].name), 'the library\'s newest movies follow');

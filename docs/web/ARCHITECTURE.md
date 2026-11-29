@@ -432,11 +432,16 @@ is not wired on the web): a click of any length stays a click.
   unclaimed group is looked up once with `findJellyfin` (an upgrade or a new episode of an
   older title resolves and is never drawn; a failed lookup is repeated with the next feed).
   The tile is the grid's pending tile (dimmed, ring or Queued, status as caption,
-  "<title>, <status>" as its name), opens `/pending/<key>` and has the grid tile's menu
+  "<title>, <status>" as its name; a movie that is downloading has the grid's time left
+  as caption, `etaText` of Library.svelte, "1 h 11 min left", with the percent as fallback,
+  and "<title>, <status>, <time left>" as its name), opens
+  `/pending/<key>` and has the grid tile's menu
   (`phone/src/lib/pendmenu.js`: Open · Open in new tab · Cancel download…, by ⋯, right-click and Shift+F10;
   dimmed while its cancel is in flight). A rail with no library title yet is drawn for its
   pending tiles alone. `components/Rail.svelte` keeps a track that rests at its start there
   when tiles are added (scroll snapping would follow the old first tile).
+  A downloading movie that is also in Trending shows the same time-left caption on its
+  Trending tile; that tile's name stays the title (the `trending` snippet passes no label).
   `e2e/scenarios/89-web-home-pending.test.mjs`, `test/web/home-pending.web.test.js`.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text

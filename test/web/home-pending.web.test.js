@@ -37,9 +37,9 @@ const grab = (/** @type {Record<string, any>} */ o) => ({
 });
 
 /** Mounts Home with these feed rows, live load landed.
- * @param {{ feed: any[], latestMovies?: any[], latestShows?: any[], library?: any[], search?: (req: any) => any }} o
- *   `library`: what a Jellyfin title search (/Items?searchTerm=) can find */
-async function home({ feed, latestMovies = [movie({ Id: 'lm1', Name: 'Latest Movie One' })], latestShows = [series({ Id: 'ls1', Name: 'Latest Show One' })], library = [], search }) {
+ * @param {{ feed: any[], latestMovies?: any[], latestShows?: any[], library?: any[], search?: (req: any) => any, trendMovies?: any[] }} o
+ *   `library`: what a Jellyfin title search (/Items?searchTerm=) can find; `trendMovies`: reel-api's trending movies */
+async function home({ feed, latestMovies = [movie({ Id: 'lm1', Name: 'Latest Movie One' })], latestShows = [series({ Id: 'ls1', Name: 'Latest Show One' })], library = [], search, trendMovies = [] }) {
   clock = useClock();
   /** @type {any} */ (globalThis).IntersectionObserver = class {
     observe() {}
@@ -76,7 +76,7 @@ async function home({ feed, latestMovies = [movie({ Id: 'lm1', Name: 'Latest Mov
   net.on('GET', '/Shows/NextUp', () => ({ Items: [], TotalRecordCount: 0 }));
   net.on('GET', (/** @type {any} */ req) => /^\/Shows\/[^/]+\/Episodes$/.test(req.path), () => ({ Items: [], TotalRecordCount: 0 }));
   net.on('GET', '/Items/Latest', (/** @type {any} */ req) => (param(req, 'IncludeItemTypes') === 'Movie' ? latestMovies : latestShows));
-  net.on('GET', /\/api\/trending\?type=/, []);
+  net.on('GET', /\/api\/trending\?type=/, (/** @type {any} */ req) => ({ type: param(req, 'type'), results: param(req, 'type') === 'movie' ? trendMovies : [] }));
   net.on('GET', (/** @type {any} */ req) => /^\/Items\/[^/]+$/.test(req.path) && req.path !== '/Items/Latest', (/** @type {any} */ req) => [...latestMovies, ...latestShows].find((i) => i.Id === req.path.split('/')[2]) || net.status(404));
   m.activity.act.items = feed;
   m.activity.act.loaded = true;
@@ -102,7 +102,7 @@ const rail = (/** @type {Element} */ t, /** @type {string} */ kind) => {
 };
 
 describe('web Home: requested titles lead Recently Added while they download', () => {
-  it('a movie and a show Jellyfin does not have lead their rails with their status; a click opens the pending page', async () => {
+  it('a movie and a show Jellyfin does not have lead their rails, the movie with the time left and the show with its status; a click opens the pending page', async () => {
     const { target, searches } = await home({
       feed: [
         grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' }),
@@ -110,7 +110,7 @@ describe('web Home: requested titles lead Recently Added while they download', (
       ]
     });
     expect(rail(target, 'Movies')).toEqual([
-      { name: 'Glass Meridian Rising, Downloading 43%', sub: 'Downloading 43%', pending: true },
+      { name: 'Glass Meridian Rising, Downloading 43%, 1 h 0 min left', sub: '1 h 0 min left', pending: true },
       { name: 'Latest Movie One', sub: '2024', pending: false }
     ]);
     const shows = /** @type {any[]} */ (rail(target, 'Shows'));
@@ -118,17 +118,60 @@ describe('web Home: requested titles lead Recently Added while they download', (
     expect(searches().sort()).toEqual(['Glass Meridian Rising', 'Paper Lanterns']);
 
     // the feed moves on: the tile follows, and Jellyfin is not asked again
-    m.activity.act.items = [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001', progress: 0.5 })];
+    m.activity.act.items = [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001', progress: 0.5, timeleft: '00:09:40' })];
     m.svelte.flushSync();
     await clock.tick(1000);
     m.svelte.flushSync();
-    expect(/** @type {any[]} */ (rail(target, 'Movies'))[0].name).toBe('Glass Meridian Rising, Downloading 50%');
+    expect(/** @type {any[]} */ (rail(target, 'Movies'))[0]).toEqual({ name: 'Glass Meridian Rising, Downloading 50%, 10 min left', sub: '10 min left', pending: true });
     expect(/** @type {any[]} */ (rail(target, 'Shows')).map((s) => s.name)).toEqual(['Latest Show One']);
     expect(searches().length).toBe(2);
 
     /** @type {HTMLElement} */ (target.querySelector('.tile--downloading')).click();
     expect(m.nav.S.screen).toBe('pending');
     expect(m.nav.S.pendingKey).toBe('movie:900001');
+  });
+
+  it('without a time left the movie keeps its percent; a show that is downloading, an import and a feed that stopped answering keep their status', async () => {
+    const { target } = await home({
+      feed: [
+        grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001', timeleft: null }),
+        grab({ type: 'movie', title: 'Salt Road', media_id: '900002', status: 'importing', progress: 1 }),
+        grab({ type: 'tv', title: 'Paper Lanterns', media_id: '400001', season: 1, episode: 1 })
+      ]
+    });
+    expect(/** @type {any[]} */ (rail(target, 'Movies')).slice(0, 2)).toEqual([
+      { name: 'Glass Meridian Rising, Downloading 43%', sub: 'Downloading 43%', pending: true },
+      { name: 'Salt Road, Importing', sub: 'Importing', pending: true }
+    ]);
+    expect(/** @type {any[]} */ (rail(target, 'Shows'))[0]).toEqual({ name: 'Paper Lanterns, Downloading 43%', sub: 'Downloading 43%', pending: true });
+
+    m.activity.act.items = [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' })];
+    m.activity.act.stale = true;
+    m.svelte.flushSync();
+    await clock.tick(1000);
+    m.svelte.flushSync();
+    expect(/** @type {any[]} */ (rail(target, 'Movies'))[0]).toEqual({ name: 'Glass Meridian Rising, Status unavailable', sub: 'Status unavailable', pending: true });
+  });
+
+  it('a downloading movie that is also trending shows the time left on its Trending tile, the percent without one; the tile keeps the title as its name', async () => {
+    const { target } = await home({
+      trendMovies: [{ id: '900001', type: 'movie', title: 'Glass Meridian Rising', year: 2024, poster: null, added: true, imdb_id: 'tt900001', rating: 8, rating_votes: 1000, rank: 1, released: '2024-01-01' }],
+      feed: [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' })]
+    });
+    /** the Trending Movies tiles: accessible name, caption, whether drawn as on its way */
+    const trend = () =>
+      [...(/** @type {Element} */ ([...target.querySelectorAll('section.rail')].find((s) => (s.querySelector('.rail__title')?.textContent || '').replace(/\s+/g, '') === 'TrendingMovies'))).querySelectorAll('.tile')].map((e) => ({
+        name: e.getAttribute('aria-label'),
+        sub: e.querySelector('.tile__sub')?.textContent?.trim() || '',
+        pending: /tile--(downloading|queued)/.test(e.className)
+      }));
+    expect(trend()).toEqual([{ name: 'Glass Meridian Rising', sub: '1 h 0 min left', pending: true }]);
+
+    m.activity.act.items = [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001', timeleft: null })];
+    m.svelte.flushSync();
+    await clock.tick(1000);
+    m.svelte.flushSync();
+    expect(trend()).toEqual([{ name: 'Glass Meridian Rising', sub: 'Downloading 43%', pending: true }]);
   });
 
   it('Enter on the pending tile opens the pending page too', async () => {
@@ -157,7 +200,7 @@ describe('web Home: requested titles lead Recently Added while they download', (
 
   it('a rail with nothing added yet is drawn for the title on its way', async () => {
     const { target } = await home({ latestMovies: [], feed: [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' })] });
-    expect(/** @type {any[]} */ (rail(target, 'Movies')).map((s) => s.name)).toEqual(['Glass Meridian Rising, Downloading 43%']);
+    expect(/** @type {any[]} */ (rail(target, 'Movies')).map((s) => s.name)).toEqual(['Glass Meridian Rising, Downloading 43%, 1 h 0 min left']);
   });
 
   it('a lookup that fails draws nothing, and is asked again with the next feed', async () => {
@@ -175,6 +218,6 @@ describe('web Home: requested titles lead Recently Added while they download', (
     await clock.tick(1000);
     m.svelte.flushSync();
     expect(searches().length).toBe(n + 1);
-    expect(/** @type {any[]} */ (rail(target, 'Movies')).map((s) => s.name)).toEqual(['Glass Meridian Rising, Downloading 60%', 'Latest Movie One']);
+    expect(/** @type {any[]} */ (rail(target, 'Movies')).map((s) => s.name)).toEqual(['Glass Meridian Rising, Downloading 60%, 1 h 0 min left', 'Latest Movie One']);
   });
 });
