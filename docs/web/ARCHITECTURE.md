@@ -214,8 +214,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     video's `playbackRate` and `defaultPlaybackRate` (loading a source, as the next
     episode or a quality switch does, puts the rate back to the default) and follows
     the element's `ratechange`. It is 1 again whenever the player closes: nothing is
-    stored. Below 900 px the button is as wide as the round ones; with all nine
-    controls in an 800 px window the icon chips give up 3 px each
+    stored. At 1000 px and below the button is as wide as the round ones
     (`e2e/scenarios/8l-web-speed.test.mjs`).
   - Episodes (`player/EpisodePanel.svelte`, web only): while a library episode plays
     (not a trailer, not a title watched while it downloads) the bar has an Episodes
@@ -247,8 +246,16 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     first. While in PiP the in-page video is hidden and a card offers "Back to this tab".
   - Full screen is requested synchronously on the layer; a refusal (or a window manager
     that leaves the window small) toasts the reason.
-  - The control row fits down to 800 px (chips drop their detail below 1100 px and become
-    icons below 900 px). `.wplayer` is `overflow: clip`.
+  - The control row fits down to 800 px with everything an episode away from home shows
+    (Chapters, audio, subtitles, the quality chip, speed, Episodes, Next, PiP, full
+    screen) and the volume slider open: the chips drop their detail at 1430 px and
+    below and are icons at 1230 px and below; at 1000 px and below the volume slider
+    opens over the clock (which fades out meanwhile) instead of pushing the row, for the
+    pointer and for keyboard focus only, so a click on the speaker does not keep the
+    clock hidden. The widths are measured in `web/src/styles/player.css` and pinned by
+    the test 'web speed: with all nine controls after the clock the row fits the window
+    from 1440 px down to 800 px, also while the volume slider is open' of
+    `e2e/scenarios/8l-web-speed.test.mjs`. `.wplayer` is `overflow: clip`.
   - Trailers: a failure keeps the player up with an error card (Retry · Open on YouTube ·
     Close; no tab opens by itself, the app is never navigated away) and the raw yt-dlp
     error goes to the console. A trailer that stops arriving gives up too: 30 s with

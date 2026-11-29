@@ -20,20 +20,35 @@
 .wplayer__top .player__titles, .wplayer__time { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 
 /* ---- the control row fits down to 800 px (G-05) ----
-   It needed ~960 px with three chips: below 1100 px the chips drop their dim
-   detail ("DD+ 5.1", "Forced"), below 900 px they are icons (the tooltip and
-   the accessible name keep the words); the round buttons never shrink. */
+   Measured with everything an episode away from home can show (Chapters,
+   audio, subtitles, the quality chip, speed, Episodes, Next, PiP, full screen,
+   a clock of "20:03 / 1:00:00") and the volume slider open: the full chips
+   need a 1415 px window, without their dim detail ("DD+ 5.1", "Forced",
+   "fits 8 Mbit/s") 1220 px, as icons 974 px (the tooltip and the accessible
+   name keep the words); each step leaves 10 px for the clock's "−". Below
+   that the slider opens over the clock instead of pushing the row, which then
+   needs 812 px: at 800 px the icon chips give up 3 px each, the icon staying
+   centred. Over the clock it opens for the pointer and for keyboard focus
+   only: a click leaves focus on the speaker, and the clock must come back
+   once the pointer has gone. The round buttons never shrink. */
 .wplayer__row { min-width: 0; }
 .wplayer__row .pchip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-@media (max-width: 1100px) {
+@media (max-width: 1430px) {
   .wplayer__row .pchip__dim { display: none; }
 }
-@media (max-width: 900px) {
-  .wplayer__row { gap: 6px; }
-  .wplayer__row .pchip { font-size: 0; gap: 0; padding: 0 11px; }
+@media (max-width: 1230px) {
+  .wplayer__row .pchip { font-size: 0; gap: 0; padding: 0; width: 40px; justify-content: center; }
   .wplayer__row .pchip .i { flex: none; }
+}
+@media (max-width: 1000px) {
+  .wplayer__row { gap: 6px; }
   .wplayer__time { padding: 6px 4px; }
   .wplayer__row .wspeed { width: 44px; font-size: 13px; }
+  .wplayer__row .wvol { position: relative; }
+  .wplayer__row .wvol__range { position: absolute; left: 40px; top: 10px; z-index: 1; }
+  .wplayer__row .wvol:focus-within .wvol__range { width: 0; opacity: 0; margin: 0; }
+  .wplayer__row .wvol:is(:hover, :active, :has(:focus-visible)) .wvol__range { width: 84px; opacity: 1; margin: 0; }
+  .wplayer__row .wvol:is(:hover, :active, :has(:focus-visible)) + .wplayer__time { opacity: 0; }
 }
 /* the speed button: text in a round button's place, wide enough for "0.75×"
    so the row does not move when the speed changes (the round buttons' own

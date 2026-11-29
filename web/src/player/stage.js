@@ -62,8 +62,8 @@ export function fullScreenStuck(before, win, scr) {
   return !grew && !covers;
 }
 
-/* A track chip's accessible name: what it is + the words it shows. Below
- * 900 px a chip shows only its icon, and a CC icon announced as "English" said
+/* A track chip's accessible name: what it is + the words it shows. At
+ * 1230 px and below a chip shows only its icon, and a CC icon announced as "English" said
  * nothing about subtitles. The visible words stay one run, in order, inside
  * the name: "Subtitles: English Forced", "Audio: English DD+ 5.1",
  * "Subtitles: Off" (the chip that reads "Subtitles Off"). */
