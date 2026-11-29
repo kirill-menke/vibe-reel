@@ -81,7 +81,7 @@ describe('add state', () => {
 describe('addToLibrary', () => {
   const ADD = TEST_MEDIALIB + '/api/library';
 
-  it('POSTs { id, type }, goes adding → done and says it is downloading', async () => {
+  it(PHONE ? 'POSTs { id, type }, goes adding → done and says where the title will be' : 'POSTs { id, type }, goes adding → done and says it is downloading', async () => {
     let during;
     net.on('POST', ADD, () => {
       during = L.addState(dune);
@@ -91,8 +91,16 @@ describe('addToLibrary', () => {
     expect(during).toBe('adding');
     expect(net.callsTo(ADD)[0].body).toEqual({ id: '693134', type: 'movie' });
     expect(L.addState(dune)).toBe('done');
-    expect(toastMsg()).toBe('Added — “Dune: Part Two” is downloading');
+    expect(toastMsg()).toBe(PHONE ? 'Added — “Dune: Part Two” will be in Movies when it’s ready' : 'Added — “Dune: Part Two” is downloading');
   });
+
+  if (PHONE) {
+    it('phone: a show’s toast names Shows', async () => {
+      net.on('POST', ADD, { ok: true });
+      await L.addToLibrary(silo);
+      expect(toastMsg()).toBe('Added — “Silo” will be in Shows when it’s ready');
+    });
+  }
 
   it(PHONE ? 'phone: the toast offers Undo when the server hands out a token' : 'TV: no Undo in the toast, even with a token', async () => {
     net.on('POST', ADD, { undo: 'tok-add-1' });

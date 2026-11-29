@@ -66,7 +66,10 @@ export async function addToLibrary(item) {
     }
     // phone: the grab shows up queued within seconds — watch it at the fast rate
     if (__PHONE__) boostActivity();
-    const msg = 'Added — “' + item.title + '” is downloading';
+    // phone/web: where the title will be; true also for one with no release yet (nothing downloads)
+    const msg = __PHONE__
+      ? 'Added — “' + item.title + '” will be in ' + (item.type === 'tv' ? 'Shows' : 'Movies') + ' when it’s ready'
+      : 'Added — “' + item.title + '” is downloading';
     // phone: the toast's Undo takes the add back (the TV has no undo here)
     if (__PHONE__ && r && r.undo) toast(msg, () => undoAdd(item, /** @type {string} */ (r.undo)));
     else toast(msg);
