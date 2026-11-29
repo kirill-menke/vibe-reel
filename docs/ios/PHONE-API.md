@@ -200,7 +200,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   waits 450 ms; hidden controls are `visibility: hidden`.
 - Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes'`; TrackPanel, ChapterPanel,
   EpisodePanel — the last takes `onpick(ep)` too and is offered only for an episode, never for a
-  trailer or with `P.pending`): portrait = a real
+  trailer or with `P.pending`; on a show with several seasons its heading is the `.epseason`
+  button that lists them, styled in `styles/player-phone.css`): portrait = a real
   `<Sheet class="vr-sheet">` inside `.vr-picker` (fixed layer: `.scrim.vr-sheetscrim` +
   `.vr-sheethost`) — slides up on the smooth spring, drags/flicks down to dismiss, stops under the
   16:9 video (the track sheet at a fixed height, `.vr-sheet--fixed`, so segment taps don't resize

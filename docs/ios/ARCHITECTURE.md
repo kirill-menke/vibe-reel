@@ -130,7 +130,15 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   plays. A tap on another row is `P.next = ep; playNext(true)` (the stop is reported where it
   is, the loading card shows the one picked, and it counts as a touch for "Still watching?");
   a tap on the playing row closes the list. No chip for a trailer, nor with `P.pending` (a
-  file still downloading, a saved copy without the server). The list is kept while the same
+  file still downloading, a saved copy without the server). On a show with more than one
+  season (`/Shows/{id}/Seasons`, `IsMissing=false`, asked once per show) the heading is a
+  button (`.epseason`, a 44 pt hit box around the text): it swaps the rows for the seasons as
+  a radiogroup, the listed one ticked and "Now playing" under the one that plays, and a
+  season picked there is listed in the same panel; a second tap on the heading goes back. A
+  pill row like the show page's would cost a permanent row in a 393 pt high panel. One
+  season, or seasons that did not load: the plain heading. The portrait sheet's body keeps
+  the height it had at the first swap (`min-height`), so the heading stays under the finger.
+  A list that failed to load offers Retry. The lists are kept, by season, while the same
   episode plays. The web has its own panel (`web/src/player/EpisodePanel.svelte`); the two
   share no code. The chip's icon is drawn inline in Player.svelte: the design's set has none.
 - **No web font from Google at runtime**: Instrument Serif is self-hosted (`phone/public/fonts/`).
@@ -152,6 +160,7 @@ phone/
       components.css    = design components.css minus section 18 (device frame)
       app.css           shell-level additions (foundation)
       home.css library.css detail.css player.css   one per workstream — add yours there
+      player-phone.css  player rules the web build must not ship (imported by phone/src/main.js only)
     lib/
       nav.svelte.js     REPLACES src/lib/nav.svelte.js for the phone build (see "Module redirects")
       focus-shim.js     REPLACES src/lib/focus.js (no-ops)

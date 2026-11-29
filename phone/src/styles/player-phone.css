@@ -1,0 +1,19 @@
+/* Player rules that only the iPhone app ships (the web build imports
+ * player.css, not this file). Tokens only. */
+
+/* Episodes list (player/EpisodePanel.svelte): the heading of a show with more
+   than one season is a button that swaps the rows for the seasons. It sits
+   where the plain heading sits; its hit box is 44 pt high and reaches 8 pt
+   past the text on both sides. */
+.epseason {
+  position: relative; display: inline-flex; align-items: center; gap: var(--s-1);
+  min-width: 28px; font: inherit; letter-spacing: inherit; color: inherit;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.epseason::before { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: var(--tap); transform: translateY(-50%); }
+.epseason.pressing { opacity: 0.55; transition-duration: var(--dur-press); }
+.epseason:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.epseason .i { color: var(--text-faint); }
+.epseason[aria-expanded="true"] .i { transform: rotate(180deg); }
+/* "Retry" under the line that says the list did not load */
+.epretry { margin: 0 var(--s-3) var(--s-3); }

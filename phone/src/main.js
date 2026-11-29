@@ -6,6 +6,7 @@ import './styles/home.css';
 import './styles/library.css';
 import './styles/detail.css';
 import './styles/player.css';
+import './styles/player-phone.css';
 import './styles/offline.css';
 import './styles/mylibrary.css';
 import './styles/zoom.css';
