@@ -7,7 +7,8 @@
    *   watched    tick in the still's corner
    *   dl         { status: 'downloading'|'queued', p } — dimmed, ring / clock,
    *              not tappable (aria-disabled)
-   *   onclick, onlongpress(detail)
+   *   onclick, onlongpress(detail)   with neither, the row only informs (an
+   *              episode that has not aired): no button role, nothing disabled
    *   class      extra classes on .episode (e.g. is-cancelling) */
   import Art from '../Art.svelte';
   import Icon from '../Icon.svelte';
@@ -33,14 +34,15 @@
 
   const state = $derived(dl ? (dl.status === 'downloading' ? 'downloading' : 'queued') : watched ? 'watched' : '');
   const inert = $derived(!!dl || !onclick);
+  const info = $derived(preview || (!onclick && !onlongpress));
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   class="episode {state ? 'episode--' + state : ''} {preview ? 'episode--preview' : ''} {cls}"
-  role={preview ? undefined : 'button'}
-  tabindex={preview || inert ? undefined : 0}
-  aria-disabled={dl ? 'true' : undefined}
+  role={info ? undefined : 'button'}
+  tabindex={info || inert ? undefined : 0}
+  aria-disabled={dl && !info ? 'true' : undefined}
   onclick={() => !inert && onclick?.()}
   onkeydown={(e) => !inert && (e.key === 'Enter' || e.key === ' ') && onclick?.()}
   use:longpress={{ onlongpress, disabled: !onlongpress }}

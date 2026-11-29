@@ -69,7 +69,7 @@
        order, below that -->
   <div class="wsettings__cols">
     <div class="wsettings__col">
-      <List group label="Playback" foot="After three episodes in a row without a key or the mouse, Up Next asks if you’re still watching.">
+      <List group label="Playback" foot="After three episodes without a key or the mouse, Up Next asks if you’re still watching.">
         <Row wrap title="Skip recaps automatically" sub="“Previously on” and previews">
           {#snippet trail()}<Switch on={SET.autoSkipRecap} label="Skip recaps automatically" onchange={(v) => setSetting('autoSkipRecap', v)} />{/snippet}
         </Row>

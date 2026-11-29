@@ -27,7 +27,8 @@ const rows = (page) => page.eval(() => {
     num: r.querySelector('.episode__num')?.textContent.trim() || '',
     title: r.querySelector('.episode__title')?.textContent.trim() || '',
     status: r.querySelector('.episode__status')?.textContent.trim() || '',
-    disabled: r.getAttribute('aria-disabled') === 'true',
+    role: r.getAttribute('role'),
+    disabled: r.hasAttribute('aria-disabled'),
     tabStop: r.tabIndex >= 0,
     buttons: r.querySelectorAll('button').length
   }));
@@ -75,8 +76,8 @@ test('web airing: a continuing show’s current season ends with the next unaire
   assert.equal(v.length, s4.childIds.length + 1, 'the season’s episodes and one more row; the aired, missing E7–E14 are not listed');
   const last = v.at(-1);
   assert.deepEqual({ num: last.num, title: last.title, status: last.status }, { num: 'E15', title: 'Episode 15', status: 'Airs ' + pretty(airs) }, 'the last row names the episode and its date');
-  assert(last.disabled && !last.tabStop && last.buttons === 0, 'not a control: aria-disabled, no Tab stop, no ⋯: ' + JSON.stringify(last));
-  assert(v.slice(0, -1).every((r) => !r.disabled && r.tabStop && !/^Airs/.test(r.status)), 'the episodes above it stay playable');
+  assert(last.role === null && !last.disabled && !last.tabStop && last.buttons === 0, 'not a control: no button role, nothing disabled, no Tab stop, no ⋯: ' + JSON.stringify(last));
+  assert(v.slice(0, -1).every((r) => r.role === 'button' && !r.disabled && r.tabStop && !/^Airs/.test(r.status)), 'the episodes above it stay playable');
   assert.equal(metaRequests(srv, tvdb).length, 1, 'one metadata request');
 
   // a click on it starts nothing

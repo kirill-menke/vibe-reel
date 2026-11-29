@@ -57,7 +57,11 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
 - **The next unaired episode on the show's page** (2026-11-28, phone and web): a season's list
   ends with one dimmed row for the show's next episode that has not aired, "Airs 3 Dec 2026"
   ("Airs today" on the day): an EpisodeRow in the queued look without `onclick` or
-  `onlongpress`, so no tap, no Tab stop and no ⋯. `nextAiring()` in `components/detail/detail.js`
+  `onlongpress`, so no tap, no Tab stop and no ⋯; a row with neither handler has no button
+  role and no `aria-disabled` (it is read as text), and `lib/press.js` skips it
+  (`div.episode:not([role])`; the player's Up Next row, a `<button class="episode">`, keeps
+  its press: `test/phone/press.test.js`).
+  `nextAiring()` in `components/detail/detail.js`
   picks it from `mlMetadata('tv', <tvdb>).episodes`: the lowest season ≥ 1 and episode with a
   date-only `air_date` of today or later (compared as local `YYYY-MM-DD` strings; `localDay()`,
   read at mount, by every `refreshAll()` and when the document becomes visible again) and no

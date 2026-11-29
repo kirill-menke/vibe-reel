@@ -75,3 +75,14 @@
    field (B-09): it is the iOS keyboard's way out of search mode, and there
    is no mode to leave. */
 .wapp .search__cancel { display: none; }
+/* The field's band is glass only once the page has scrolled, as the
+   navigation above it (.wnav--solid, App's top mark): at rest it was a
+   lighter slab across the page with a hard lower edge. */
+.wapp .srch--on .search { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.wapp .srch--on .search::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.wapp:has(> .wnav--solid) .srch--on .search::before { opacity: 1; }

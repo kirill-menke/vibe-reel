@@ -32,7 +32,7 @@ const SEL = [
   '.detail__series', '.overview__more', '.search__clear', '.search__cancel',
   '.lib__bartitle', '.epseason'
 ].join(',');
-const SKIP = '[disabled], [aria-disabled="true"], .tile--self, .tile[aria-hidden="true"], .episode--preview';
+const SKIP = '[disabled], [aria-disabled="true"], .tile--self, .tile[aria-hidden="true"], div.episode:not([role])'; // an EpisodeRow that only informs, or a menu's preview card (the player's Up Next row is a <button class="episode">: pressable)
 const SLOP = 8; // px of travel before a touch stops being a tap
 const FLASH = 90; // ms a quick tap stays pressed after the finger lifts
 

@@ -32,7 +32,8 @@
 .detail__cardwrap { padding: var(--s-3) var(--gutter); }
 
 /* Episode row inside a context-menu preview card: no own padding / press
-   (lib/press.js skips it and aria-disabled rows) */
+   (lib/press.js skips it, EpisodeRows that only inform — a div without a
+   role — and aria-disabled rows) */
 .episode--preview { padding: 0; }
 .episode[aria-disabled="true"] { cursor: default; }
 .episode { cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

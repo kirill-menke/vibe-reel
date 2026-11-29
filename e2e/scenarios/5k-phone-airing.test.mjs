@@ -115,10 +115,14 @@ test('phone airing: while an episode that aired has not arrived, the line stays 
   await until(() => metaRequests(srv, tvdb)[0], 'the metadata request', 8000);
   // the answer is in: season 4's list ends with the row of the episode still to air
   await tapIn(page, '[role="tab"]', /^Season 4$/);
-  await page.waitFor((line) => {
+  const line = 'Airs ' + pretty(airs);
+  const unaired = (line) => {
     const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
-    return [...top.querySelectorAll('.episode .episode__status')].some((e) => e.textContent.trim() === line);
-  }, { what: 'the row of the unaired episode', timeout: 10000 }, 'Airs ' + pretty(airs));
+    const row = [...top.querySelectorAll('.episode')].find((e) => e.querySelector('.episode__status')?.textContent.trim() === line);
+    return row ? { role: row.getAttribute('role'), disabled: row.hasAttribute('aria-disabled'), tabStop: row.tabIndex >= 0 } : null;
+  };
+  await page.waitFor(unaired, { what: 'the row of the unaired episode', timeout: 10000 }, line);
+  assert.deepEqual(await page.eval(unaired, line), { role: null, disabled: false, tabStop: false }, 'the row only informs: it is announced as text, not as a button that is switched off');
   const v = await head(page);
   assert.equal(v.eyebrow, '', 'no date above the title: E7–E14 aired and are what this viewer waits for');
 });

@@ -119,7 +119,7 @@ const seriesView = (page) => page.eval(() => {
   const top = r[r.length - 1];
   return {
     pills: [...top.querySelectorAll('.pills .pill')].map((p) => ({ text: p.textContent.trim(), active: p.classList.contains('pill--active'), dim: p.classList.contains('pill--dim') })),
-    rows: [...top.querySelectorAll('.episode')].filter((e) => !e.classList.contains('episode--preview') && e.checkVisibility()).map((e) => ({ num: e.querySelector('.episode__num')?.textContent.trim() || '', title: e.querySelector('.episode__title')?.textContent.trim(), disabled: e.getAttribute('aria-disabled') === 'true', watched: !!e.querySelector('.tick') }))
+    rows: [...top.querySelectorAll('.episode')].filter((e) => !e.classList.contains('episode--preview') && e.checkVisibility()).map((e) => ({ num: e.querySelector('.episode__num')?.textContent.trim() || '', title: e.querySelector('.episode__title')?.textContent.trim(), role: e.getAttribute('role'), disabled: e.getAttribute('aria-disabled') === 'true', watched: !!e.querySelector('.tick') }))
   };
 });
 
@@ -222,7 +222,7 @@ test('phone detail: the next unaired episode closes its season’s list after th
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, last: list.at(-1) === el, status: el.querySelector('.episode__status').textContent.trim(), tabStop: el.hasAttribute('tabindex') };
   }, { what: 'the unaired episode’s row in Season 3', timeout: 10000 });
   const v = await seriesView(page);
-  assert.deepEqual(v.rows.slice(-2).map((r) => [r.num, r.title, r.disabled]), [['E7', 'Episode 7', true], ['E29', 'Episode 29', true]], 'the queued E7, then the unaired E29; nothing in between');
+  assert.deepEqual(v.rows.slice(-2).map((r) => [r.num, r.title, r.role, r.disabled]), [['E7', 'Episode 7', 'button', true], ['E29', 'Episode 29', null, false]], 'the queued E7 (a button that is off: its menu cancels), then the unaired E29 (no button at all); nothing in between');
   assert.equal(v.rows.length, s3.childIds.length + 2, 'the aired, missing E8–E28 are not listed');
   assert(at.last && !at.tabStop, 'it is the last row and no control');
   assert.equal(at.status, airs, 'it says when it airs');

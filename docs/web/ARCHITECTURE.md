@@ -81,7 +81,9 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   - The current section is gold on `--gold-soft`. Settings and My library belong to the
     account, so no section is current there and the avatar wears the ring.
 - **Glass and scrollbar.** The nav's glass comes from an IntersectionObserver on a 24 px
-  `.wtopmark` App appends to the active page scroller (no scroll-event reads). App measures
+  `.wtopmark` App appends to the active page scroller (no scroll-event reads). Search's
+  field bar follows it (`.wapp:has(> .wnav--solid)`, `styles/browse.css`): no band behind the
+  field while the page rests at the top, glass once it has scrolled. App measures
   that scroller's scrollbar into `--wnav-right` (the classic width, or a 12 px strip for an
   overlay thumb), so the nav never covers the scrollbar; page scrollers keep
   `scrollbar-gutter: stable`, so the content's right edge equals the avatar's.
