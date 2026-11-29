@@ -896,20 +896,26 @@
     }
   }
 
-  /* web: a movie that is downloading says when it is done, as its tile in
-   * the Movies grid does ("1 h 11 min left"); the ring holds the percent. A
+  /* a movie that is downloading says when it is done, as its tile in the
+   * Movies grid does ("1 h 11 min left"); the ring holds the percent. A
    * show's group can hold queued episodes, whose time nobody knows yet. */
   /** @param {VR.ActivityGroup} g @returns {string} */
-  const etaOf = (g) => (__WEB__ && !act.stale && g.type === 'movie' && g.status === 'downloading' ? etaText(g.timeleft) : '');
+  const etaOf = (g) => (!act.stale && g.type === 'movie' && g.status === 'downloading' ? etaText(g.timeleft) : '');
 
-  /* phone: the caption says "Downloading" alone; the ring holds the percent,
-   * and a poster of the phone's rail cut "Downloading 43%" short */
+  /* phone: the time left in the compact form of Home's other captions
+   * ("1h 11m left"), which fits the rail's poster at the largest Text Size;
+   * without one "Downloading" alone: the ring holds the percent, and the
+   * poster cut "Downloading 43%" short */
   /** @param {VR.ActivityGroup | null} g @returns {VR.TileDownload | null} */
   function dlOf(g) {
     if (!g) return null;
     const dl = g.status === 'downloading' || g.status === 'importing';
     const sub = tileStatus(g);
-    return { status: dl ? 'downloading' : 'queued', p: g.status === 'importing' ? 1 : g.progress || 0, sub: __WEB__ ? etaOf(g) || sub : sub.replace(/ \d+%$/, '') };
+    return {
+      status: dl ? 'downloading' : 'queued',
+      p: g.status === 'importing' ? 1 : g.progress || 0,
+      sub: __WEB__ ? etaOf(g) || sub : etaOf(g).replace(' h ', 'h ').replace(' min', 'm') || sub.replace(/ \d+%$/, '')
+    };
   }
 
   /* a pending tile's name: the caption no longer repeats the status once it

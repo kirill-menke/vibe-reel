@@ -55,8 +55,8 @@ test('phone home pending: a requested movie and show lead Recently Added in view
   const shows = await railView(page, 'Shows');
   const vw = await page.eval(() => innerWidth);
   t.log(JSON.stringify({ movies: movies.slice(0, 3), shows: shows.slice(0, 2), vw }));
-  assert.match(movies[0].name, /^Glass Meridian Rising, Downloading \d+%$/);
-  assert.equal(movies[0].sub, 'Downloading', 'the caption fits the poster: the ring holds the percent');
+  assert.match(movies[0].name, /^Glass Meridian Rising, Downloading \d+%, 1 h 11 min left$/);
+  assert.equal(movies[0].sub, '1h 11m left', 'the caption is the time left, short enough for the poster: the ring holds the percent');
   assert(movies[0].left >= 0 && movies[0].right <= vw && movies[0].left < movies[1].left, 'the pending tile is whole and first: ' + JSON.stringify(movies[0]));
   assert(movies[0].w >= 44 && movies[0].h >= 44, 'a touch target of at least 44 pt');
   assert.equal(movies.filter((m) => /^Glass Meridian Rising/.test(m.name)).length, 1, 'once');

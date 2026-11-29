@@ -400,12 +400,18 @@ semantics:
   activity groups no tile of the rail claims (`unclaimedGroups`), each looked up once with
   `findJellyfin` (the rail is only the 16 newest; a failed lookup is repeated with the next
   feed) and drawn when the library has no such title. Computed while Home is shown; a hidden
-  Home keeps its tiles. The tile is dimmed with the ring or Queued, captioned "Downloading"
-  (the ring holds the percent; the web's caption keeps it), opens the pending page and has
-  the grid tile's long-press menu (`lib/pendmenu.js`: Open · Cancel download…).
+  Home keeps its tiles. The tile is dimmed with the ring or Queued and captioned with its
+  status without the percent ("Downloading": the ring holds it; the web's caption keeps it).
+  A movie that is downloading is captioned with the time left instead, in the compact form
+  of Home's other captions ("1h 11m left", from `etaText` of Library.svelte; the web keeps
+  "1 h 11 min left"), and its name is "<title>, Downloading 43%, 1 h 11 min left"; with no
+  time in the feed, for a show and while `act.stale` the status stays. The same caption is on
+  a Trending tile of that movie and in the menu's preview. The tile opens the pending page
+  and has the grid tile's long-press menu (`lib/pendmenu.js`: Open · Cancel download…).
   `components/Rail.svelte` keeps a track resting at its start there when tiles are added
   (scroll snapping would follow the old first tile and cut the new one off).
-  `e2e/scenarios/5f-phone-home-pending.test.mjs`, `test/phone/pendmenu.test.js`.
+  `e2e/scenarios/5f-phone-home-pending.test.mjs`, `test/phone/home-pending.test.js`,
+  `test/phone/pendmenu.test.js`.
 - The watched action under Play on a title page (ActionBar, `id: 'watched'`) names what a tap
   does while it is off: "Mark as watched" (neutral), then "Watched" (gold,
   `aria-pressed=true`); the words of the long-press menus and of the web's pill. The design
