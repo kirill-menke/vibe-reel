@@ -145,6 +145,13 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   A list that failed to load offers Retry. The lists are kept, by season, while the same
   episode plays. The web has its own panel (`web/src/player/EpisodePanel.svelte`); the two
   share no code. The chip's icon is drawn inline in Player.svelte: the design's set has none.
+- **Rotate hint**: the portrait player's card "Turn your iPhone for full screen" (SPEC.md line
+  198 lists it as a fixed part of the portrait layout: a departure) shows until the open
+  player has been in landscape once on this iPhone (`localStorage['reel.playerTurned']`, set
+  in Player.svelte, also by a player that opens sideways); after that it is never rendered
+  and Up Next follows the overview. A turn while the player is closed does not count: the
+  always-mounted player's media query fires on Home too. A session flag (polish/player.md
+  PLY-05) would bring the card back nearly every evening, because iOS closes the app often.
 - **No web font from Google at runtime**: Instrument Serif is self-hosted (`phone/public/fonts/`).
 - **Design asset bug**: `docs/ios/vibereel-iphone/icons/home.svg` is corrupt (bell markup + a chunk
   of the gallery page); `phone/scripts/icons.mjs` overrides `home` with the tab bar's glyph.

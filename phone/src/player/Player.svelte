@@ -211,6 +211,24 @@
     return () => mq.removeEventListener('change', upd);
   });
 
+  /* The rotate hint retires for good once the open player has been sideways
+   * on this iPhone: whoever turned it knows what the card says. The query also
+   * changes while the player is closed (Home turned by accident), which does
+   * not count. Declared after the onMount above, so `portrait` is already
+   * read from the query when this first runs. */
+  const TURNED_KEY = 'reel.playerTurned';
+  let turned = $state(false);
+  try {
+    turned = localStorage.getItem(TURNED_KEY) === '1';
+  } catch { /* no storage: the hint shows until the next turn */ }
+  $effect(() => {
+    if (turned || !open || portrait) return;
+    turned = true;
+    try {
+      localStorage.setItem(TURNED_KEY, '1');
+    } catch { /* no storage: retired for this session only */ }
+  });
+
   /* ---------------- state ---------------- */
   let locked = $state(false);
   let lockPill = $state(false);
@@ -1187,10 +1205,12 @@
       {/if}
     </div>
 
-    <div class="rotatehint" data-component="RotateHint">
-      <span class="rotatehint__icon"><Icon name="phone" /></span>
-      <p class="rotatehint__text"><strong>Turn your iPhone for full screen</strong>Rotation lock has to be off — a web app can’t rotate by itself.</p>
-    </div>
+    {#if !turned}
+      <div class="rotatehint" data-component="RotateHint">
+        <span class="rotatehint__icon"><Icon name="phone" /></span>
+        <p class="rotatehint__text"><strong>Turn your iPhone for full screen</strong>Rotation lock has to be off — a web app can’t rotate by itself.</p>
+      </div>
+    {/if}
 
     {#if P.next && !P.trailer}
       <section class="section vr-pport-next" aria-label="Up next">

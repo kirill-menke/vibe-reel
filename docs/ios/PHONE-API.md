@@ -197,7 +197,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   only with the info column at the top) follows the finger and closes past 110 px or on a flick
   (> 0.5 px/ms past 24 px), else springs back (`spring()` from `safe.js`). Pinch = fit ↔ fill.
 - Portrait: the video box is `position: sticky` in the scrolling player. The bare buffering ring
-  waits 450 ms; hidden controls are `visibility: hidden`.
+  waits 450 ms; hidden controls are `visibility: hidden`. The `.rotatehint` card is rendered
+  until `localStorage['reel.playerTurned']` is set (the open player was in landscape once).
 - Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes'`; TrackPanel, ChapterPanel,
   EpisodePanel — the last takes `onpick(ep)` too and is offered only for an episode, never for a
   trailer or with `P.pending`; on a show with several seasons its heading is the `.epseason`
