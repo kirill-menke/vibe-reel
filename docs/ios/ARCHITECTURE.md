@@ -439,6 +439,22 @@ semantics:
   Waiting / Paused, with nothing left to save Downloaded (gold); each leads to Downloads. A
   single episode is still saved from its row's long press.
   `test/phone/seasonsave.test.js`, `e2e/scenarios/5i-phone-season-download.test.mjs`.
+- The screen stays on while a copy is being fetched (`lib/awake.js`, imported only by
+  `lib/offline.svelte.js`, so it is not in the web bundle). `pump()` calls `keepAwake()` when it
+  starts a copy and `letSleep()` when nothing is left running (done, paused, deleted, failed,
+  out of room, parked after the retries); `fetchOnce` calls `keepAwake()` after every stored
+  segment. In between one screen wake lock is held (`navigator.wakeLock.request('screen')`; it
+  works in the installed app from iOS 18.4, before that nothing changes and nothing on screen
+  claims it). iOS drops the lock when the page is hidden: it is asked for again on
+  `visibilitychange`. The first request after a launch needs a tap: the Download button's and a
+  Downloads row's reach `pump()` synchronously; a queue the app resumed by itself is refused,
+  and one capture-phase `click` listener asks once more. A tap that is refused too is not
+  followed by another request (not from a stored segment, not from a later tap) until the app
+  returns to the foreground or the lock is let go and wanted again (the queue ended and a new
+  one starts, or a stalled copy moves again). Five minutes without a stored segment
+  release the lock (a stalled fetch must not keep the screen lit); the next segment takes it
+  again. No timer or listener is left once the queue ends.
+  `test/phone/offline.awake.test.js`, `e2e/scenarios/5m-phone-download-awake.test.mjs`.
 - Downloads lists the copies in sections (`lib/dlgroups.js` `groupDownloads(list)`): one per
   show, headed by its name, the episodes in watch order (season, then episode) with "S1E3" as
   their second line, and one "Movies", newest first. Sections are ordered by their newest

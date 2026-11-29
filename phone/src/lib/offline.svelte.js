@@ -8,7 +8,8 @@
  * No single-file remux: a segment is the unit of progress, so a download
  * interrupted by iOS (the app is suspended whenever it isn't on screen, and
  * there is no Background Fetch in Safari) picks up at the next missing segment,
- * and nothing depends on Safari playing a multi-GB blob.
+ * and nothing depends on Safari playing a multi-GB blob. While a copy is being
+ * fetched the screen is kept on (awake.js), so Auto-Lock does not end it.
  *
  * Audio: the one track the player would pick (trackprefs/describeTracks),
  * limited to E-AC-3 / AC-3 / AAC so the MediaSource can take it (FLAC, DTS,
@@ -48,6 +49,7 @@ import { createSegFeeder, parsePlaylist, feedCanPlay, feedSupported } from '$lib
 import { toast } from '$lib/toast.svelte.js';
 import { S } from './nav.svelte.js';
 import { nextSaved } from './dlgroups.js';
+import { keepAwake, letSleep } from './awake.js';
 
 const CACHE = 'vibereel-offline-v1';
 const INDEX = 'reel.offline';
@@ -325,6 +327,7 @@ export function pump() {
   const next = OFF.list.find((e) => e.state === 'queued' && e.user === cfg.userId);
   if (!next) return;
   running = next;
+  keepAwake();
   runningP = fetchEntry(next)
     .catch(() => {})
     .finally(() => {
@@ -335,6 +338,7 @@ export function pump() {
       save(true);
       refreshStorage();
       pump();
+      if (!running) letSleep();
     });
 }
 
@@ -659,6 +663,7 @@ async function fetchOnce(e, signal) {
     }
     e.done = i + 1;
     e.bytes += size;
+    keepAwake();
     if (i % 5 === 0) save();
     sinceCheck += size;
     if (sinceCheck >= ROOM_EVERY) {
