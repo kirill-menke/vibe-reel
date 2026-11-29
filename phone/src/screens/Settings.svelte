@@ -110,13 +110,6 @@
   );
 
   const langName = (/** @type {string} */ code) => (LANGS.find(([c]) => c === code) || [code, code])[1];
-  const host = (() => {
-    try {
-      return new URL(cfg.server, location.href).host;
-    } catch {
-      return cfg.server;
-    }
-  })();
 </script>
 
 <main class="screen settings" use:scrollPast={{ y: 24, onchange: (s) => (solid = s) }}>
@@ -176,7 +169,7 @@
     </Row>
   </List>
 
-  <List group label="Downloads">
+  <List group>
     <Row title="Downloads" icon="download" value={OFF.list.length ? String(OFF.list.filter((e) => e.user === cfg.userId).length) : ''} chevron onclick={() => pushRoute('downloads')} />
   </List>
 
@@ -193,7 +186,6 @@
   </List>
 
   <List group label="About">
-    <Row title="Server" value={host} class="selectable" />
     <Row title="Version" value="{appinfo.title} {appinfo.version} · iPhone" class="selectable" />
   </List>
 </main>

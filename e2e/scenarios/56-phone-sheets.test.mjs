@@ -4,7 +4,7 @@
  *    landed in Jellyfin) above "New seasons" (aired → Get, upcoming → premiere
  *    date); opening marks everything seen; Get → POST /api/news/search and its
  *    toast's Undo → DELETE /api/news/search/{undo}; a landed row opens its detail;
- *  - Settings (pushed from the Accounts sheet): the server host, streaming
+ *  - Settings (pushed from the Accounts sheet): streaming
  *    quality per device (reel.qualityCellular, survives a restart), Downloads'
  *    empty state; in a Safari tab the notification switches are off with the
  *    "Home Screen app" hint;
@@ -109,9 +109,7 @@ async function openSettings(page) {
 }
 const settingsState = (page) => page.eval(() => {
   const r = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
-  const row = (title) => [...r.querySelectorAll('.row')].find((x) => x.querySelector('.row__title')?.textContent.trim() === title);
   return {
-    server: row('Server')?.querySelector('.row__value')?.textContent.trim(),
     quality: r.querySelector('[aria-label="Streaming quality"] .seg__opt--active')?.textContent.trim(),
     qualityOpts: [...r.querySelectorAll('[aria-label="Streaming quality"] .seg__opt')].map((b) => b.textContent.trim()),
     switches: [...r.querySelectorAll('.switch')].filter((s) => /Notify/.test(s.getAttribute('aria-label'))).map((s) => ({ label: s.getAttribute('aria-label'), on: s.getAttribute('aria-checked') === 'true', disabled: s.disabled })),
@@ -119,13 +117,12 @@ const settingsState = (page) => page.eval(() => {
   };
 });
 
-test('phone settings: server host, streaming quality persists per device, Downloads empty state; notification switches off in a Safari tab', { app: 'phone', timeout: 60000 }, async (t) => {
-  const { page, srv } = t;
+test('phone settings: streaming quality persists per device, Downloads empty state; notification switches off in a Safari tab', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page } = t;
   await bootPhone(t);
   await openSettings(page);
   let s = await settingsState(page);
   t.log(JSON.stringify({ ...s, text: undefined }));
-  assert.equal(s.server, new URL(srv.urls.phone).host, 'About → Server shows the host of cfg.server (origin + /jf)');
   assert.equal(s.quality, 'Original', 'Original by default');
   assert.equal(s.qualityOpts.length, 3, 'three caps');
   assert(/Every file plays as it is/.test(s.text), 'the Original hint');

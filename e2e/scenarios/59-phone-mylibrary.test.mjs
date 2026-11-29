@@ -310,7 +310,7 @@ test('phone my library: kirill (admin) — "Admin · no limit", "Titles you adde
   assert.deepEqual(w.ml.deletes, [{ type: 'tv', id: '400003', user: 'kirill' }]);
 });
 
-test('phone my library: an old reel-api (no /api/me) — no My library row in Accounts or Settings, asked once', { app: 'phone', fast: false, allowErrors: [NO_PIC, OLD_ME], timeout: 60000 }, async (t) => {
+test('phone my library: an old reel-api (no /api/me) — no My library row in Accounts, asked once', { app: 'phone', fast: false, allowErrors: [NO_PIC, OLD_ME], timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   srv.world.ml.oldBackend = true;
   await bootPhone(t, { user: 'nicole' });
@@ -319,9 +319,5 @@ test('phone my library: an old reel-api (no /api/me) — no My library row in Ac
   await page.frames(5);
   const r = await sheetRows(page);
   assert(!r.some(([title]) => title === 'My library'), 'no My library row: ' + JSON.stringify(r));
-  await tapIn(page, '.sheethost button', /^Settings/, { scope: 'doc' });
-  await page.waitFor(() => !document.querySelector('.sheethost .sheet'), { what: 'Accounts sheet closed' });
-  await topHas(page, '[aria-label="Streaming quality"]');
-  assert(!(await page.eval(() => [...document.querySelectorAll('.route .row__title')].some((e) => e.checkVisibility() && e.textContent.trim() === 'My library'))), 'no My library row in Settings');
   assert.equal(meGets(srv).length, 1, 'asked once this session');
 });
