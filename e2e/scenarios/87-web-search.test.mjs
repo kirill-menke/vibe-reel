@@ -5,8 +5,10 @@
  * a card clicked while the field has the focus opens. Scrolling the results
  * leaves the cursor in the field, so typing goes on. The results keep their
  * scroll position when an answer lands and return to their top when a
- * keystroke changes the query.
- * UI-agnostic: the search input, the first chart button, their positions. */
+ * keystroke changes the query. The Clear button empties the field and the
+ * address loses its ?q=.
+ * UI-agnostic: the search input, the first chart button, their positions,
+ * the button named "Clear". */
 import { test, assert } from '../lib/runner.mjs';
 import { sleep } from '../lib/page.mjs';
 import { until } from '../lib/player.mjs';
@@ -125,4 +127,18 @@ test('web search: the cursor stays in the field while the results scroll, an ans
   assert.deepEqual(await field(), { focus: true, value: 'harbor l', visible: true }, 'typing reached the field');
   assert.equal(await scrolled(), 0, 'the changed query returned the results to their top');
   await page.waitFor(() => /[?&]q=harbor(\+|%20)l/.test(location.search), { what: 'the address follows the longer query', timeout: 10000 });
+});
+
+test('web search: the Clear button empties the field and takes the query out of the address', { app: 'web' }, async (t) => {
+  const { page } = t;
+  await bootWeb(t, { path: '/search?q=harbor' });
+  await waitRoute(page, 'search', { h1: false });
+  await page.waitFor((sel) => document.querySelector(sel)?.value === 'harbor', { what: 'the query from the address is in the field', timeout: 10000 }, FIELD);
+
+  await clickOn(page, 'button', /^Clear$/);
+  await page.waitFor((sel) => document.querySelector(sel)?.value === '' && location.pathname === '/search' && !location.search, { what: 'an empty field and /search without ?q=', timeout: 10000 }, FIELD);
+  await page.waitFor(() => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    return [...(route?.querySelectorAll('button') || [])].some((b) => b.checkVisibility() && /IMDb Top/.test(b.textContent));
+  }, { what: 'the charts are back under the field', timeout: 10000 });
 });

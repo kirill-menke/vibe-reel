@@ -148,7 +148,7 @@ for (const [name, opts, pathOf, route, h1Of, check] of ROUTES) {
     const path = pathOf(w);
     await bootWeb(t, { path, user: user || 'alice' });
     const h1 = h1Of(w);
-    // h1 false: a running search hides the page head, so only the route + its <main>
+    // h1 false: no heading is waited for, only the route + its <main>
     const st = await waitRoute(page, route, { h1 });
     assert.equal(st.route, route, 'route');
     assert(st.main, 'the route\'s <main> is shown');

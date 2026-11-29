@@ -91,12 +91,11 @@
 /* The roles are the tokens in web.css §1 (F-07). These put the phone's
    hard-coded in-between sizes on them: the 15s go to 16 (buttons, rows,
    episode and category titles) or 14 (the pill family), the 13 of the
-   segmented options to 14 with the other pills, the 17 of Search's Cancel to
-   16. Then the web layer's own px, which never grew with --tu. */
+   segmented options to 14 with the other pills. Then the web layer's own px,
+   which never grew with --tu. */
 .seg__opt, .chip { font: var(--t-button-sm); letter-spacing: -0.005em; }
 .row__value { font-size: calc(16 * var(--tu)); }
 .episode__title, .catcard__title { font-size: calc(16 * var(--tu)); }
-.search__cancel { font-size: calc(16 * var(--tu)); }
 /* the navigation and the action pills are buttons (16), not a 15 between */
 .wnav__tab, .action { font: var(--t-button); }
 .wnav__tab .i { width: var(--icon-xs); height: var(--icon-xs); }
@@ -115,9 +114,9 @@
 /* ========================================================= control sizes */
 /* Two pill heights (F-10): 36 for chips, season pills and nav tabs (the chip
    was 34), 44 for segmented options (--seg-h, web.css §1). Round icon buttons
-   are 36 in the page and 44 in the chrome (nav,
-   back). Primary buttons have one shape on Home's hero and the title pages:
-   32 px sides, at least 200 px wide (the hero's Resume was 24 px / 147 px). */
+   are 36 in the page and 44 in the chrome (nav, back). Primary buttons have
+   one shape on Home's hero and the title pages: 32 px sides, at least 200 px
+   wide (the hero's Resume was 24 px / 147 px). */
 .chip { height: var(--btn-h-sm); }
 .hero__actions > .btn { padding: 0 var(--s-8); }
 /* …in a window with room for it: at 320 px (400 % zoom) a 200-px Resume

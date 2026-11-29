@@ -4,8 +4,8 @@
  * The phone's Search screen keeps its query in its own state (the field is
  * `bind:value`), so this works at the DOM edge, without touching it:
  *
- *   typing     every `input` on the Search field (and a click on its Clear /
- *              Cancel, which empty it in code) rewrites ?q= with
+ *   typing     every `input` on the Search field (and a click on its Clear,
+ *              which empties it in code) rewrites ?q= with
  *              history.replaceState — one entry for the whole search, not
  *              one per keystroke
  *   restore    a deep link or reload with ?q= (and Back/Forward onto such an
@@ -107,20 +107,20 @@ export function initSearchUrl() {
   setSearchQuery(current);
   document.addEventListener('keydown', onKey);
   // capture: WebNav's own click handler switches the tab before a bubbling
-  // listener would see which tab it came from
+  // listener would see which tab it came from, and Search takes its Clear
+  // button out of the page before one would see where the click landed
   document.addEventListener(
     'click',
     (e) => {
+      const el = /** @type {Element} */ (e.target);
+      if (el.closest?.('.route[data-route="search"] .search__clear')) setTimeout(write, 0);
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (/** @type {Element} */ (e.target).closest?.('.wnav__tab[href="/search"]') && R.tab !== 'search') setTimeout(() => focusField(), 0);
+      if (el.closest?.('.wnav__tab[href="/search"]') && R.tab !== 'search') setTimeout(() => focusField(), 0);
     },
     true
   );
   document.addEventListener('input', (e) => {
     if (/** @type {Element} */ (e.target).matches?.(FIELD)) write();
-  });
-  document.addEventListener('click', (e) => {
-    if (/** @type {Element} */ (e.target).closest?.('.route[data-route="search"] .search__clear, .route[data-route="search"] .search__cancel')) setTimeout(write, 0);
   });
   window.addEventListener('popstate', () => setTimeout(restoreFromUrl, 0));
   restoreFromUrl();
