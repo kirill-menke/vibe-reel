@@ -69,6 +69,7 @@
   import { pendingMenu } from '../lib/pendmenu.js';
   import { posterThumb } from '$lib/medialib.js';
   import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
+  import { newTabItem } from '../../../web/src/lib/tabintent.js';
 
   let { params = {}, active = false } = $props();
 
@@ -796,6 +797,7 @@
       { label: item.Type === 'Series' ? 'Go to show' : 'Go to movie', icon: item.Type === 'Series' ? 'shows' : 'movies', action: () => details(item) }
     ];
     if (__WEB__) {
+      list.push(newTabItem(() => details(item)));
       const label = playLabel(item);
       if (label) list.unshift({ label, icon: 'play', action: () => tiles?.play(item) });
     }

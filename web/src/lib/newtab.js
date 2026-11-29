@@ -13,21 +13,20 @@
  *
  * Matched: tiles that are links (ctxmore.js gives a page-opening tile
  * role=link; Continue Watching tiles play and are left alone), cast members,
- * Search's chart cards and an episode's show link. Not when the gesture is on
- * a control inside one (the quick-add "+", the ⋯). Shift and Alt are left to
- * the browser. The intent ends with the next press or key, and with Back or
- * Forward. */
+ * Search's chart cards, an episode's show link and the Details button of
+ * Home's hero. Not when the gesture is on a control inside one (the quick-add
+ * "+", the ⋯). Shift and Alt are left to the browser. The intent ends with the
+ * next press or key, and with Back or Forward.
+ *
+ * The intent itself lives in tabintent.js, with the "Open in new tab" item
+ * of a tile's menu, which arms it the same way. */
 import { R, setDivert } from '$p/lib/router.svelte.js';
 import { urlOf } from './urlsync.svelte.js';
 import { isMac } from './shellkeys.js';
+import { HOLD_MS, arm, disarm, take } from './tabintent.js';
 
-const OPENS = '.tile[role="link"], .cast, .catcard, .detail__series';
-export const HOLD_MS = 5000;
-
-let until = 0;
-const disarm = () => {
-  until = 0;
-};
+const OPENS = '.tile[role="link"], .cast, .catcard, .detail__series, .homehero .hero__actions > .btn--glass';
+export { HOLD_MS };
 
 /** @param {Event} e @returns {HTMLElement | null} the page-opening element the event is on */
 function opener(e) {
@@ -46,13 +45,13 @@ function mod(e) {
 
 /** @param {HTMLElement} el */
 function openFrom(el) {
-  until = Date.now() + HOLD_MS;
+  arm();
   el.click();
 }
 
 /** @param {MouseEvent} e */
 function onClick(e) {
-  if (e.button === 0 && mod(e) && opener(e)) until = Date.now() + HOLD_MS;
+  if (e.button === 0 && mod(e) && opener(e)) arm();
 }
 
 /** @param {MouseEvent} e */
@@ -82,8 +81,7 @@ function onKey(e) {
 
 /** @param {VR.RouteName} name @param {VR.RouteParams} params */
 function divert(name, params) {
-  if (Date.now() >= until) return false;
-  until = 0;
+  if (!take()) return false;
   window.open(urlOf(R.tab, { name, params }), '_blank', 'noopener');
   return true;
 }

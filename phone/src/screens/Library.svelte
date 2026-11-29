@@ -173,6 +173,7 @@
   import { onLibraryChange, rebase, whenSettled, keepScroll } from '../lib/freshness.svelte.js';
   import { sliceAhead, settleFirst } from '../../../web/src/lib/gridkeys-slices.js';
   import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
+  import { newTabItem } from '../../../web/src/lib/tabintent.js';
 
   let { params = {}, active = false } = $props();
 
@@ -574,6 +575,7 @@
     if (menu.pend) return pendingMenu(menu.pend); // a title still downloading: Open · Cancel download…
     const it = menu.item;
     const played = !!it.UserData?.Played;
+    /** @type {VR.CtxItem[]} */
     const list = [
       { label: 'Open', icon: 'info', action: () => open(it) },
       { sep: true },
@@ -582,6 +584,7 @@
         : { label: 'Mark as watched', icon: 'check-circle', action: () => toggleWatched(it) }
     ];
     if (__WEB__) {
+      list.splice(1, 0, newTabItem(() => open(it)));
       const label = playLabel(it);
       if (label) list.unshift({ label, icon: 'play', action: () => tiles?.play(it) });
     }

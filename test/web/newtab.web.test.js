@@ -1,10 +1,13 @@
 /* web/src/lib/newtab.js: Ctrl/⌘+click, a middle click and Ctrl/⌘+Enter on an
  * element that opens a page open that page's URL in a new tab and leave the
- * router alone; everything else navigates as before. */
+ * router alone; everything else navigates as before. The menu item "Open in
+ * new tab" (web/src/lib/tabintent.js) does the same for the page its tile
+ * opens. */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { R, push, popToRoot, switchTab, stack } from '$p/lib/router.svelte.js';
-import { openItem, openPerson } from '$p/lib/nav.svelte.js';
+import { openItem, openPerson, openPending } from '$p/lib/nav.svelte.js';
 import { initNewTab, HOLD_MS } from '../../web/src/lib/newtab.js';
+import { newTabItem } from '../../web/src/lib/tabintent.js';
 
 /** @type {import('vitest').MockInstance} */
 let open;
@@ -225,19 +228,24 @@ describe('what is left alone', () => {
 });
 
 describe('the other elements that open a page', () => {
-  it('a cast member, a chart card and an episode\'s show link', () => {
+  it('a cast member, a chart card, an episode\'s show link and the Home hero\'s Details', () => {
+    const hero = document.createElement('div');
+    hero.className = 'homehero';
+    hero.innerHTML = '<div class="hero__actions"></div>';
+    document.body.append(hero);
     /** @type {[string, () => unknown, string][]} */
     const cases = [
       ['cast', () => openPerson('p1', 'Ada Vale'), '/person/p1'],
       ['catcard', () => push('chart', { key: 'top-movie', title: 'Top 250 Movies' }), '/search/chart/top-movie?t=Top%20250%20Movies'],
-      ['detail__series', () => openItem('s1', 'Series'), '/show/s1']
+      ['detail__series', () => openItem('s1', 'Series'), '/show/s1'],
+      ['btn btn--glass', () => openItem('s2', 'Series'), '/show/s2']
     ];
     for (const [cls, onclick, url] of cases) {
       const b = document.createElement('button');
       b.className = cls;
       b.innerHTML = '<span>label</span>';
       b.addEventListener('click', onclick);
-      document.body.append(b);
+      (cls === 'btn btn--glass' ? /** @type {Element} */ (hero.firstElementChild) : document.body).append(b);
       click(/** @type {Element} */ (b.firstElementChild), { ctrlKey: true });
       middle(b);
       key(b, { key: 'Enter', ctrlKey: true });
@@ -245,5 +253,53 @@ describe('the other elements that open a page', () => {
       expect(depth()).toBe(1);
       open.mockClear();
     }
+  });
+
+  it('the Home hero\'s Play button and a glass button elsewhere are not links', () => {
+    const hero = document.createElement('div');
+    hero.className = 'homehero';
+    hero.innerHTML = '<div class="hero__actions"><button class="btn btn--primary"></button></div><button class="btn btn--glass"></button>';
+    document.body.append(hero);
+    for (const b of hero.querySelectorAll('button')) {
+      click(b, { ctrlKey: true });
+      expect(middle(b).aux.defaultPrevented).toBe(false);
+    }
+    openItem('m1', 'Movie');
+    expect(open).not.toHaveBeenCalled();
+    expect(depth()).toBe(2);
+  });
+});
+
+describe('the menu item "Open in new tab"', () => {
+  it('opens the page its tile opens in a new tab, and the router stays', () => {
+    const item = newTabItem(() => openItem('m1', 'Movie'));
+    expect(item.label).toBe('Open in new tab');
+    item.action?.();
+    expect(open).toHaveBeenCalledExactlyOnceWith('/movie/m1', '_blank', 'noopener');
+    expect(depth()).toBe(1);
+  });
+
+  it('a title still on its way: its status page', () => {
+    newTabItem(() => openPending('movie:900001')).action?.();
+    expect(open).toHaveBeenCalledExactlyOnceWith('/pending/' + encodeURIComponent('movie:900001'), '_blank', 'noopener');
+    expect(depth()).toBe(1);
+  });
+
+  it('an open that pushes nothing leaves nothing armed: the next page opens here', () => {
+    newTabItem(() => {}).action?.();
+    openItem('m1', 'Movie');
+    expect(open).not.toHaveBeenCalled();
+    expect(depth()).toBe(2);
+  });
+
+  it('an open that throws leaves nothing armed either', () => {
+    expect(() =>
+      newTabItem(() => {
+        throw new Error('gone');
+      }).action?.()
+    ).toThrow('gone');
+    openItem('m1', 'Movie');
+    expect(open).not.toHaveBeenCalled();
+    expect(depth()).toBe(2);
   });
 });

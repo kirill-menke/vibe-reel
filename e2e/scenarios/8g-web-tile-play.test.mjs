@@ -129,7 +129,7 @@ test('web tile play: the tile\'s menu starts with Resume or Play, and Enter on i
   await page.s.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'F10', code: 'F10', windowsVirtualKeyCode: 121, nativeVirtualKeyCode: 121, modifiers: 8 });
   await page.s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'F10', code: 'F10', windowsVirtualKeyCode: 121, nativeVirtualKeyCode: 121, modifiers: 8 });
   await menuUp(page);
-  assert.deepEqual(await menuItems(page), ['Resume', 'Open', 'Mark as watched']);
+  assert.deepEqual(await menuItems(page), ['Resume', 'Open', 'Open in new tab', 'Mark as watched']);
   await page.waitFor(() => document.activeElement?.getAttribute('role') === 'menuitem', { what: 'focus in the menu', timeout: 5000 });
   assert.equal(await page.eval(() => document.activeElement.textContent.replace(/\s+/g, ' ').trim()), 'Resume', 'the menu opens on it');
   await webKey(page, 'Enter');
@@ -145,7 +145,7 @@ test('web tile play: the tile\'s menu starts with Resume or Play, and Enter on i
   assert.equal(await playButton(page, 'Glass Meridian Rising', { timeout: 600 }), null, 'a title still downloading has no Play button');
   await clickOn(page, '[role="link"][aria-label^="Glass Meridian Rising"]', /./, { button: 'right' });
   await menuUp(page);
-  assert.deepEqual(await menuItems(page), ['Open', 'Cancel download…']);
+  assert.deepEqual(await menuItems(page), ['Open', 'Open in new tab', 'Cancel download…']);
   await webKey(page, 'Escape');
   hold.remove();
 });
@@ -165,7 +165,7 @@ test('web tile play: a show\'s Play button plays its next episode; a show with n
   assert.equal(await playButton(page, done.Name, { timeout: 600 }), null, 'a watched show has no Play button');
   await clickOn(page, '[role="link"][aria-label="' + done.Name + '"]', /./, { button: 'right' });
   await menuUp(page);
-  assert.deepEqual(await menuItems(page), ['Open', 'Mark as unwatched']);
+  assert.deepEqual(await menuItems(page), ['Open', 'Open in new tab', 'Mark as unwatched']);
   await webKey(page, 'Escape');
 
   await hoverTile(page, nl.Name);

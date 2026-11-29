@@ -142,7 +142,7 @@ test('web home tile play: a Recently Added tile\'s menu starts with Resume or Pl
   const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
 
   await menuByKey(page, MOVIES, m.Name);
-  assert.deepEqual(await menuItems(page), ['Resume', 'Mark as watched', 'Go to movie']);
+  assert.deepEqual(await menuItems(page), ['Resume', 'Mark as watched', 'Go to movie', 'Open in new tab']);
   await page.waitFor(() => document.activeElement?.getAttribute('role') === 'menuitem', { what: 'focus in the menu', timeout: 5000 });
   assert.equal(await page.eval(() => document.activeElement.textContent.replace(/\s+/g, ' ').trim()), 'Resume', 'the menu opens on it');
   await webKey(page, 'Enter');
@@ -158,7 +158,7 @@ test('web home tile play: a Recently Added tile\'s menu starts with Resume or Pl
   await hoverTile(page, MOVIES, m5.Name);
   assert.equal((await playButton(page, m5.Name))?.label, 'Resume ' + m5.Name);
   await menuByKey(page, MOVIES, m5.Name);
-  assert.deepEqual(await menuItems(page), ['Resume', 'Mark as watched', 'Go to movie']);
+  assert.deepEqual(await menuItems(page), ['Resume', 'Mark as watched', 'Go to movie', 'Open in new tab']);
   await page.waitFor(() => document.activeElement?.getAttribute('role') === 'menuitem', { what: 'focus in the menu', timeout: 5000 });
   await webKey(page, 'ArrowDown');
   await webKey(page, 'Enter');
@@ -171,7 +171,7 @@ test('web home tile play: a Recently Added tile\'s menu starts with Resume or Pl
   await hoverTile(page, MOVIES, 'Glass Meridian Rising');
   assert.equal(await playButton(page, 'Glass Meridian Rising', { timeout: 600 }), null, 'a title still downloading has no Play button');
   await menuByKey(page, MOVIES, 'Glass Meridian Rising');
-  assert.deepEqual(await menuItems(page), ['Open', 'Cancel download…']);
+  assert.deepEqual(await menuItems(page), ['Open', 'Open in new tab', 'Cancel download…']);
   await webKey(page, 'Escape');
   hold.remove();
 });
@@ -190,7 +190,7 @@ test('web home tile play: a Recently Added show\'s Play button plays its next ep
   await hoverTile(page, SHOWS, done.Name);
   assert.equal(await playButton(page, done.Name, { timeout: 600 }), null, 'a watched show has no Play button');
   await menuByKey(page, SHOWS, done.Name);
-  assert.deepEqual(await menuItems(page), ['Mark as unwatched', 'Go to show']);
+  assert.deepEqual(await menuItems(page), ['Mark as unwatched', 'Go to show', 'Open in new tab']);
   await webKey(page, 'Escape');
 
   await hoverTile(page, SHOWS, nl.Name);

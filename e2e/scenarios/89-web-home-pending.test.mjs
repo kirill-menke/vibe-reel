@@ -1,7 +1,7 @@
 /* Desktop web client: on Home a requested title that Jellyfin does not have
  * yet leads the Recently Added rail of its kind (phone/src/screens/Home.svelte,
  * `pendMovies` / `pendShows`), with its status, and opens its pending page by
- * Enter and by click. Its menu is the grid tile's (Open, Cancel download…), by
+ * Enter and by click. Its menu is the grid tile's (Open, Open in new tab, Cancel download…), by
  * right-click and by Shift+F10. A download for a title the library already
  * has stays that title's badge.
  * Seed: Glass Meridian Rising (movie, downloading), Paper Lanterns (show,
@@ -83,7 +83,7 @@ test('web home pending: the tile has the grid tile\'s menu by right-click and by
   // pointer
   await clickOn(page, '[aria-label^="Glass Meridian Rising, "]', /./, { button: 'right' });
   await menuUp(page);
-  assert.deepEqual(await menuItems(page), ['Open', 'Cancel download…']);
+  assert.deepEqual(await menuItems(page), ['Open', 'Open in new tab', 'Cancel download…']);
   await webKey(page, 'Escape');
   await menuGone(page);
   await waitRoute(page, 'home', { path: '/' });
@@ -97,8 +97,8 @@ test('web home pending: the tile has the grid tile\'s menu by right-click and by
   await page.s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'F10', code: 'F10', windowsVirtualKeyCode: 121, nativeVirtualKeyCode: 121, modifiers: 8 });
   await menuUp(page);
   await page.waitFor(() => document.activeElement?.getAttribute('role') === 'menuitem', { what: 'focus in the menu', timeout: 5000 });
-  assert.deepEqual(await menuItems(page), ['Open', 'Cancel download…']);
-  await webKey(page, 'ArrowDown');
+  assert.deepEqual(await menuItems(page), ['Open', 'Open in new tab', 'Cancel download…']);
+  await webKey(page, 'End');
   await webKey(page, 'Enter');
   const ask = await page.waitFor(() => {
     const d = [...document.querySelectorAll('[role="alertdialog"]')].find((x) => x.checkVisibility());

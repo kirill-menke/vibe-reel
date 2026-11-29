@@ -144,13 +144,23 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 - `lib/newtab.js` gives the page-opening elements a link's gestures: Ctrl+click (⌘+click
   on a Mac), a middle click and Ctrl/⌘+Enter open the page in a new tab; the current
   page, its scroll position and its focus stay. Matched: `.tile[role=link]`, `.cast`,
-  `.catcard`, `.detail__series`; not a control nested inside (the quick-add "+", the ⋯),
-  and not with Shift or Alt. The gesture arms an intent and lets the element's own click
-  run; the next `push()` goes to `window.open(urlOf(…), '_blank', 'noopener')` instead of
-  the stack (`setDivert` in the phone router, inside a `__WEB__` branch). A tile that looks
-  its title up first is covered while the intent holds: 5 s, or until the next press,
-  key, Back or Forward. The tiles are not anchors, so there is no "Copy link address"
-  and no Shift+click window.
+  `.catcard`, `.detail__series` and the Details button of Home's hero; not a control
+  nested inside (the quick-add "+", the ⋯), and not with Shift or Alt. The gesture arms
+  an intent and lets the element's own click run; the next `push()` goes to
+  `window.open(urlOf(…), '_blank', 'noopener')` instead of the stack (`setDivert` in the
+  phone router, inside a `__WEB__` branch). A tile that looks its title up first is
+  covered while the intent holds: 5 s, or until the next press, key, Back or Forward.
+  The tiles are not anchors, so there is no "Copy link address" and no Shift+click
+  window. A movie page's Show action is not matched: the action bar's buttons carry
+  nothing a selector could tell apart.
+- `lib/tabintent.js` holds that intent (`arm`, `disarm`, `take`) and `newTabItem(open)`,
+  the menu item "Open in new tab": it arms the intent, runs the tile's own open and
+  disarms, so the page that open pushes goes to a new tab. It is in the menu of every
+  tile that is a link and has a menu, directly under the item that opens the page here:
+  the Movies and Shows grids (after Open), pending tiles (`phone/src/lib/pendmenu.js`,
+  after Open) and Home's Recently Added rails (after Go to movie / Go to show). The
+  module imports nothing: the shared files reach it from `__WEB__` branches and the phone
+  build drops it. Continue Watching tiles and the hero play, and have no such item.
 - `lib/lifecycle.js`: switching tab or window leaves a playing video alone. Only `pagehide`
   stops playback, with Stopped sent as `keepalive`. Back after an absence of more than
   60 s, it rechecks the server and the token.
@@ -295,7 +305,8 @@ is not wired on the web): a click of any length stays a click.
   on episode rows a permanent Tab stop (the keyboard path to a pending row's Cancel); after
   the season pills, one for the selected season; in Home's hero, one after Details (below).
 - **Tiles** that open a page are `role=link` (Continue Watching tiles play, and stay
-  buttons) and open in a new tab by a link's gestures (`lib/newtab.js`, above);
+  buttons) and open in a new tab by a link's gestures (`lib/newtab.js`, above) and by
+  their menu's "Open in new tab" (`lib/tabintent.js`, above);
   `aria-describedby` carries the sub line, badges, rank, Queued and Watched.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
   Get, a ⋯) stops at that control.
@@ -408,7 +419,7 @@ is not wired on the web): a click of any length stays a click.
   older title resolves and is never drawn; a failed lookup is repeated with the next feed).
   The tile is the grid's pending tile (dimmed, ring or Queued, status as caption,
   "<title>, <status>" as its name), opens `/pending/<key>` and has the grid tile's menu
-  (`phone/src/lib/pendmenu.js`: Open · Cancel download…, by ⋯, right-click and Shift+F10;
+  (`phone/src/lib/pendmenu.js`: Open · Open in new tab · Cancel download…, by ⋯, right-click and Shift+F10;
   dimmed while its cancel is in flight). A rail with no library title yet is drawn for its
   pending tiles alone. `components/Rail.svelte` keeps a track that rests at its start there
   when tiles are added (scroll snapping would follow the old first tile).
