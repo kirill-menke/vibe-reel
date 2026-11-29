@@ -94,8 +94,8 @@ test('web sort & filter: the sort control opens a menu under it and a click on T
   }, { what: 'the sort menu', timeout: 5000 }, BAR);
   t.log(JSON.stringify(m));
   assert.equal(m.name, 'Sort by');
-  assert.deepEqual(m.items, [['Recently added · Newest first', 'true'], ['Title', 'false'], ['Release date', 'false'], ['Rating', 'false'], ['Recently watched', 'false'], ['Runtime', 'false']]);
-  assert.equal(m.focus, 'Recently added · Newest first', 'focus is on the first item');
+  assert.deepEqual(m.items, [['Recently added', 'true'], ['Title', 'false'], ['Release date', 'false'], ['Rating', 'false'], ['Recently watched', 'false'], ['Runtime', 'false'], ['Newest first', 'true'], ['Oldest first', 'false']]);
+  assert.equal(m.focus, 'Recently added', 'focus is on the first item');
   assert.equal(m.expanded, 'true', 'the control says its menu is open');
   assert(m.dx === 0 && m.dy >= 0 && m.dy <= 12, `the menu hangs under the control: ${m.dx}, ${m.dy}`);
   assert(!(await page.eval(() => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.checkVisibility()))), 'no dialog');

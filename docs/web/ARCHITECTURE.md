@@ -285,7 +285,8 @@ is not wired on the web): a click of any length stays a click.
   scrim on the desktop. The Library's sort chip opens its menu the same way (a click or
   Enter; `roving.js` notes the open, so the menu hangs under the chip, the chip carries
   `aria-haspopup=menu` / `aria-expanded` and takes focus back): a click on a sort
-  applies it, a click on the checked one reverses its direction.
+  applies it; under a break the menu lists the two directions of the current sort
+  ("Newest first" / "Oldest first"), the one in use checked.
 - **Keys (WAI-ARIA menu):** focus on the first enabled item; ↑ ↓ wrap, Home End,
   type-ahead; Enter / Space activate; Esc and Tab close and give focus back to the source
   (or, when an item removed it, to its neighbour). MODAL `ctx` while open.

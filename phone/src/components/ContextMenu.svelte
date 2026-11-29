@@ -11,10 +11,12 @@
    *             choices (menuitemradio): the current one is gold with a tick.
    *             A `sep` draws the design's thick section break only in front
    *             of a destructive (danger) item — "Remove from …", "Cancel
-   *             download…"; anywhere else it is dropped and the items keep
-   *             the plain hairline (a thick bar between "Open" and "Mark as
-   *             watched" split one list in two for no reason). Leading,
-   *             trailing and doubled seps are dropped too. A `title` item is
+   *             download…" — or of a further set of choices (the sort menu's
+   *             two directions under its sorts); anywhere else it is dropped
+   *             and the items keep the plain hairline (a thick bar between
+   *             "Open" and "Mark as watched" split one list in two for no
+   *             reason). Leading, trailing and doubled seps are dropped too.
+   *             A `title` item is
    *             a centred caption heading the menu (.ctx__title) — a question
    *             that needs an answer belongs in confirm() (ActionSheet) instead.
    *   onclose   called once the menu has gone (tap outside, an item, or the
@@ -209,7 +211,7 @@
       if (!it.sep) return true;
       const next = a.slice(i + 1).find((x) => x && !x.sep);
       const prev = a.slice(0, i).some((x) => x && !x.sep && !x.title);
-      return prev && next && next.danger && !(a[i + 1] && a[i + 1].sep);
+      return prev && next && (next.danger || next.checked != null) && !(a[i + 1] && a[i + 1].sep);
     })
   );
 

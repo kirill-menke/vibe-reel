@@ -36,7 +36,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | — | Contrast of token pairs | `--text-faint` on bg/surface-1/2/3 ≥ 4.9:1; gold on bg 9.8:1; text-on-gold on gold ≈ 9:1 | Pass (only disabled controls at 40 % fall below, which WCAG exempts) |
 | — | My library trash button (2026-10-05) | `iconbtn` 44×44 beside the row (never inside its `<button>`), red glyph; `aria-label` "Delete <title>"; disabled + row dimmed while its delete runs | Pass (pinned by `59-phone-mylibrary`) |
 | — | Home hero ⋯ (2026-11-28) | 50×50 glass round after Details, `aria-label` "More actions for <title>"; the row Resume + Details + ⋯ measures 331 pt at the default Text Size and 314 pt at +24 % (pill padding 24 → 12 pt) against the 335 pt of a 375-pt iPhone (headless Chrome's font, not SF) | Pass (pinned by `50-phone-smoke`) — the hero title's Remove / Mark watched are no longer hold-only |
-| — | Library sort menu (2026-11-28) | the sort chip opens a menu under it: 6 rows (5 on Shows) of 44 pt, 312 pt wide, the current sort gold with a tick and its direction; `role="menuitemradio"` with `aria-checked` | Pass (pinned by `52-phone-library`) |
+| — | Library sort menu (2026-11-28) | the sort chip opens a menu under it: 6 sorts (5 on Shows), a break and the two directions of the current sort, rows of 44 pt, 312 pt wide, the current sort and direction gold with a tick; `role="menuitemradio"` with `aria-checked` | Pass (pinned by `52-phone-library`) |
 | — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Filter sheet: 0 below 44 after the fixes above | Pass |
 | — | Accessible names / headings / alt | 0 unnamed controls; one `h1` per screen; `img` alt present | Pass |
 

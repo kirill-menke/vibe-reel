@@ -159,7 +159,9 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   navigates (tab, stacks, modal, sheet). Questions go to `confirm()`, not a caption row.
   `under` (no preview) drops the menu under `rect` over a dimmed, unblurred page: a menu that a
   tap on a button opens (the Library's sort chip). An item with `checked` (true / false) is one
-  of a set of choices (`menuitemradio`); the current one is gold with a tick.
+  of a set of choices (`menuitemradio`); the current one is gold with a tick. A `sep` is drawn
+  only in front of a destructive item or of a further set of choices (the sort menu: the sorts,
+  a break, the two directions of the current sort).
 - **ActionSheet** — mounted once by App; driven by `confirm()` (above).
 - **Toast** (App mounts it) `noTabbar, aboveBanner` — red alert glyph for failures (`isBadToast(msg)`
   by wording), check with an undo, info otherwise; springs in, bumps on a new message, a touch holds

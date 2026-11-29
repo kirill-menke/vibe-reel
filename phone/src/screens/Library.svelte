@@ -38,8 +38,8 @@
     return { by: s.by, order: order.join(',') };
   }
 
-  /* The labels of the two directions, in the sort's own words: the checked
-   * row of the sort menu says which one is on ("Title · A–Z"). */
+  /* The two directions of a sort, in its own words: the sort menu's last two
+   * rows ("Newest first" / "Oldest first"), the first one the sort starts in. */
   /** @param {string} sortId @returns {string[]} */
   export function orderLabels(sortId) {
     switch (sortId) {
@@ -458,20 +458,20 @@
     setView(tab, { unwatched: !view.unwatched });
   }
 
-  /* ---- the sort chip's menu: a tap on a sort applies it at once, a tap on
-   * the checked one turns its direction around ---- */
+  /* ---- the sort chip's menu: a tap on a sort applies it at once in its own
+   * direction; under a break the two directions of the current sort, the one
+   * in use checked. Every row says what a tap on it sets: the checked ones
+   * change nothing. ---- */
   let sortRect = $state(/** @type {DOMRect | null} */ (null));
   /** @type {VR.CtxItem[]} */
-  const sortItems = $derived(
-    (SORTS[tab] || SORTS.movies).map((s) => {
+  const sortItems = $derived([
+    ...(SORTS[tab] || SORTS.movies).map((s) => {
       const on = s.id === sort.id;
-      return {
-        label: on ? s.label + ' · ' + orderLabels(s.id)[view.rev ? 1 : 0] : s.label,
-        checked: on,
-        action: () => setView(tab, on ? { rev: !view.rev } : { sort: s.id, rev: false })
-      };
-    })
-  );
+      return { label: s.label, checked: on, action: on ? undefined : () => setView(tab, { sort: s.id, rev: false }) };
+    }),
+    { sep: true },
+    ...orderLabels(sort.id).map((label, i) => ({ label, checked: !!view.rev === !!i, action: () => setView(tab, { rev: !!i }) }))
+  ]);
 
   /* ---- keeping the grid honest without refetching all the time ----
    * After the player closes (a title may have become watched) or when

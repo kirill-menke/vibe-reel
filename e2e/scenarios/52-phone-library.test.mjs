@@ -3,7 +3,8 @@
  * phone tiles never request it), the Filter sheet (the Genre chip) lists
  * /Genres, counts with Limit=0 queries, applies only on "Show N", and a swipe
  * down on its grabber dismisses it without applying the draft; the sort
- * chip's menu applies a sort on the tap. */
+ * chip's menu applies a sort on the tap and lists the two directions of the
+ * current sort under a break. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootPhone, openTab } from '../lib/phone.mjs';
 import { sleep } from '../lib/page.mjs';
@@ -241,13 +242,15 @@ test('phone library: Shows tab queries Series; Unwatched chip and a genre from t
   assert(!q.Genres && !q.Filters, 'cleared query');
 });
 
-/* the open sort menu: { items: [{ text, checked, h }], below: its gap to the chip } */
+/* the open sort menu: { items: [{ text, checked, h }], seps: breaks before which row, below: its gap to the chip } */
 const sortMenu = (page) => page.waitFor(() => {
   const m = document.querySelector('.ctx [role="menu"]');
   if (!m || m.getAnimations().some((a) => a.playState === 'running')) return null;
   const chip = [...document.querySelectorAll('.screen.lib .chips .chip--strong')].find((c) => c.checkVisibility());
   return {
     items: [...m.querySelectorAll('[role="menuitemradio"]')].map((b) => ({ text: b.textContent.trim(), checked: b.getAttribute('aria-checked') === 'true', h: b.getBoundingClientRect().height })),
+    seps: [...m.querySelectorAll('[role="separator"]')].map((s) => s.nextElementSibling?.textContent.trim()),
+    bottom: m.getBoundingClientRect().bottom,
     below: m.getBoundingClientRect().top - chip.getBoundingClientRect().bottom
   };
 }, { what: 'the sort menu' });
@@ -258,7 +261,7 @@ const settled = (page, n) => page.waitFor((n) => {
   return !document.querySelector('.ctx') && s && !s.querySelector('.lib__grid.lib__dim') && s.querySelectorAll('.lib__grid .tile[role="button"]').length >= n;
 }, { what: 'menu gone, grid settled', timeout: 8000 }, n);
 
-test('phone library: the sort chip opens a menu under it; a tap on a sort applies at once, a tap on the checked one reverses it', { app: 'phone', timeout: 60000 }, async (t) => {
+test('phone library: the sort chip opens a menu under it; a tap on a sort applies at once, the two directions of the current sort are rows of their own', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   await bootPhone(t);
   await openTab(t.page, 'Movies');
@@ -267,8 +270,11 @@ test('phone library: the sort chip opens a menu under it; a tap on a sort applie
 
   await tapText(page, '.screen.lib .chips .chip', /^Recently added/);
   let m = await sortMenu(page);
-  assert.deepEqual(m.items.map((x) => x.text), ['Recently added · Newest first', 'Title', 'Release date', 'Rating', 'Recently watched', 'Runtime'], 'the sorts of Movies, the current one with its direction');
-  assert.deepEqual(m.items.map((x) => x.checked), [true, false, false, false, false, false], 'only the current sort is checked');
+  assert.deepEqual(m.items.map((x) => x.text), ['Recently added', 'Title', 'Release date', 'Rating', 'Recently watched', 'Runtime', 'Newest first', 'Oldest first'], 'the sorts of Movies, then the two directions of the current one');
+  assert.deepEqual(m.items.map((x) => x.checked), [true, false, false, false, false, false, true, false], 'the current sort and its direction are checked');
+  assert.deepEqual(m.seps, ['Newest first'], 'one break, between the sorts and the directions');
+  const tabbar = await page.eval(() => document.querySelector('.tabbar')?.getBoundingClientRect().top);
+  assert(m.bottom < tabbar, `the menu ends above the tab bar: ${m.bottom} < ${tabbar}`);
   assert(m.items.every((x) => x.h >= 44), 'every row is a 44 pt target: ' + JSON.stringify(m.items.map((x) => x.h)));
   assert(m.below >= 0 && m.below <= 16, 'the menu hangs under the chip: ' + m.below);
   assert(!(await page.eval(() => document.querySelector('.sheethost .sheet'))), 'no sheet');
@@ -284,11 +290,17 @@ test('phone library: the sort chip opens a menu under it; a tap on a sort applie
   const names = srv.world.list('Movie').slice().sort(bySortName).map((x) => x.Name);
   assert.deepEqual((await grid(page)).items.slice(0, 12), names.slice(0, 12), 'the grid is A–Z');
 
-  // the checked sort again: Z–A
+  // the current sort again changes nothing; its other direction is a row: Z–A
   await tapText(page, '.screen.lib .chips .chip', /^Title/);
   m = await sortMenu(page);
-  assert.deepEqual(m.items.filter((x) => x.checked).map((x) => x.text), ['Title · A–Z']);
-  await tapText(page, '.ctx [role="menuitemradio"]', /^Title · A–Z$/);
+  assert.deepEqual(m.items.filter((x) => x.checked).map((x) => x.text), ['Title', 'A–Z']);
+  await tapText(page, '.ctx [role="menuitemradio"]', /^Title$/);
+  await settled(page, 12);
+  assert.equal(gridQueries(srv, 'Movie').length, 2, 'the checked sort applies nothing');
+  assert.equal(await chipText(page), 'Title');
+  await tapText(page, '.screen.lib .chips .chip', /^Title/);
+  await sortMenu(page);
+  await tapText(page, '.ctx [role="menuitemradio"]', /^Z–A$/);
   await settled(page, 12);
   q = gridQueries(srv, 'Movie');
   assert.equal(q.at(-1).SortOrder, 'Descending', 'the direction turned');
@@ -297,7 +309,8 @@ test('phone library: the sort chip opens a menu under it; a tap on a sort applie
 
   // a tap outside closes the menu and changes nothing; another sort starts in its own direction
   await tapText(page, '.screen.lib .chips .chip', /^Title/);
-  await sortMenu(page);
+  m = await sortMenu(page);
+  assert.deepEqual(m.items.filter((x) => x.checked).map((x) => x.text), ['Title', 'Z–A']);
   await page.tap(196, 780);
   await settled(page, 12);
   assert.equal(gridQueries(srv, 'Movie').length, q.length, 'a tap outside applies nothing');

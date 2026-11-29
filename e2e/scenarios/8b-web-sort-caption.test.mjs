@@ -2,7 +2,8 @@
  * what the grid is sorted by (phone/src/lib/sortsub.js, used by the shared
  * Library screen). Sorted by Runtime a movie tile reads "1 h 32 min", sorted
  * by Rating "1990 · ★ 8.7"; the default sort keeps the year. The sort is
- * picked in the sort control's menu, once by mouse and once by keyboard.
+ * picked in the sort control's menu, once by mouse and once by keyboard, and
+ * its direction is turned from the menu's last row by keyboard.
  * UI-agnostic: roles (menu, menuitemradio), tile labels and captions, the fake's world. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootWeb, waitRoute, clickOn, webKey } from '../lib/web.mjs';
@@ -36,7 +37,7 @@ const tiles = (page, names, what) => page.waitFor((names) => {
   });
 }, { what, timeout: 8000 }, names);
 
-test('web sort caption: Movies sorted by Runtime caption each tile with its runtime, by Rating (picked from the keyboard) with year and rating', { app: 'web', timeout: 60000 }, async (t) => {
+test('web sort caption: Movies sorted by Runtime caption each tile with its runtime, by Rating (picked from the keyboard) with year and rating; Lowest first turns the order', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const movies = srv.world.list('Movie');
   await bootWeb(t, { path: '/movies' });
@@ -76,4 +77,16 @@ test('web sort caption: Movies sorted by Runtime caption each tile with its runt
   t.log(JSON.stringify(got.map((x) => x.sub)));
   assert.deepEqual(got.map((x) => x.sub), best.map((m) => yearOf(m) + ' · ★ ' + m.CommunityRating.toFixed(1)), 'Rating: each tile says its year and rating');
   assert(got.every((x) => x.fits), 'year and rating fit their line');
+
+  // the other direction by keyboard: Enter on the sort control, End, Enter
+  const worst = movies.slice().sort((a, b) => a.CommunityRating - b.CommunityRating || bySortName(a, b)).slice(0, N);
+  await webKey(page, 'Enter');
+  await menuUp(page);
+  await webKey(page, 'End');
+  assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-checked') + ' ' + document.activeElement?.textContent.trim()), 'false Lowest first', 'the last row is the other direction');
+  await webKey(page, 'Enter');
+  await menuGone(page);
+  assert.equal(await page.eval((css) => document.activeElement?.matches(css) && document.activeElement.textContent.replace(/\s+/g, ' ').replace(/ ?· /, ' · ').trim(), SORT_BTN), 'Rating · lowest first', 'the sort control says the order is turned');
+  got = await tiles(page, worst.map((m) => m.Name), 'the grid by rating, lowest first');
+  assert.deepEqual(got.map((x) => x.sub), worst.map((m) => yearOf(m) + ' · ★ ' + m.CommunityRating.toFixed(1)));
 });
