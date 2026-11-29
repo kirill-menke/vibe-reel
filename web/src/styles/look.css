@@ -34,7 +34,7 @@
 }
 :focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: var(--ring-gap); }
 :is(.btn, .row, .chip, .pill, .seg__opt, .switch, .action, .iconbtn, .avatarbtn, .closebtn, .cast, .catcard,
-  .option, .episode, .tile__add, .notif, .ctx__item, .actsheet__btn):focus-visible {
+  .option, .episode, .tile__add, .tileplay, .notif, .ctx__item, .actsheet__btn):focus-visible {
   outline: var(--ring-w) solid var(--ring); outline-offset: var(--ring-gap);
 }
 :is(.btn--primary, .switch--on, .wnav__skip, .actsheet__btn:not(.actsheet__btn--danger, .actsheet__btn--cancel)):focus-visible { outline-color: var(--ring-on-gold); }

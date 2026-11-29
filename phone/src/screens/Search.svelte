@@ -26,6 +26,7 @@
   import { R, push } from '../lib/router.svelte.js';
   import { DUR, SPRING, EASE, reducedMotion } from '../lib/safe.js';
   import { libIndex, fold, ARTICLE, resultTile, kindWord, openResult, chartStats } from './Chart.svelte';
+  import { tilePlay } from '../../../web/src/lib/tileplay.js';
 
   let { params = {}, active = false } = $props();
 
@@ -398,6 +399,35 @@
     R.playerClosed;
     if (active) untrack(() => results.length && loadIndex());
   });
+
+  /* web: Play on the poster of a library match, as in the Movies and Shows
+   * grids (web/src/lib/tileplay.js decides and starts; the player closes back
+   * to the results). The library matches lead the grid, so a tile's place says
+   * which one it shows; the titles to add and the placeholders behind them
+   * get no button. A tile on its way out still holds a place, so the tile's
+   * name has to agree. These tiles have no menu: the button is a Tab stop. */
+  if (__WEB__) {
+    /** @type {ReturnType<typeof tilePlay> | null} */
+    let tiles = null;
+    /** @param {Element} tile */
+    const itemOf = (tile) => {
+      const jf = libSection[Array.prototype.indexOf.call(tile.parentElement?.children || [], tile)]?.jf;
+      return jf && tile.getAttribute('aria-label') === jf.Name ? jf : null;
+    };
+    $effect(() => {
+      if (!el) return;
+      const t = (tiles = tilePlay(el, '.srch__grid > .tile', itemOf, () => dead || !active, true));
+      return () => {
+        t.stop();
+        tiles = null;
+      };
+    });
+    // a refresh (the player closed): the buttons say what a click does now
+    $effect(() => {
+      void libSection;
+      tiles?.relabel();
+    });
+  }
 
   /* Search tab tapped again at its root: the first tap scrolls up (App), the
    * next one — already at the top — puts the cursor in the field, as iOS

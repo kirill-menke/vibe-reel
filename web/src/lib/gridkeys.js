@@ -73,7 +73,10 @@ function go(el) {
 /** @param {KeyboardEvent} e */
 function onKey(e) {
   if (e.defaultPrevented || e.altKey || e.metaKey || e.shiftKey) return;
-  const tile = e.target instanceof HTMLElement ? e.target : null;
+  // from the tile, or from the Play button on its poster where that is a Tab
+  // stop (Search, tileplay.js); a tile's other controls keep their keys
+  const from = e.target instanceof HTMLElement ? e.target : null;
+  const tile = from?.classList.contains('tileplay') ? /** @type {HTMLElement | null} */ (from.closest(TILE)) : from;
   const grid = tile?.parentElement;
   if (!tile || !grid || !tile.matches(TILE) || !grid.classList.contains('grid')) return;
   const tiles = tilesOf(grid);

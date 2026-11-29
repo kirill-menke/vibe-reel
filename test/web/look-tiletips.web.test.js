@@ -38,8 +38,8 @@ describe('icon-only buttons', () => {
     expect(b.title).toBe('Notifications');
   });
 
-  it('cover the paddles, the avatar, the quick-add and the ⋯', () => {
-    for (const cls of ['wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
+  it('cover the paddles, the avatar, the quick-add, Play on a poster and the ⋯', () => {
+    for (const cls of ['wrail__edge', 'avatarbtn', 'closebtn', 'tile__add', 'tileplay', 'ctxmore']) expect(ICON_BUTTONS).toContain('.' + cls);
   });
 
   it('leave a title the markup set alone (no second tooltip)', () => {

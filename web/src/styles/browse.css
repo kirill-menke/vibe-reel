@@ -42,8 +42,10 @@
 .wapp .grid > .tile { scroll-margin-top: calc(var(--wnav-h) + 72px); scroll-margin-bottom: var(--s-6); }
 
 /* Play on the poster under the pointer (lib/tileplay.js; the Movies and Shows
-   grids, Home's Recently Added rails): a round gold button at the art's
-   bottom-left, on hover and keyboard focus, as the ⋯ at the top-right. The
+   grids, Home's Recently Added rails, Search's library matches): a round gold
+   button at the art's bottom-left, on hover and keyboard focus, as the ⋯ at
+   the top-right. In Search it is a Tab stop; its focus ring is in
+   styles/look.css. The
    rest of the tile still opens the page. Above the resume bar where a tile
    has one; only its opacity moves, so it needs nothing for reduced motion.
    Brighter under the pointer, as every gold fill. While a start waits for the

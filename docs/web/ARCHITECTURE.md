@@ -313,25 +313,31 @@ is not wired on the web): a click of any length stays a click.
   Enter / Space on a native control inside a tile or row (the quick-add "+", the bell's
   Get, a ⋯) stops at that control.
 - **Play on a poster (`lib/tileplay.js`, look in `styles/browse.css`).** In the Movies and
-  Shows grids and in Home's two Recently Added rails a tile of a title in the library gets
-  a round gold Play button (36 px, the art's bottom-left, above the resume bar) on hover /
-  focus-within; it is made on the first pointer or focus entry, named "Play X" /
-  "Resume X" (the tooltip), `tabindex=-1`, and hidden under `(hover: none)`. A click on it
-  moves focus to the tile (the player gives it back there) and starts the title; the rest
-  of the tile still opens the page; the keyboard has the same action as the first item of
-  the tile's menu ("Resume" / "Play"). The module decides and plays (`playLabel`,
-  `tilePlay(root, selector, itemOf, gone)` → `{ play, relabel, stop }`): a movie resumes
-  past 30 s unless watched, a show plays its NextUp episode (no NextUp → its page); no
-  button and no item on a pending tile or a show with nothing left to watch. The screen's
-  `__WEB__` branch (Library.svelte, Home.svelte) gives the tiles' selector and resolves a
-  tile to its item: by its place in the grid, on Home by the rail's name and the cell's
-  place after the pending tiles, checked against the tile's name. It calls `relabel()`
+  Shows grids, in Home's two Recently Added rails and on the library matches of Search a
+  tile of a title in the library gets a round gold Play button (36 px, the art's
+  bottom-left, above the resume bar) on hover / focus-within; it is made on the first
+  pointer or focus entry, named "Play X" / "Resume X" (its tooltip, `lib/tiletips.js`), and hidden under `(hover: none)`.
+  A click on it moves focus to the tile (the player gives it back there) and starts the
+  title; the rest of the tile still opens the page. Keyboard: where the tile has a menu
+  (the grids, Home) the button is `tabindex=-1` and the same action is the menu's first
+  item ("Resume" / "Play"); Search's tiles have no menu, so there the button is the Tab
+  stop after its tile (`tilePlay`'s `tab` argument, the ring of `.tile__add` in
+  `styles/look.css`), Enter / Space on it plays, and `gridkeys.js` moves on from it as
+  from its tile. The module decides and plays (`playLabel`,
+  `tilePlay(root, selector, itemOf, gone, tab)` → `{ play, relabel, stop }`): a movie
+  resumes past 30 s unless watched, a show plays its NextUp episode (no NextUp → its
+  page); no button and no item on a pending tile or a show with nothing left to watch,
+  no button on a title to add. The screen's `__WEB__` branch (Library.svelte,
+  Home.svelte, Search.svelte) gives the tiles' selector and resolves a tile to its item:
+  by its place in the grid (in Search the library matches lead it), on Home by the
+  rail's name and the cell's place after the pending tiles; Home and Search check it
+  against the tile's name. It calls `relabel()`
   when its items change, so a button that exists says what a click does now. While the
   title (for a show: the series and its next episode) loads, a wait longer than 300 ms
   sets `data-starting` on the screen and the shown button turns into a spinner; it ends
   when that load has answered, before PlaybackInfo, so the wait for PlaybackInfo itself
-  shows nothing. `exitPlayer()` returns to the grid, where
-  it was, when the page under the player is a Library root (its `__PHONE__ && __WEB__`
+  shows nothing. `exitPlayer()` returns to the screen under the player, where
+  it was, when that is a Library root or the Search root (its `__PHONE__ && __WEB__`
   branch), and to Home through `returnHome()` when it is Home, instead of opening the
   title's page.
 - `gestures.js` also makes `pullStretch` a no-op: a desktop scroller never rubber-bands.

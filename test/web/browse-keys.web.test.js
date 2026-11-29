@@ -111,6 +111,16 @@ describe('grid arrows in the DOM', () => {
     expect(key(b, 'ArrowRight')).toBe(true);
     expect(document.activeElement).toBe(b);
   });
+
+  it('moves on from a tile’s Play button (a Tab stop in Search) as from the tile', () => {
+    const page = grids(4);
+    const b = document.createElement('button');
+    b.className = 'tileplay';
+    page.querySelector('#g0-1').append(b);
+    b.focus();
+    expect(key(b, 'ArrowRight')).toBe(false);
+    expect(document.activeElement.id).toBe('g0-2');
+  });
 });
 
 /** @param {string} role @param {string[]} labels @param {number} sel @param {string} [wrap] */

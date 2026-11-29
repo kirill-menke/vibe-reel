@@ -1,7 +1,8 @@
 /* Play on the poster under the pointer: the Movies and Shows grids
- * (phone/src/screens/Library.svelte) and Home's Recently Added rails
- * (phone/src/screens/Home.svelte), each from its `__WEB__` branch. A click on
- * a tile opens the title's page; the round gold button at the art's
+ * (phone/src/screens/Library.svelte), Home's Recently Added rails
+ * (phone/src/screens/Home.svelte) and the library matches of Search
+ * (phone/src/screens/Search.svelte), each from its `__WEB__` branch. A click
+ * on a tile opens the title's page; the round gold button at the art's
  * bottom-left starts the title in the player instead, and closing the player
  * leaves the screen where it was.
  *
@@ -10,10 +11,13 @@
  * the pointer or focus enters a tile, so a grid of a thousand titles carries
  * none until one is asked for; its name is set again on every entry and by
  * `relabel()` when the screen's titles changed ("Resume X" once a movie has a
- * position). tabindex -1, as the ⋯: a screen keeps one Tab stop per tile, and
- * the keyboard has the same action as the first item of the tile's menu
- * (Shift+F10). tiletips.js turns the aria-label into the tooltip. Look:
- * styles/browse.css. */
+ * position). tabindex -1, as the ⋯, where the tile has a menu: the screen
+ * keeps one Tab stop per tile, and the keyboard has the same action as the
+ * first item of that menu (Shift+F10). Search's tiles have none, so there the
+ * button is the Tab stop after its tile (`tab`), as the "+" of a title to
+ * add; the arrow keys go on from it (gridkeys.js). tiletips.js turns the
+ * aria-label into the tooltip. Look: styles/browse.css, the ring in
+ * styles/look.css. */
 
 import { api, errText, itemPath, nextUpPath } from '$lib/api.js';
 import { ticksToSec } from '$lib/format.js';
@@ -34,11 +38,12 @@ export function playLabel(item) {
 
 /** `itemOf(tile)`: the title a tile shows, or nothing for a tile without the
  * button (a title still downloading, a tile of another kind); `gone()`: the
- * screen was left or destroyed, a start still loading is dropped.
+ * screen was left or destroyed, a start still loading is dropped; `tab`: the
+ * button is a Tab stop (a screen whose tiles have no menu).
  * @param {HTMLElement} root the screen's scroller @param {string} selector the tiles under it
- * @param {(tile: Element) => Jf.BaseItemDto | null | undefined} itemOf @param {() => boolean} gone
+ * @param {(tile: Element) => Jf.BaseItemDto | null | undefined} itemOf @param {() => boolean} gone @param {boolean} [tab]
  * @returns {{ play: (item: Jf.BaseItemDto) => Promise<void>, relabel: () => void, stop: () => void }} */
-export function tilePlay(root, selector, itemOf, gone) {
+export function tilePlay(root, selector, itemOf, gone, tab = false) {
   /** @param {Element} tile @returns {string} "Resume The Silent Harbor", '' for a tile without the button */
   function labelOf(tile) {
     const it = itemOf(tile);
@@ -102,7 +107,7 @@ export function tilePlay(root, selector, itemOf, gone) {
       const b = (btn = document.createElement('button'));
       b.type = 'button';
       b.className = 'tileplay';
-      b.tabIndex = -1;
+      b.tabIndex = tab ? 0 : -1;
       b.innerHTML = ICON;
       // not a press or a click on the tile under it: the page stays closed
       b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -110,7 +115,7 @@ export function tilePlay(root, selector, itemOf, gone) {
         ev.preventDefault();
         ev.stopPropagation();
         // focus to the tile: the player gives it back there on closing, and the
-        // arrow keys go on from it (the button is no Tab stop)
+        // arrow keys go on from it
         /** @type {HTMLElement} */ (tile).focus({ preventScroll: true });
         const it = itemOf(tile);
         if (it) play(it);

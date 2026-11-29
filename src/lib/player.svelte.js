@@ -2183,9 +2183,11 @@ export function exitPlayer() {
    * send a Continue Watching episode to an unrelated show. */
   const d = P.detailItem;
   if (homeReturn && S.base === 'home') returnHome(homeReturn);
-  // the web: started from a poster of the Movies / Shows grid
-  // (web/src/lib/tileplay.js) → the grid, still under the player, where it was
-  else if (__PHONE__ && __WEB__ && S.base === 'library') S.screen = S.base;
+  // the web: started from a poster of the Movies / Shows grid or of Search's
+  // results (web/src/lib/tileplay.js) → that screen, still under the player,
+  // where it was ('search' is a route name of the phone's router, which is
+  // what S.base holds there: VR.PhoneScreen)
+  else if (__PHONE__ && __WEB__ && (S.base === 'library' || /** @type {VR.PhoneScreen} */ (S.base) === 'search')) S.screen = S.base;
   else if (d && d.Type === 'Episode' && S.base === 'detail' && S.detailType === 'Series' && S.detailId === d.SeriesId)
     openItem(/** @type {string} === S.detailId */ (d.SeriesId), 'Series');
   else if (d) openItem(/** @type {string} */ (d.Id), d.Type);
