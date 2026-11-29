@@ -42,7 +42,7 @@
   import { mlActivity } from '$lib/medialib.js';
   import {
     P, setVideoEl, setPgsCanvas, showOsd, hideOsd, togglePause, seekTo, seekBy, effectivePos,
-    skipVisible, skipSegment, upNextVisible, playNext, playerTouched, retryPlayback, exitPlayer, closePanel,
+    skipVisible, skipSegment, upNextVisible, upNextHeld, playNext, playerTouched, retryPlayback, exitPlayer, closePanel,
     getQualityCap, pmSetQuality, QUALITY_CAPS
   } from '$lib/player.svelte.js';
 
@@ -837,7 +837,10 @@
     };
   });
 
-  /* ---------------- Media Session (lock screen, Control Centre) ---------------- */
+  /* ---------------- Media Session (lock screen, Control Centre) ----------------
+   * While Up Next holds ("Still watching?") the lock screen says so and names
+   * the next episode: over AirPlay with the iPhone locked it is the only place
+   * that can, the TV shows the last frame. Its Play is then the card's Play now. */
   $effect(() => {
     if (!('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -851,10 +854,11 @@
     /** @type {Partial<VR.PlayerItem>} */
     const it = P.detailItem || {};
     const art = it._art || (it.Id ? imgUrl(it, 'Primary', { h: 512 }) || imgUrl(it, 'Thumb', { w: 512 }) : null);
+    const n = upNextHeld() && !P.upNextOff ? P.next : null;
     try {
       ms.metadata = new MediaMetadata({
-        title: P.trailer ? (it.Name || 'Trailer') + ' — Trailer' : isEp ? [epCode, it.Name].filter(Boolean).join(' · ') : it.Name || '',
-        artist: isEp ? it.SeriesName || '' : it.ProductionYear ? String(it.ProductionYear) : '',
+        title: n ? 'Still watching?' : P.trailer ? (it.Name || 'Trailer') + ' — Trailer' : isEp ? [epCode, it.Name].filter(Boolean).join(' · ') : it.Name || '',
+        artist: n ? 'Next: ' + [n.IndexNumber != null ? 'E' + n.IndexNumber : '', n.Name].filter(Boolean).join(' · ') : isEp ? it.SeriesName || '' : it.ProductionYear ? String(it.ProductionYear) : '',
         album: 'VibeReel',
         artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : []
       });
@@ -871,7 +875,7 @@
         ms.setActionHandler(a, f && ((d) => (playerTouched(), f(d))));
       } catch {}
     };
-    set('play', () => video?.play().catch(() => {}));
+    set('play', () => (video?.ended && upNextHeld() ? playNext(true) : video?.play().catch(() => {})));
     set('pause', () => video?.pause());
     set('seekbackward', (d) => seekBy(-(d?.seekOffset || SEEK_STEP)));
     set('seekforward', (d) => seekBy(d?.seekOffset || SEEK_STEP));

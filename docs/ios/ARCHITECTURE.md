@@ -109,7 +109,11 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   `playerTouched()` (`src/lib/player.svelte.js`, inside `__PHONE__`): any pointerdown on the
   player (also while locked), a key, a lock-screen / Control Centre control. A touch while the
   card holds does not start the countdown under the finger; a seek back before the credits
-  releases the hold. `upNextHeld()` is the card's reactive reader. No setting: "Autoplay next
+  releases the hold. `upNextHeld()` is the card's reactive reader. While the card holds, the
+  lock screen's Now Playing (Media Session, `Player.svelte`) reads "Still watching?" over
+  "Next: E4 · Title", and once the file has ended its Play is the card's Play now: over AirPlay
+  with the iPhone locked the TV shows only the last frame, and the lock screen is the one place
+  that can say why. No setting: "Autoplay next
   episode" stays the only control, and its group's footer says when Up Next asks. That is the
   whole footer: the mock's "Up Next counts down for 10 seconds before it plays."
   (screens/11-settings.html) is gone, the card shows its own countdown.
