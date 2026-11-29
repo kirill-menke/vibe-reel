@@ -158,10 +158,7 @@
   import StateMessage from '../components/StateMessage.svelte';
   import LoadError from '../components/LoadError.svelte';
   import ContextMenu from '../components/ContextMenu.svelte';
-  import { api, cached, revalidate, errText, itemPath, nextUpPath } from '$lib/api.js';
-  import { ticksToSec } from '$lib/format.js';
-  import { S } from '$lib/nav.svelte.js';
-  import { P, playItem, playEpisode } from '$lib/player.svelte.js';
+  import { api, cached, revalidate, errText } from '$lib/api.js';
   import { viewOf, sortOf, setView, isFiltered, clearFilters } from '$lib/libview.svelte.js';
   import { pendingGroups, providerId } from '$lib/activity.svelte.js';
   import { isCancelling } from '$lib/cancel.svelte.js';
@@ -175,7 +172,7 @@
   import { fadeIn } from '../lib/safe.js';
   import { onLibraryChange, rebase, whenSettled, keepScroll } from '../lib/freshness.svelte.js';
   import { sliceAhead, settleFirst } from '../../../web/src/lib/gridkeys-slices.js';
-  import { tilePlay } from '../../../web/src/lib/tileplay.js';
+  import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
 
   let { params = {}, active = false } = $props();
 
@@ -586,7 +583,7 @@
     ];
     if (__WEB__) {
       const label = playLabel(it);
-      if (label) list.unshift({ label, icon: 'play', action: () => playTile(it) });
+      if (label) list.unshift({ label, icon: 'play', action: () => tiles?.play(it) });
     }
     return list;
   });
@@ -618,62 +615,26 @@
   }
 
   /* ---- the web: Play without the title's page — a button on the poster under
-   * the pointer (web/src/lib/tileplay.js) and the first item of the tile's
-   * menu. A movie resumes as its page would; a show plays what its page's
-   * Play would, the next episode. ---- */
-  /** 'Resume' / 'Play', or '' for a show with nothing left to watch (its page offers Play again)
-   * @param {Jf.BaseItemDto} item */
-  function playLabel(item) {
-    const ud = item.UserData || {};
-    if (shows) return ud.Played && !ud.UnplayedItemCount ? '' : 'Play';
-    return ticksToSec(ud.PlaybackPositionTicks) > 30 && !ud.Played ? 'Resume' : 'Play';
-  }
-
-  let starting = false;
-  /** @param {Jf.BaseItemDto} item */
-  async function playTile(item) {
-    if (starting) return;
-    starting = true;
-    const epoch = S.epoch; // another page while the item loads → don't start
-    const gone = () => dead || !active || S.epoch !== epoch;
-    try {
-      if (shows) {
-        // the series too: its genres pick the episode's audio track, as from its page
-        const [series, next] = await Promise.all([
-          /** @type {Promise<Jf.BaseItemDto>} */ (api(itemPath(item.Id))),
-          /** @type {Promise<Jf.QueryResult>} */ (api(nextUpPath(item.Id)))
-        ]);
-        if (gone()) return;
-        const ep = next.Items?.[0];
-        if (!ep) return open(item);
-        P.detailItem = series;
-        P.series = series;
-        await playEpisode(ep.Id, () => !gone());
-      } else {
-        /** @type {Jf.BaseItemDto} */
-        const full = await api(itemPath(item.Id));
-        if (gone()) return;
-        const sec = ticksToSec(full.UserData?.PlaybackPositionTicks);
-        playItem(full, sec > 30 && !full.UserData?.Played ? Math.floor(sec) : 0);
-      }
-    } catch (e) {
-      if (!gone()) toast('Couldn’t start “' + item.Name + '” — ' + errText(/** @type {VR.ApiError} */ (e)));
-    } finally {
-      starting = false;
-    }
-  }
-
+   * the pointer and the first item of the tile's menu (web/src/lib/tileplay.js
+   * decides and starts). ---- */
+  /** @type {ReturnType<typeof tilePlay> | null} */
+  let tiles = null;
   if (__WEB__) {
-    /** @param {number} i the tile's place in the grid: the pending titles lead it */
-    const at = (i) => shownItems[i - fresh.length];
-    /** @param {number} i @returns {string} "Resume The Silent Harbor", '' for a tile without the button */
-    const labelAt = (i) => {
-      const it = at(i);
-      const label = it ? playLabel(it) : '';
-      return label && label + ' ' + it.Name;
-    };
+    /** @param {Element} tile its place in the grid says which title: the pending ones lead it */
+    const itemOf = (tile) => shownItems[Array.prototype.indexOf.call(tile.parentElement?.children || [], tile) - fresh.length];
     $effect(() => {
-      if (el) return tilePlay(el, labelAt, (i) => at(i) && playTile(at(i)));
+      if (!el) return;
+      const t = (tiles = tilePlay(el, '.lib__grid > .tile', itemOf, () => dead || !active));
+      return () => {
+        t.stop();
+        tiles = null;
+      };
+    });
+    // a refresh (the player closed, a watched toggle): the buttons say what a click does now
+    $effect(() => {
+      void shownItems;
+      void fresh;
+      tiles?.relabel();
     });
   }
 

@@ -199,7 +199,7 @@ describe('one feed at a time', () => {
     expect(stopped(h)).toEqual(['ps-1']);
   });
 
-  /* Play on a poster of the Movies / Shows grid (Library.svelte playTile): the
+  /* Play on a poster of the Movies / Shows grid (web/src/lib/tileplay.js): the
    * grid is the page under the player, and closing must not open the title's
    * page over it */
   it('started over a Library grid: closing lowers the player and opens no page', async () => {

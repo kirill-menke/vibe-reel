@@ -1,5 +1,5 @@
 /* Desktop web client: Play straight from the Movies and Shows grids
- * (web/src/lib/tileplay.js, phone/src/screens/Library.svelte `playTile`).
+ * (web/src/lib/tileplay.js, phone/src/screens/Library.svelte's `__WEB__` branch).
  * A tile of a title in the library shows a round Play button on its poster
  * while the pointer is over it; a click on it starts the title in the player
  * (a movie resumes where it stopped, a show plays its next episode), and

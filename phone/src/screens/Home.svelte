@@ -65,6 +65,7 @@
   import { isCancelling } from '$lib/cancel.svelte.js';
   import { pendingMenu } from '../lib/pendmenu.js';
   import { posterThumb } from '$lib/medialib.js';
+  import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
 
   let { params = {}, active = false } = $props();
 
@@ -765,10 +766,16 @@
       ];
     }
     const played = !!item.UserData?.Played;
-    return [
+    /** @type {VR.CtxItem[]} */
+    const list = [
       { label: played ? 'Mark as unwatched' : 'Mark as watched', icon: played ? 'x' : 'check-circle', action: () => markPlayed(item, !played) },
       { label: item.Type === 'Series' ? 'Go to show' : 'Go to movie', icon: item.Type === 'Series' ? 'shows' : 'movies', action: () => details(item) }
     ];
+    if (__WEB__) {
+      const label = playLabel(item);
+      if (label) list.unshift({ label, icon: 'play', action: () => tiles?.play(item) });
+    }
+    return list;
   }
 
   /** @param {string} kind @param {Jf.BaseItemDto} item @param {VR.LongPressDetail} detail @param {boolean} [hero] @param {HTMLElement} [source] */
@@ -798,6 +805,44 @@
       };
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
+    });
+  }
+
+  /* web: Play on a Recently Added poster under the pointer, as in the Movies
+   * and Shows grids, and as the first item of the tile's menu
+   * (web/src/lib/tileplay.js decides and starts; the player closes back to
+   * Home). The rail's name and the cell's place say which title a tile shows:
+   * the pending ones lead the rail. A cell on its way out still holds a
+   * place, so the tile's name has to agree. */
+  /** @type {ReturnType<typeof tilePlay> | null} */
+  let tiles = null;
+  if (__WEB__) {
+    /** @param {Element} tile */
+    const itemOf = (tile) => {
+      const rail = tile.closest('.rail')?.getAttribute('aria-label');
+      const movie = rail === 'Recently Added Movies';
+      if (!movie && rail !== 'Recently Added Shows') return null;
+      const cell = tile.parentElement;
+      const i = Array.prototype.indexOf.call(cell?.parentElement?.children || [], cell) - (movie ? pendMovies : pendShows).length;
+      const it = (movie ? movies : shows)[i];
+      return it && tile.getAttribute('aria-label') === it.Name ? it : null;
+    };
+    $effect(() => {
+      const p = page;
+      if (!p) return;
+      const t = (tiles = tilePlay(p, '.rail__track > .home__cell > .tile', itemOf, () => dead || !active));
+      return () => {
+        t.stop();
+        tiles = null;
+      };
+    });
+    // a repaint (the player closed, a watched toggle): the buttons say what a click does now
+    $effect(() => {
+      void movies;
+      void shows;
+      void pendMovies;
+      void pendShows;
+      tiles?.relabel();
     });
   }
 

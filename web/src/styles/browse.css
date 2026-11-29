@@ -36,11 +36,14 @@
    scrolls in clear of the navigation and a page's sticky bar above it. */
 .wapp .grid > .tile { scroll-margin-top: calc(var(--wnav-h) + 72px); scroll-margin-bottom: var(--s-6); }
 
-/* Play on the poster under the pointer (lib/tileplay.js; Movies and Shows):
-   a round gold button at the art's bottom-left, on hover and keyboard focus,
-   as the ⋯ at the top-right. The rest of the tile still opens the page. Above
-   the resume bar where a tile has one; only its opacity moves, so it needs
-   nothing for reduced motion. Brighter under the pointer, as every gold fill. */
+/* Play on the poster under the pointer (lib/tileplay.js; the Movies and Shows
+   grids, Home's Recently Added rails): a round gold button at the art's
+   bottom-left, on hover and keyboard focus, as the ⋯ at the top-right. The
+   rest of the tile still opens the page. Above the resume bar where a tile
+   has one; only its opacity moves, so it needs nothing for reduced motion.
+   Brighter under the pointer, as every gold fill. While a start waits for the
+   server ([data-starting] on the screen) the shown button turns: the app's
+   spinner in the button's ink. */
 .tileplay {
   position: absolute; left: var(--s-2); bottom: var(--s-2); z-index: calc(var(--z-media-ui) + 1);
   display: grid; place-items: center; width: var(--btn-h-sm); height: var(--btn-h-sm); border-radius: var(--r-pill);
@@ -54,6 +57,12 @@
 .tileplay:hover { filter: brightness(1.12); }
 .tileplay:active { transform: scale(0.97); }
 @media (hover: none) { .tileplay { display: none; } }
+[data-starting] .tile:is(:hover, :focus-within) .tileplay svg { display: none; }
+[data-starting] .tile:is(:hover, :focus-within) .tileplay::after {
+  content: ""; width: 16px; height: 16px; border-radius: var(--r-pill);
+  border: 2px solid rgba(0, 0, 0, 0.25); border-top-color: currentColor;
+  animation: vr-spin 0.9s linear infinite;
+}
 
 /* Search: one layout. The field heads the page under the navigation at all
    times (Search.svelte's `searching` is always on here), so focus, blur, Esc
