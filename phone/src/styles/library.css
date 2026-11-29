@@ -2,8 +2,16 @@
    design classes (.chips, .count, .grid, .tile, .search, .catcard, .pagehead)
    live in components.css. */
 
-/* Chips row sits right under the large title (design 03-library-*) */
-.lib .chips { padding-top: var(--s-2); }
+/* Chips row sits right under the large title (design 03-library-*). It
+   scrolls sideways when the three chips are wider than the screen, so it
+   fades over the gutter at both edges: a chip that runs off the screen reads
+   as "more", not as a cut pill. The row's side padding is the gutter, so the
+   first chip at rest and the last one at the row's end are clear of the fade. */
+.lib .chips {
+  padding-top: var(--s-2);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--gutter), #000 calc(100% - var(--gutter)), transparent);
+}
 .chips > .chip { flex: none; white-space: nowrap; }
 
 /* A re-query keeps the old content up, dimmed, until the new answer lands

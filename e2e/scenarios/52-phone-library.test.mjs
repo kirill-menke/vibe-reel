@@ -4,7 +4,7 @@
  * /Genres, counts with Limit=0 queries, applies only on "Show N", and a swipe
  * down on its grabber dismisses it without applying the draft; the sort
  * chip's menu applies a sort on the tap and lists the two directions of the
- * current sort under a break. */
+ * current sort under a break; the chip row fades over the gutter at its edges. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootPhone, openTab } from '../lib/phone.mjs';
 import { sleep } from '../lib/page.mjs';
@@ -325,4 +325,30 @@ test('phone library: the sort chip opens a menu under it; a tap on a sort applie
   const saved = await page.eval(() => JSON.parse(localStorage.getItem('reel.libview') || '{}'));
   assert.equal(saved.movies?.sort, 'rating');
   assert.equal(saved.movies?.rev, false);
+});
+
+test('phone library: the chip row fades over the gutter at both edges; the first chip at rest and the last one at the row\'s end are clear of the fade', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page } = t;
+  await bootPhone(t);
+  await openTab(t.page, 'Movies');
+  await settled(page, 12);
+  /* the row's box, its gutter, the stops of its mask and the outer edges of its chips, at rest or scrolled to the end */
+  const row = (end) => page.eval((end) => {
+    const c = /** @type {HTMLElement} */ ([...document.querySelectorAll('.screen.lib .chips')].find((x) => x.checkVisibility()));
+    c.scrollLeft = end ? c.scrollWidth : 0;
+    const b = c.getBoundingClientRect();
+    const chips = [...c.children].map((x) => x.getBoundingClientRect());
+    const cs = getComputedStyle(c);
+    return { left: b.left, right: b.right, gutter: parseFloat(cs.paddingLeft), mask: cs.maskImage || cs.webkitMaskImage, scrolls: c.scrollWidth > c.clientWidth, first: chips[0].left, last: chips.at(-1).right };
+  }, end);
+
+  const rest = await row(false);
+  assert(rest.gutter >= 16, 'the row is padded by the gutter: ' + rest.gutter);
+  assert(rest.mask.includes('linear-gradient') && rest.mask.includes(rest.gutter + 'px'), 'the row fades over the gutter: ' + rest.mask);
+  assert(rest.scrolls, 'the three chips are wider than the screen');
+  assert(rest.first >= rest.left + rest.gutter - 0.5, `at rest the sort chip starts after the fade: ${rest.first}`);
+  assert(rest.last > rest.right - rest.gutter, `at rest the Genre chip runs into the fade: ${rest.last}`);
+
+  const end = await row(true);
+  assert(end.last <= end.right - end.gutter + 0.5, `at the row's end the Genre chip is clear of the fade: ${end.last} of ${end.right}`);
 });

@@ -348,6 +348,9 @@ is not wired on the web): a click of any length stays a click.
   first page waits ≤ 1 s for the activity feed's first answer, so downloading titles are in
   the first paint (no grid-wide shift when the pending tile lands).
 - Library / Chart / Search empty and error states sit in the page flow, below the chips.
+- The Library's chip row has no edge fade: the phone masks `.lib .chips` over its gutter
+  because the row scrolls there; `styles/browse.css` resets the mask (the row fits a wide
+  window, and the fade would dim a focus ring that reaches into the gutter).
 - A Library tile's caption follows the sort, as on the phone (shared
   `phone/src/lib/sortsub.js`): the runtime under Runtime, "year · ★ rating" under Rating,
   the year otherwise. `e2e/scenarios/8b-web-sort-caption.test.mjs`.

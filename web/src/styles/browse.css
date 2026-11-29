@@ -15,6 +15,11 @@
   padding-bottom: var(--s-8);
 }
 
+/* The phone fades its sort / filter row over the gutter because the row
+   scrolls there. Here it fits the window, and the fade would dim a focus
+   ring that reaches into the gutter. */
+.wapp .lib .chips { -webkit-mask-image: none; mask-image: none; }
+
 /* Grid captions get two lines (A-12): one line cut "The Shawshank
    Redemption" and made the three Lord of the Rings films the same "The Lord
    of the Rings: The…". The year follows the title directly; the grid's rows

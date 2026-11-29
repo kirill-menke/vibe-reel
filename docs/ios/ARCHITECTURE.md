@@ -406,6 +406,14 @@ semantics:
   added to `LIST_FIELDS`: Jellyfin always returns `RunTimeTicks` and `CommunityRating`.
   `test/phone/sortsub.test.js`, `e2e/scenarios/5h-phone-sort-caption.test.mjs` (also that
   both captions fit their line at +24 % text on a 375 pt screen).
+- The Movies / Shows chip row (`.lib .chips`, `styles/library.css`) scrolls sideways when
+  its three chips are wider than the screen (Movies at 393 pt: 422 of 393), and fades over
+  the gutter at both edges with a static `mask-image`, so a chip that runs off the screen
+  reads as a row that scrolls and not as a cut pill (docs/ios/polish/library-search.md
+  LIB-05, built without its scroll listener: nothing runs on an idle screen). The row's side
+  padding is the gutter, so the first chip at rest and the last one at the row's end are
+  clear of the fade. The web resets it (`web/src/styles/browse.css`): the row fits there.
+  `e2e/scenarios/52-phone-library.test.mjs`.
 - A show page's action row has "Restart E3" on the phone while the episode Resume would
   continue is in progress (`nextResume`; the phone branch of `screens/SeriesDetail.svelte`
   `actions`, between the watched action and Download): a tap plays that episode from 0
