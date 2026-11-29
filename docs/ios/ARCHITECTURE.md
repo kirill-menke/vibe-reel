@@ -92,7 +92,11 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   Settings; Settings itself has no My library row), shown only once `/api/me` answered with the
   summary as its sub line, and LookupDetail's "Quota full (10/10 movies)" button. The screen:
   a bar per kind ("3 of 10", "· full") or "Admin · No limit", then the user's titles (status
-  live from the activity feed), tap = `lookupOpener`, trash = `askDelete` (action sheet:
+  live from the activity feed; a title in the library that the signed-in user has watched reads
+  "In your library · Watched", a show only with no episode left: their own play state from
+  Chart's `libIndex(kind, true)`, one light `/Items` list per kind that has such a title, read
+  each time the page comes to the top; a failed read leaves the plain line), tap =
+  `lookupOpener`, trash = `askDelete` (action sheet:
   Delete / Keep) → the title **and its files** leave the server. One `/api/me` 2 s after boot
   (`meAtBoot`), so the tiles' quick "+" at the quota toasts without a request; the screen asks
   again when it comes to the top (10 s) and when a title's download leaves the feed. Against a
@@ -492,7 +496,8 @@ scroll ~1 % dropped frames, no leaks over repeated tab/detail cycles. Rules that
   `lib/playclose.svelte.js`). Listeners mark themselves stale and refresh when showing (Detail's
   pattern); Library adds a 5-min re-read on return for what freshness can't see (an older title
   un-watched elsewhere, Home's own mark-watched, new artwork). Chart's `libIndex()` is tied to the
-  close count, returns the same object when nothing visible changed, and folds names lazily once.
+  close count (My library passes `fresh` and re-reads it on every showing), returns the same
+  object when nothing visible changed, and folds names lazily once.
 - **Mounting** — Library mounts 12 tiles, then time-budgeted slices (8 ms target, 6–42 tiles);
   the activity merge rebuilds its id/name lookups only when `items` changes and a hidden grid
   catches up when shown. `restore.svelte.js` reads `scrollTop` 150 ms after scrolling rests (or on

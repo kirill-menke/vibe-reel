@@ -16,7 +16,8 @@
    * watched?" for up to 250 titles at once; one light list query per kind
    * answers all of them (no images/MediaSources; ~1 KB per title). Kept 2 min,
    * and only for the play session it was read in: a player close (R.playerClosed
-   * — not a trailer's) makes the next call re-read it.
+   * — not a trailer's) makes the next call re-read it. `fresh` re-reads it now
+   * (My library: a watched toggle on the page it pushed must show on the way back).
    *
    * An index is { byId: Map(pid → item), sig, names() }. A re-read that comes
    * back with nothing a tile shows changed resolves to the SAME object as
@@ -28,11 +29,11 @@
   /** @type {Record<string, VR.LibIndex>} */
   const lastIdx = {}; // type -> the last index built
 
-  /** @param {string} type 'tv' | 'movie' @returns {Promise<VR.LibIndex>} */
-  export function libIndex(type) {
+  /** @param {string} type 'tv' | 'movie' @param {boolean} [fresh] @returns {Promise<VR.LibIndex>} */
+  export function libIndex(type, fresh = false) {
     const closed = untrack(() => R.playerClosed);
     const e = idx[type];
-    if (e && e.closed === closed && Date.now() - e.at < IDX_TTL) return e.p;
+    if (!fresh && e && e.closed === closed && Date.now() - e.at < IDX_TTL) return e.p;
     const tv = type === 'tv';
     const p = /** @type {Promise<Jf.QueryResult>} */ (api(
       itemsPath({

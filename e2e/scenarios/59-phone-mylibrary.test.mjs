@@ -6,13 +6,15 @@
  * (poster, title, status — live from the activity feed) each with a trash
  * button. Trash asks in the iOS action sheet (focus on Keep); Keep sends
  * nothing; Delete sends exactly one DELETE /api/library/{type}/{id}
- * ?delete_files=true, the row goes, the slot is free at once. An admin sees
- * "Admin · No limit" and the titles he added; an old reel-api (404 on
- * /api/me) shows no row anywhere.
+ * ?delete_files=true, the row goes, the slot is free at once. A title in the
+ * library that the signed-in user has watched reads "In your library ·
+ * Watched" (a show: every episode), also on the way back from its page once
+ * it was marked there. An admin sees "Admin · No limit" and the titles he
+ * added; an old reel-api (404 on /api/me) shows no row anywhere.
  *
  * Users: nicole (normal), kirill (admin) — e2e/README.md "Ownership and quotas". */
 import { test, assert } from '../lib/runner.mjs';
-import { addPending, movie } from '../lib/world.mjs';
+import { addPending, movie, series, ep, setPlayed } from '../lib/world.mjs';
 import { bootPhone, topHas, tapIn, sheetUp, topRoute } from '../lib/phone.mjs';
 import { until } from '../lib/player.mjs';
 
@@ -225,6 +227,56 @@ test('phone my library: tapping a title opens its page (the in-library film’s 
   const key = await topHas(page, '.detail__title');
   assert.match(key, /^detail-/);
   assert.equal(await page.eval(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.detail__title').textContent.trim()), 'The Silent Harbor');
+});
+
+test('phone my library: a watched title reads "In your library · Watched" — her own state, a show only with every episode; marked on its page, it says so on the way back', { app: 'phone', fast: false, allowErrors: [NO_PIC], timeout: 90000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const harbor = movie(w, 'The Silent Harbor');
+  const seen = movie(w, 0) === harbor ? movie(w, 1) : movie(w, 0);
+  const done = series(w, 'Paper Kingdom');
+  const begun = series(w, 'Electric Orchard');
+  w.ml.own('movie', harbor.ProviderIds.Tmdb, 'nicole', { at: '2026-10-04T10:00:00Z' });
+  w.ml.own('movie', seen.ProviderIds.Tmdb, 'nicole', { at: '2026-10-03T10:00:00Z' });
+  w.ml.own('tv', done.ProviderIds.Tvdb, 'nicole', { at: '2026-10-02T10:00:00Z' });
+  w.ml.own('tv', begun.ProviderIds.Tvdb, 'nicole', { at: '2026-10-01T10:00:00Z' });
+  w.ml.own('movie', '900006', 'nicole', { at: '2026-09-30T10:00:00Z' }); // Secret Canyon, not in the library
+  setPlayed(w, 'nicole', seen);
+  setPlayed(w, 'alice', harbor); // somebody else's state is not hers
+  for (const sid of done.childIds) for (const eid of w.items.get(sid).childIds) setPlayed(w, 'nicole', w.items.get(eid));
+  setPlayed(w, 'nicole', ep(w, begun, 1, 1));
+  await bootPhone(t, { user: 'nicole' });
+  await until(() => meGets(srv).some((e) => e.status === 200), 'the boot-time /api/me', 10000);
+  await openMyLib(page);
+
+  const status = (key) => page.eval((key) => document.querySelector(`.mylib__item[data-key="${key}"] .mylib__status`)?.textContent.trim(), key);
+  const statusIs = (key, want) => page.waitFor((key, want) => {
+    const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+    return top?.querySelector(`.mylib__item[data-key="${key}"] .mylib__status`)?.textContent.trim() === want;
+  }, { what: key + ' reads ' + want, timeout: 8000 }, key, want);
+
+  await t.step('watched by her: the movie and the show with no episode left; nothing else', async () => {
+    await statusIs('movie:' + seen.ProviderIds.Tmdb, 'In your library · Watched');
+    await statusIs('tv:' + done.ProviderIds.Tvdb, 'In your library · Watched');
+    assert.equal(await status('movie:' + harbor.ProviderIds.Tmdb), 'In your library', 'watched by alice only');
+    assert.equal(await status('tv:' + begun.ProviderIds.Tvdb), 'In your library', 'a show with episodes left');
+    assert.equal(await status('movie:900006'), 'Waiting for a release');
+    const row = await page.eval((key) => {
+      const r = document.querySelector(`.mylib__item[data-key="${key}"]`);
+      const s = r.querySelector('.mylib__status');
+      return { fits: s.scrollWidth <= s.clientWidth, ok: s.classList.contains('is-in'), del: r.querySelector('.mylib__del').getBoundingClientRect().right <= innerWidth };
+    }, 'tv:' + done.ProviderIds.Tvdb);
+    assert.deepEqual(row, { fits: true, ok: true, del: true }, 'the longer line fits the row beside the trash button');
+  });
+
+  await t.step('marked as watched on its page: the row says so on the way back', async () => {
+    await tapIn(page, '.mylib__item button.row', /^The Silent Harbor/);
+    await topHas(page, '.detail__title');
+    await tapIn(page, 'button.action', /^Mark as watched$/);
+    await until(() => srv.events.some((e) => e.kind === 'played' && e.itemId === harbor.Id), 'the server marks it played', 8000);
+    await tapIn(page, '.iconbtn', /^Back/);
+    await statusIs('movie:' + harbor.ProviderIds.Tmdb, 'In your library · Watched');
+  });
 });
 
 test('phone my library: kirill (admin) — "Admin · no limit", "Titles you added" (his only), his delete works', { app: 'phone', fast: false, timeout: 90000 }, async (t) => {

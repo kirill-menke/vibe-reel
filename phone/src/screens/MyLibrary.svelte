@@ -13,6 +13,12 @@
    * button asks in an action sheet, then deletes the title *with its files*
    * from the server (askDelete → deleteTitle). Its slot is free at once.
    *
+   * A title in the library that the signed-in user has watched says so
+   * ("In your library · Watched"): at the quota, that is the one to make room
+   * with. Their own Jellyfin play state, from Chart's library index (one light
+   * /Items list per kind that has such a title), read again each time the page
+   * comes to the top; while it loads or when it fails the line stays plain.
+   *
    * Asked again whenever the page comes to the top (maxAge 10 s), and when a
    * title's download leaves the feed while the page is up (it landed, or
    * failed: the snapshot's status is stale then). An old reel-api (404) has no
@@ -29,6 +35,7 @@
   import StateMessage from '../components/StateMessage.svelte';
   import { scrollPast } from '../lib/gestures.js';
   import { askDelete } from '../lib/mylib.js';
+  import { libIndex } from './Chart.svelte';
   import { S, openSearch } from '$lib/nav.svelte.js';
   import { ME, refreshMe, deleting, titleKey, titleStatus } from '$lib/me.svelte.js';
   import { lookupOpener, lookupGroup } from '$lib/lookup.svelte.js';
@@ -56,6 +63,25 @@
     flying = now;
     if (left && active) refreshMe();
   });
+
+  /* the library index of each kind that has a title in the library, for "Watched" */
+  /** @type {Partial<Record<Reel.MediaType, VR.LibIndex>>} */
+  let lib = $state.raw({});
+  const inKinds = $derived([...new Set(titles.filter((t) => t.status === 'in_library').map((t) => t.type))].sort().join());
+  $effect(() => {
+    if (!active || !inKinds) return;
+    for (const k of /** @type {Reel.MediaType[]} */ (inKinds.split(','))) {
+      libIndex(k, true)
+        .then((m) => lib[k] !== m && (lib = { ...lib, [k]: m }))
+        .catch(() => {});
+    }
+  });
+  /* the signed-in user has watched it: a movie played, a show with no episode left */
+  /** @param {Reel.OwnedTitle} t */
+  function watched(t) {
+    const ud = lib[t.type]?.byId.get(String(t.id))?.UserData;
+    return !!ud?.Played && !ud.UnplayedItemCount;
+  }
 
   /** @type {[Reel.MediaType, string][]} */
   const KINDS = [
@@ -111,10 +137,12 @@
       <List group label={me.admin ? 'Titles you added' : 'Your titles'} foot={__WEB__ ? 'Click a title to open it. Deleting removes it and its files from the server, for everyone.' : 'Tap a title to open it. Deleting removes it and its files from the server, for everyone.'}>
         {#each titles as t (titleKey(t))}
           {@const busy = !!deleting[titleKey(t)]}
+          {@const g = live.get(titleKey(t))}
+          {@const isIn = t.status === 'in_library' && !g}
           <div class="mylib__item {busy ? 'is-deleting' : ''}" data-key={titleKey(t)}>
             <Row title={t.title} sub={kindLine(t)} onclick={() => open(t)}>
               {#snippet lead()}<Art class="dl__art" src={posterThumb(t.poster)} label={t.title} labelSm />{/snippet}
-              <span class="row__sub mylib__status {t.status === 'in_library' && !live.get(titleKey(t)) ? 'is-in' : ''}">{titleStatus(t, live.get(titleKey(t)))}</span>
+              <span class="row__sub mylib__status {isIn ? 'is-in' : ''}">{titleStatus(t, g)}{isIn && !busy && watched(t) ? ' · Watched' : ''}</span>
             </Row>
             <button type="button" class="iconbtn iconbtn--plain mylib__del" aria-label={'Delete ' + t.title} disabled={busy} onclick={() => askDelete(t)}>
               <Icon name="trash" />
