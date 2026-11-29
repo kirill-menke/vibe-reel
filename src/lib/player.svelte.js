@@ -186,6 +186,14 @@ let advancing = false;  // playNext() is tearing down one episode and starting t
  * app being parked) checks it and gives up instead of starting playback over
  * the page the user already went back to. */
 let playGen = 0;
+/* Web: the last play()'s PlaybackInfo round trip, settled once the player is
+ * up or the start has failed or was dropped (web/src/lib/tileplay.js keeps a
+ * poster's Play button busy until then). */
+/** @type {Promise<void> | null} */
+let startAsked = null;
+export function startSettled() {
+  return startAsked;
+}
 /** @type {ReturnType<typeof setTimeout> | null} */
 let seekClearT = null;
 /* Transport bookkeeping for the error card's Retry: what was last started
@@ -349,7 +357,7 @@ export function play(id, resumeSec) {
   } else {
     body.StartTimeTicks = Math.floor((resumeSec || 0) * TICKS);
   }
-  /** @type {Promise<Jf.PlaybackInfoResponse>} */ (api('/Items/' + id + '/PlaybackInfo', { method: 'POST', body }))   // UserId rides in the body (the query form is deprecated)
+  const asked = /** @type {Promise<Jf.PlaybackInfoResponse>} */ (api('/Items/' + id + '/PlaybackInfo', { method: 'POST', body }))   // UserId rides in the body (the query form is deprecated)
     .then((/** @type {Jf.PlaybackInfoResponse} */ info) => {
       if (gen !== playGen || epoch !== S.epoch) return;   // the player was closed / the page left meanwhile
       const src = (info.MediaSources || [])[0];
@@ -435,6 +443,7 @@ export function play(id, resumeSec) {
     .catch((e) => {
       if (gen === playGen && epoch === S.epoch) failStart('Couldn’t start playback', errText(e));
     });
+  if (__PHONE__ && __WEB__) startAsked = asked;
 }
 
 /* A start that fails before any video exists. From a detail page that is a

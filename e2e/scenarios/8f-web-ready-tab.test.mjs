@@ -61,6 +61,29 @@ test('web ready tab: a download that lands while the tab is in the background re
   assert.equal(await title(page), 'Movies · VibeReel');
 });
 
+test('web ready tab: a tab that loads in the background also says Ready when a download lands', { app: 'web', timeout: 120000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const grab = w.ml.activity.find((a) => a.id === 'q-movie-900001');
+  assert(grab && grab.status === 'downloading', 'the seed has a movie downloading');
+
+  await bootWeb(t, { path: '/movies' });
+  await waitRoute(page, 'movies', { path: '/movies' });
+  await page.waitFor(() => Object.values(JSON.parse(localStorage.getItem('reel.landedFeed') || '{}')).some((f) => f?.snap && Object.keys(f.snap).length), { what: 'the landed baseline', timeout: 10000 });
+
+  // the page starts over while nobody looks at it, as a tab opened in the background does
+  await hide(page, true);
+  await sleep(1500); // a request sent while the tab was still in view has been answered
+  const n0 = activityGets(srv);
+  await page.reload();
+  await until(() => activityGets(srv) > n0, 'an activity request from the tab that loaded hidden', 20000);
+
+  landImport(w, grab);
+  await page.waitFor(() => document.title.startsWith('Ready: '), { what: 'the tab says Ready', timeout: 90000 });
+  assert.equal(await title(page), 'Ready: ' + grab.title + ' · VibeReel');
+  await hide(page, false);
+});
+
 test('web ready tab: a title added just before the tab is left, its download not in the feed yet, still renames the tab when it lands', { app: 'web', timeout: 300000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;

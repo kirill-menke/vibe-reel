@@ -37,8 +37,9 @@
   /* ------------------------------------------------------------ polling ---- */
   /* activity (download badges) and the bell's feed: only while the tab is
    * visible and browsing — never under the player or Login (as on the TV).
-   * In a background tab the activity timer stays up and asks, at its slow
-   * rate, only while a download is in flight or a title was just asked for
+   * In a background tab the activity timer is up as well (also in a tab
+   * opened there, or once its player has closed) and asks, at its slow rate,
+   * only while a download is in flight or a title was just asked for
    * (tick() in $lib/activity.svelte.js), so the tab's title can say when the
    * title is ready (lib/urlsync.svelte.js). */
   let visible = $state(document.visibilityState !== 'hidden');
@@ -58,7 +59,8 @@
       startActivity();
       startNews();
     } else {
-      if (!background) stopActivity();
+      if (background) startActivity(); // already up when the tab was left while browsing
+      else stopActivity();
       stopNews();
     }
   });

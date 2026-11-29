@@ -59,6 +59,12 @@ function playButton(page, name, { timeout = 3000 } = {}) {
   }, { what: 'the Play button of ' + name, timeout, interval: 80 }, name).catch(() => null);
 }
 
+/* the button named `label` shows its spinner in place of the triangle */
+const busy = (page, label, why) => page.waitFor((label) => {
+  const x = [...document.querySelectorAll('button[aria-label]')].find((e) => e.getAttribute('aria-label') === label && e.checkVisibility());
+  return !!x && getComputedStyle(x).opacity === '1' && getComputedStyle(x.querySelector('svg')).display === 'none' && getComputedStyle(x, '::after').animationName !== 'none';
+}, { what: 'the button busy while ' + why, timeout: 3000, interval: 50 }, label);
+
 /* keyboard focus on the tile called `name` in the rail called `rail`, then Shift+F10 */
 async function menuByKey(page, rail, name) {
   await page.waitFor((rail, name) => {
@@ -114,10 +120,7 @@ test('web home tile play: the Play button on a hovered Recently Added movie resu
   // the title's answer takes a while: the button shows that the click took
   srv.fault({ origin: 'jf', method: 'GET', path: new RegExp('^/Items/' + plain.Id + '$', 'i') }, { delay: 1500 }, 1);
   await page.click(b.x, b.y);
-  await page.waitFor((label) => {
-    const x = [...document.querySelectorAll('button[aria-label]')].find((e) => e.getAttribute('aria-label') === label && e.checkVisibility());
-    return !!x && getComputedStyle(x).opacity === '1' && getComputedStyle(x.querySelector('svg')).display === 'none' && getComputedStyle(x, '::after').animationName !== 'none';
-  }, { what: 'the button busy while the title loads', timeout: 3000, interval: 50 }, b.label);
+  await busy(page, b.label, 'the title loads');
   await playerUp(page);
   await until(() => starts(srv, plain.Id).length === 1, 'PlaybackInfo for the second movie', 8000);
   assert.equal(starts(srv, plain.Id)[0].body.StartTimeTicks, 0, 'from the beginning');
@@ -125,11 +128,24 @@ test('web home tile play: the Play button on a hovered Recently Added movie resu
   await playerGone(page);
   assert.equal((await webState(page)).path, '/');
 
+  // the title answers at once, the stream's own answer takes a while: still busy until the player is up, and a second click starts nothing more
+  await hoverTile(page, MOVIES, plain.Name);
+  b = await playButton(page, plain.Name);
+  assert(b, 'the button again');
+  srv.fault({ origin: 'jf', method: 'POST', path: new RegExp('^/Items/' + plain.Id + '/PlaybackInfo$', 'i') }, { delay: 1500 }, 1);
+  await page.click(b.x, b.y);
+  await busy(page, b.label, 'the stream is asked for');
+  await page.click(b.x, b.y);
+  await playerUp(page);
+  assert.equal(starts(srv, plain.Id).length, 2, 'one more start, not two');
+  await webKey(page, 'Escape');
+  await playerGone(page);
+
   // anywhere else on the poster: the title's page, as before
   const at = await hoverTile(page, MOVIES, plain.Name);
   await page.click(at.x, at.y);
   await waitRoute(page, 'detail', { h1: plain.Name });
-  assert.equal(starts(srv, plain.Id).length, 1, 'nothing started');
+  assert.equal(starts(srv, plain.Id).length, 2, 'nothing started');
   hold.remove();
 });
 

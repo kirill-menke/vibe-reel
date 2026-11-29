@@ -22,7 +22,7 @@
 import { api, errText, itemPath, nextUpPath } from '$lib/api.js';
 import { ticksToSec } from '$lib/format.js';
 import { S, openItem } from '$lib/nav.svelte.js';
-import { P, playItem, playEpisode } from '$lib/player.svelte.js';
+import { P, playItem, playEpisode, startSettled } from '$lib/player.svelte.js';
 import { toast } from '$lib/toast.svelte.js';
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.3v13.4a1 1 0 0 0 1.5.86l10.9-6.7a1 1 0 0 0 0-1.72L9 4.44a1 1 0 0 0-1.5.86z"></path></svg>';
@@ -74,7 +74,7 @@ export function tilePlay(root, selector, itemOf, gone, tab = false) {
         if (!ep) return openItem(item.Id, item.Type);
         P.detailItem = series;
         P.series = series;
-        await playEpisode(ep.Id, () => !off());
+        if (!(await playEpisode(ep.Id, () => !off()))) return;
       } else {
         /** @type {Jf.BaseItemDto} */
         const full = await api(itemPath(item.Id));
@@ -82,6 +82,8 @@ export function tilePlay(root, selector, itemOf, gone, tab = false) {
         const sec = ticksToSec(full.UserData?.PlaybackPositionTicks);
         playItem(full, sec > 30 && !full.UserData?.Played ? Math.floor(sec) : 0);
       }
+      // busy until the player is up: the stream's own answer can take as long
+      await startSettled();
     } catch (e) {
       if (!off()) toast('Couldn’t start “' + item.Name + '” — ' + errText(/** @type {VR.ApiError} */ (e)));
     } finally {

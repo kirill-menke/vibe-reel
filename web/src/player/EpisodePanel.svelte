@@ -35,8 +35,10 @@
   // the panel closes whenever another episode starts: what plays at mount is its subject
   const it = P.item;
   const season = it?.ParentIndexNumber;
-  /** the season that plays: asked by its id, else by its number @type {{ key: string, id?: string, title: string }} */
+  /** the season that plays: asked by its id, else by its number; titled from its number until the seasons say its name
+   * @type {{ key: string, id?: string, title: string }} */
   const own = { key: it?.SeasonId || 'own', id: it?.SeasonId || undefined, title: season == null ? 'Episodes' : season === 0 ? 'Specials' : 'Season ' + season };
+  let ownTitle = $state(own.title);
   const isOwn = (/** @type {Jf.BaseItemDto} */ s) => (it?.SeasonId ? s.Id === it.SeasonId : s.IndexNumber === season);
 
   if (it?.Id && keptFor !== it.Id) {
@@ -54,7 +56,11 @@
   let note = $state('');
   /** the seasons to switch between: null for a show with one, and until they are known */
   let seasons = $state.raw(/** @type {Jf.BaseItemDto[] | null} */ (null));
-  const offer = (/** @type {Jf.BaseItemDto[]} */ got) => (seasons = got.length > 1 && got.some(isOwn) ? got : null);
+  const offer = (/** @type {Jf.BaseItemDto[]} */ got) => {
+    ownTitle = got.find(isOwn)?.Name || own.title;
+    seasons = got.length > 1 && got.some(isOwn) ? got : null;
+  };
+  const title = $derived(shown === own ? ownTitle : shown.title);
   let picking = $state(false);
 
   /** @param {typeof own} s */
@@ -126,8 +132,8 @@
   <div class="panel__head">
     <h2 class="panel__title">
       {#if seasons}
-        <button class="wepanel__season" type="button" aria-expanded={picking} bind:this={seasonBtn} onclick={toggleSeasons}>{shown.title}<Icon name="chevron-down" /></button>
-      {:else}{shown.title}{/if}
+        <button class="wepanel__season" type="button" aria-expanded={picking} bind:this={seasonBtn} onclick={toggleSeasons}>{title}<Icon name="chevron-down" /></button>
+      {:else}{title}{/if}
     </h2>
     <button class="closebtn" type="button" aria-label="Close" onclick={onclose}><Icon name="x" /></button>
   </div>
@@ -139,7 +145,7 @@
           <button class="option {on ? 'option--selected' : ''}" type="button" role="radio" aria-checked={on} onclick={() => pickSeason(s)} data-component="SeasonOption">
             <Icon name="check" class="option__check {on ? '' : 'option__check--off'}" />
             <span class="option__main">
-              <span class="option__title">{isOwn(s) ? own.title : s.Name || 'Season ' + s.IndexNumber}</span>
+              <span class="option__title">{s.Name || 'Season ' + s.IndexNumber}</span>
               {#if isOwn(s)}<span class="option__sub">Now playing</span>{/if}
             </span>
           </button>

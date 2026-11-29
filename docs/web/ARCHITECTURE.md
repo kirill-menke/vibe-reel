@@ -133,9 +133,13 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   `noteReady()` / `readyTitle()`), unless the player or Login is up: while the tab is in
   the background, until it is looked at (`visibilitychange` to visible) or the bell is
   opened. An entry that landed in a visible tab, or one loaded from storage at boot,
-  never renames it; the bell's badge carries those. For a landing to be noticed in the
-  background, `App.svelte` leaves the activity timer running while the tab is hidden
-  (stopped only under the player or Login), and `tick()` in `src/lib/activity.svelte.js`
+  never renames it; the bell's badge carries those. A show's unseen entry that gains a
+  further episode while the tab is hidden renames it too (`noteReady()` keeps each unseen
+  key with its count of episodes). For a landing to be noticed in the
+  background, `App.svelte` keeps the activity timer up while the tab is hidden and no
+  player or Login is over it, and starts it there for a tab that loaded in the background
+  or whose player closed while hidden (one request at that start); `tick()` in
+  `src/lib/activity.svelte.js`
   (`__WEB__` branches) decides: a hidden tab polls every 30 s while a grab is in the feed,
   and for 10 min (`ASKED_FOR`) after the user asked for a title (`boostActivity()`: an
   Add, a Get, a cancel), whose grab may not be in the feed yet when the tab is left; the
@@ -202,7 +206,8 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   - Episodes (`player/EpisodePanel.svelte`, web only): while a library episode plays
     (not a trailer, not a title watched while it downloads) the bar has an Episodes
     button before Next episode; it or E opens `P.panel = 'episodes'`, a popover in the
-    Chapters panel's shell headed "Season N". It lists the playing episode's season from
+    Chapters panel's shell headed "Season N" (the season's own name from Jellyfin once
+    the seasons below have answered). It lists the playing episode's season from
     `/Shows/{id}/Episodes?SeasonId=…&IsMissing=false` (every row has a file), kept while
     that episode plays: number · title, runtime, "Now playing" or "Watched". Text only:
     stills and synopses spoil. The list arrives after the panel took focus, so the panel
@@ -333,10 +338,11 @@ is not wired on the web): a click of any length stays a click.
   rail's name and the cell's place after the pending tiles; Home and Search check it
   against the tile's name. It calls `relabel()`
   when its items change, so a button that exists says what a click does now. While the
-  title (for a show: the series and its next episode) loads, a wait longer than 300 ms
-  sets `data-starting` on the screen and the shown button turns into a spinner; it ends
-  when that load has answered, before PlaybackInfo, so the wait for PlaybackInfo itself
-  shows nothing. `exitPlayer()` returns to the screen under the player, where
+  title (for a show: the series and its next episode) loads, and then while PlaybackInfo
+  is out (`startSettled()` in `src/lib/player.svelte.js`, the web build's handle on the
+  last `play()`), a wait longer than 300 ms sets `data-starting` on the screen and the
+  shown button turns into a spinner; a second click in that time does nothing. It ends
+  when the player is up or the start failed. `exitPlayer()` returns to the screen under the player, where
   it was, when that is a Library root or the Search root (its `__PHONE__ && __WEB__`
   branch), and to Home through `returnHome()` when it is Home, instead of opening the
   title's page.

@@ -263,16 +263,17 @@ function onPop(e) {
  * the tab says so in place of the page's name, for whoever waits in another
  * tab. Words, not a bare count. It lasts until the tab is looked at (or the
  * bell is opened); from then on the bell's badge carries it. An entry that
- * landed in a visible tab, or one already there at boot, never renames it. */
+ * landed in a visible tab, or one already there at boot, never renames it;
+ * a show's unseen entry that gains a further episode in the background does. */
 /** @type {Set<string>} keys of the entries recorded while the document was hidden */
 const away = new Set();
-/** @type {Set<string> | null} the unseen keys at the last look (null: before the first) */
+/** @type {Map<string, number> | null} the unseen keys at the last look, each with its count of episodes (null: before the first) */
 let known = null;
 
-/** @param {Pick<VR.LandedEntry, 'key' | 'seen'>[]} items @param {boolean} hidden the document, now */
+/** @param {Pick<VR.LandedEntry, 'key' | 'seen' | 'eps'>[]} items @param {boolean} hidden the document, now */
 export function noteReady(items, hidden) {
-  const now = new Set(items.filter((e) => !e.seen).map((e) => e.key));
-  if (known && hidden) for (const k of now) if (!known.has(k)) away.add(k);
+  const now = new Map(items.filter((e) => !e.seen).map((e) => [e.key, e.eps.length]));
+  if (known && hidden) for (const [k, n] of now) if (known.get(k) !== n) away.add(k);
   known = now;
 }
 

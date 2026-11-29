@@ -235,6 +235,31 @@ describe('web player: the Episodes popover', () => {
     expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
   });
 
+  it('seasons the server names itself: the playing one carries that name in the heading and the list, as the others do', async () => {
+    const net = await load();
+    const named = SEASONS.map((s, i) => ({ ...s, Name: ['Staffel 1', 'Staffel 2', 'Staffel 3'][i] }));
+    net.on('GET', '/Shows/show1/Seasons', { Items: named, TotalRecordCount: 3 });
+    net.on('GET', '/Shows/show1/Episodes', { Items: SEASON, TotalRecordCount: 4 });
+    const { target } = open(SEASON[1]);
+    await settle();
+    const sw = switchOf(target);
+    expect(sw?.textContent).toBe('Staffel 2');
+    sw?.click();
+    m.svelte.flushSync();
+    expect(seasonRows(target)).toEqual([
+      { title: 'Staffel 1', sub: '', checked: false },
+      { title: 'Staffel 2', sub: 'Now playing', checked: true },
+      { title: 'Staffel 3', sub: '', checked: false }
+    ]);
+    // a show of one season has no switch, and its heading the name too
+    net.on('GET', '/Shows/show2/Seasons', { Items: [{ ...SEASONS[1], Name: 'Buch Zwei', SeriesId: 'show2' }], TotalRecordCount: 1 });
+    net.on('GET', '/Shows/show2/Episodes', { Items: SEASON, TotalRecordCount: 4 });
+    const b = open(ep(1, 'Elsewhere', { Id: 'x1', SeriesId: 'show2' }));
+    await settle();
+    expect(switchOf(b.target)).toBeNull();
+    expect(b.target.querySelector('.panel__title')?.textContent).toBe('Buch Zwei');
+  });
+
   it('a season picked there is asked for and listed under its name; its row goes to the player; back on the playing season nothing is asked again', async () => {
     const net = await load();
     threeSeasons(net);

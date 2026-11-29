@@ -35,7 +35,7 @@ describe('chart URLs', () => {
 });
 
 describe('the ready title', () => {
-  const e = (/** @type {string} */ title, seen = false) => ({ key: 'movie:' + title, title, seen });
+  const e = (/** @type {string} */ title, seen = false, /** @type {string[]} */ eps = []) => ({ key: 'movie:' + title, title, seen, eps });
 
   beforeEach(() => {
     readyShown();
@@ -75,6 +75,19 @@ describe('the ready title', () => {
     items[0].seen = true;
     noteReady(items, true);
     expect(readyTitle(items)).toBe('');
+  });
+
+  it('a further episode that lands hidden for a show still unseen in the bell renames the tab; the same entry again does not', () => {
+    const first = [e('Northern Line', false, ['1x3'])];
+    noteReady(first, false);
+    noteReady(first, true);
+    expect(readyTitle(first)).toBe('');
+    const more = [e('Northern Line', false, ['1x3', '1x4'])];
+    noteReady(more, true);
+    expect(readyTitle(more)).toBe('Ready: Northern Line · VibeReel');
+    readyShown();
+    noteReady(more, true);
+    expect(readyTitle(more)).toBe('');
   });
 
   it('entries already there at the first look never rename the tab', async () => {
