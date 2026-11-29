@@ -63,6 +63,16 @@ describe('airedMissing', () => {
     expect(miss([ep(1, 9, '2020-01-01'), ep(2, 6, '2026-11-20'), ep(0, 4, '2026-11-20'), ep(2, 7, '2026-11-20', true), ep(2, 8, null), ep(2, 9, 'soon'), ep(2, null, '2026-11-20')])).toBe(false);
   });
 
+  it('takes a gap inside the library’s last season for an older gap: the last episode with a file bounds the library, not the count', () => {
+    // season 2 holds E1 and E4 (count 2); E2 and E3 aired and never arrived
+    const gap = [ep(2, 1, '2026-10-01', true), ep(2, 2, '2026-10-08'), ep(2, 3, '2026-10-15'), ep(2, 4, '2026-10-22', true), ep(2, 5, '2026-12-04')];
+    expect(airedMissing(gap, TODAY, 2, 2)).toBe(false);
+    // E5 aired after the last held one: that is the viewer's next
+    expect(airedMissing([...gap.slice(0, 4), ep(2, 5, '2026-11-20')], TODAY, 2, 2)).toBe(true);
+    // a file in a season the library does not list yet moves the bound there
+    expect(airedMissing([ep(2, 7, '2026-11-01'), ep(3, 1, '2026-11-20', true), ep(3, 2, '2026-12-04')], TODAY, 2, 6)).toBe(false);
+  });
+
   it('has nothing to say without metadata', () => {
     expect(miss(null)).toBe(false);
     expect(miss([])).toBe(false);

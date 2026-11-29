@@ -284,13 +284,23 @@ export function nextAiring(episodes, today) {
 }
 
 /* Whether Sonarr lists an episode that aired before `today`, has no file and
- * comes after what the library holds: one in a season past `season` (the
- * library's highest), or numbered past `count` (the episodes the library has
- * of that season) in it. Such an episode is what the viewer waits for next,
- * not the one nextAiring() names. Older gaps and specials do not count. */
+ * comes after what the library holds. The library's last episode is the later
+ * of two: the last one Sonarr has a file for, and `count` (the episodes the
+ * library has of `season`, its highest) taken as an episode number. The count
+ * alone falls short when that season has a gap (E1 and E4 held: 2), and the
+ * gap's episode would then pass for the one after the library for good. Such
+ * an episode is what the viewer waits for next, not the one nextAiring()
+ * names. Older gaps and specials do not count. */
 /** @param {Reel.EpisodeMetadata[] | null | undefined} episodes @param {string} today 'YYYY-MM-DD' @param {number} season @param {number} count @returns {boolean} */
 export function airedMissing(episodes, today, season, count) {
-  return (episodes || []).some(({ season: s, episode: n, air_date: d, has_file }) =>
+  const list = episodes || [];
+  for (const { season: s, episode: n, has_file } of list) {
+    if (has_file && s != null && n != null && (s > season || (s === season && n > count))) {
+      season = s;
+      count = n;
+    }
+  }
+  return list.some(({ season: s, episode: n, air_date: d, has_file }) =>
     s != null && s >= 1 && n != null && !has_file && !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today && (s > season || (s === season && n > count)));
 }
 

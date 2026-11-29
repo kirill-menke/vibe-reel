@@ -74,9 +74,12 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   `Status === 'Continuing'` so nothing moves later): empty until a fully watched show with no
   download pending shows the clock badge "Next episode airs 3 Dec 2026" there ("… airs today";
   `airsNext`, `airDay()`), on both clients. The line also stays empty while Sonarr lists an
-  episode that aired, has no file and comes after the library's last season and its episode
-  count (`airedMissing()`): between an episode airing and its download starting, that one is
-  the viewer's next, not the dated one after it. With nothing left to play the page opens on
+  episode that aired, has no file and comes after the library's last episode
+  (`airedMissing()`): between an episode airing and its download starting, that one is
+  the viewer's next, not the dated one after it. The library's last episode is the later of
+  the last one Sonarr has a file for and the last season's episode count taken as a number
+  (the count alone falls short when that season has a gap, and the gap would keep the line
+  empty for good). With nothing left to play the page opens on
   Season 1, and the caught-up viewer reads the date without picking the last season; the meta
   line has no room for it at 393 pt. When the episode the gold
   button starts is already watched (every episode is), it reads "Play again S1 · E1" on both

@@ -388,7 +388,8 @@
   const seriesWatched = $derived(seriesUd ? !!seriesUd.Played : sPlayed);
   /* a caught-up viewer of a running show reads above the title when the next
    * episode airs. Not while one is downloading, nor while one that aired has
-   * no file yet (after the library's last season and its episode count):
+   * no file yet (after the library's last episode: the last one with a file,
+   * or the last season's episode count where that reaches further):
    * that one is their next, and the date would name the episode after it. */
   const airsNext = $derived.by(() => {
     if (!seriesWatched || !upcoming || pendEps.length) return '';
