@@ -88,3 +88,9 @@
   transition: opacity var(--dur-base) var(--ease-out);
 }
 .wapp:has(> .wnav--solid) .srch--on .search::before { opacity: 1; }
+/* On the glass the field's own fill (--surface-2) is the band's colour, so
+   the field would dissolve into it: one step lighter, with the glass
+   hairline while it has no focus ring. */
+.wapp .srch--on .search__bg { transition: background-color var(--dur-base) var(--ease-out); }
+.wapp:has(> .wnav--solid) .srch--on .search__bg { background: var(--surface-3); }
+.wapp:has(> .wnav--solid) .srch--on .search__field:not(.search__field--focus) .search__bg { box-shadow: inset 0 0 0 1px var(--glass-line); }
