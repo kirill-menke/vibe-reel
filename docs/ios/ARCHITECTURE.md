@@ -125,8 +125,8 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   episode" stays the only control, and its group's footer says when Up Next asks. That is the
   whole footer: the mock's "Up Next counts down for 10 seconds before it plays."
   (screens/11-settings.html) is gone, the card shows its own countdown.
-- **Episodes in the player**: for an episode the player has an "Episodes" chip (portrait: in
-  the chip row before Lock; landscape: in the bottom row after Chapters) that opens the playing
+- **Episodes in the player**: for an episode the player has an "Episodes" chip (portrait:
+  last in the chip row; landscape: in the bottom row after Chapters) that opens the playing
   episode's season in ChapterPanel's shell (`player/EpisodePanel.svelte`, `P.panel ===
   'episodes'`): a bottom sheet in portrait, the narrow side panel in landscape. Rows are text
   only (number · title, runtime, "Now playing" / "Watched"): stills and synopses of unwatched
@@ -145,6 +145,9 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   A list that failed to load offers Retry. The lists are kept, by season, while the same
   episode plays. The web has its own panel (`web/src/player/EpisodePanel.svelte`); the two
   share no code. The chip's icon is drawn inline in Player.svelte: the design's set has none.
+- **Lock** is an icon button ("Lock controls") in the video's tools in both orientations
+  (portrait: `.pport__tools`, beside AirPlay). It was a sixth chip under the portrait video
+  and wrapped the chip row to three lines at 393 pt.
 - **Rotate hint**: the portrait player's card "Turn your iPhone for full screen" (SPEC.md line
   198 lists it as a fixed part of the portrait layout: a departure) shows until the open
   player has been in landscape once on this iPhone (`localStorage['reel.playerTurned']`, set

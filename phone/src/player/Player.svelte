@@ -1082,6 +1082,8 @@
         <button class="iconbtn pport__close" type="button" aria-label={P.trailer ? 'Close trailer' : 'Close player'} onclick={close}><Icon name="x" /></button>
         <div class="pport__tools vr-fadeable">
           {#if airplayOk && !((P.trailer || P.pending) && video?.disableRemotePlayback)}<button class="iconbtn" type="button" aria-label="AirPlay" onclick={airplay}><Icon name="airplay" /></button>{/if}
+          <!-- Lock sits where landscape has it: as a sixth chip it wrapped the row below to three lines -->
+          {#if !P.trailer}<button class="iconbtn" type="button" aria-label="Lock controls" onclick={lock}><Icon name="unlock" /></button>{/if}
         </div>
         <div class="pport__center vr-fadeable">
           <button class="pbtn" type="button" aria-label="Back {SEEK_STEP} seconds" onclick={() => seekBy(-SEEK_STEP)}><Icon name="back-10" /></button>
@@ -1197,7 +1199,6 @@
         {#if !P.pending}<button class="pchip" type="button" onclick={() => openTracks('quality')}><Icon name="settings" />Quality</button>{/if}
         {#if P.chapters.length && !P.trailer}<button class="pchip" type="button" onclick={openChapters}><Icon name="chapters" />Chapters</button>{/if}
         {#if canEps}<button class="pchip" type="button" onclick={openEpisodes}>{@render epsIcon()}Episodes</button>{/if}
-        {#if !P.trailer}<button class="pchip" type="button" onclick={lock}><Icon name="unlock" />Lock</button>{/if}
       </div>
       <!-- the "peek" layout: what this is about, clamped; a tap opens it all -->
       {#if item.Overview}

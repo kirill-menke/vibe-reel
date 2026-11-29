@@ -350,6 +350,25 @@ describe('phone player: the Episodes chip', () => {
     expect(rows(target).find((r) => r.current)?.title).toBe('2 · Hollow Signal');
   });
 
+  it('portrait: Lock is a 44 pt button in the video’s tools, as in landscape, and not a chip', async () => {
+    await load(true);
+    const { target } = play(SEASON[1], { chapters: [{ Name: 'One', StartPositionTicks: 0 }] });
+    expect([...target.querySelectorAll('.pport__chips .pchip')].map((b) => b.textContent?.trim())).toEqual(['Quality', 'Chapters', 'Episodes']);
+    const lock = /** @type {HTMLElement} */ (target.querySelector('.pport__tools button[aria-label="Lock controls"]'));
+    expect(lock.classList.contains('iconbtn')).toBe(true);   // .iconbtn is var(--tap) square
+    lock.click();
+    m.svelte.flushSync();
+    expect(target.querySelector('.vr-player--locked')).toBeTruthy();
+    expect(target.querySelector('.lockpill')?.getAttribute('aria-label')).toBe('Controls locked. Press and hold to unlock.');
+    expect(target.querySelector('.pport__tools button[aria-label="Lock controls"]')?.closest('.player__controls--hidden')).toBeTruthy();
+  });
+
+  it('a trailer has no Lock in portrait', async () => {
+    await load(true);
+    const { target } = play(SEASON[1], { trailer: true });
+    expect(target.querySelector('[aria-label="Lock controls"]')).toBeNull();
+  });
+
   it('landscape: the chip is in the bottom row left of the spacer; a tap opens the side panel', async () => {
     const net = await load(false);
     net.on('GET', '/Shows/show1/Episodes', { Items: SEASON, TotalRecordCount: 4 });
