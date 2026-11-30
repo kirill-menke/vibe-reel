@@ -441,11 +441,12 @@ is not wired on the web): a click of any length stays a click.
   arriving, or Enter on the query already shown, leave the scroll position alone.
   `e2e/scenarios/87-web-search.test.mjs` holds the positions, the focus and the scroll.
 
-## Home hero (`styles/home.css`, `lib/heromore.js`)
+## Home hero (`styles/home.css`, `lib/heromore.js`, `lib/cworder.js`)
 
 - One still title: Home.svelte's `slides` keeps only its head on the web (the first
-  Continue Watching item, else the first next episode, else a newly added unwatched
-  title), so there is no auto-advance, no drag, no dots and no Pause/Previous/Next.
+  Continue Watching item, a title in progress or a next episode, whichever was watched
+  last; else a newly added unwatched title), so there is no auto-advance, no drag, no dots
+  and no Pause/Previous/Next.
   Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
@@ -458,26 +459,38 @@ is not wired on the web): a click of any length stays a click.
   the hero's text; it dispatches `vr-heromenu` on the page, and a `__PHONE__ && __WEB__`
   effect in Home.svelte opens the `cw` menu for `slides[0]` without its "Go to show / movie"
   (`menuFor(…, hero)`: Details is the button beside the ⋯). After Remove from Continue
-  Watching the next title in progress is the hero (its cell shrinks out of the rail) and
+  Watching the rail's next title is the hero (its cell shrinks out of the rail) and
   focus lands on its ⋯. The phone's ways to that menu, its own ⋯ in the markup (a
   `!__WEB__` block the web build drops) and a hold on the hero's text (`heroPress`, a
   no-op action in the web build), are not on the web.
-- One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` puts the next
-  episodes of the other shows being watched (/Shows/NextUp) after the titles in progress
-  in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode
+- One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` merges the next
+  episodes of the other shows being watched (/Shows/NextUp) with the titles in progress
+  in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. The order is what
+  was watched last (`web/src/lib/cworder.js`, `byRecency`): a title in progress by its
+  `UserData.LastPlayedDate`, a next episode by the date its show had an episode played
+  last, from one more request in the web build only (`U.played`: played episodes,
+  DatePlayed descending, Limit 16; the next episode's own UserData carries no reliable
+  date). Both lists come newest first, so it is a stable merge; where either date is
+  missing (the request failed, a show not among the 16) the titles in progress go first.
+  `played` is reloaded with `resume` and `nextup` (load, the player closing, `c.played` in
+  onLibraryChange). A next episode
   has no progress bar, the caption "S1 · E4 · 45 min" and the same menu, whose "Remove from
   Continue Watching" hides it until the show's next episode is another one
   (`hideFromHome('nextup')`). The rail's captions keep the hero's long form ("1 h 4 min
   left", "S1 · E2 · 23 min left"; Home.svelte's `short` is `dur` in the web build), where
   the phone's narrower tiles take the compact "1h 4m left".
-- With nothing in progress the hero is the first next episode (slide kind `next`, made in
-  both bundles): /Shows/NextUp puts the show watched last first. Eyebrow
+- The hero is the rail's first title: a next episode when its show was watched after every
+  title in progress, or when nothing is in progress (slide kind `next`, made in both
+  bundles). Eyebrow
   "Next episode", the show's name, the episode's name, "S1 · E4 · 45 min" in the
   `.hero__progress` row without a bar, Play (the `cw` path: `playFromHome`), Details and
-  the ⋯ with the next episode's menu; Remove from Continue Watching or Mark as watched
-  hands the hero to the following next episode. A newly added title is the hero only when
-  there is neither a title in progress nor a next episode. The phone makes this slide too
-  and keeps its own Next Up rail.
+  the ⋯ with the next episode's menu. Remove from Continue Watching hands the hero to the
+  rail's following title. Mark as watched refreshes `played` (onLibraryChange), so that show
+  becomes the one watched last: its following episode, when it has one, is the hero, else
+  the rail's following title. Marking a title in progress that is an episode watched does
+  the same: its show's next episode moves to the head. A newly added title is the hero only when
+  there is neither a title in progress nor a next episode. The phone makes this slide only
+  with nothing in progress and keeps its own Next Up rail.
 - Requested titles lead Recently Added while they download: Home.svelte's `pendMovies` /
   `pendShows` (shared with the phone; computed while Home is `active` and loaded, a hidden
   Home keeps its tiles) are the activity groups no tile of that rail claims

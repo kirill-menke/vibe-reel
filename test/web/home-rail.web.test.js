@@ -1,9 +1,10 @@
 /* Home on the web: one Continue Watching rail (Home.svelte's paintWeb). The
- * titles in progress come first, the next episodes of the other shows being
- * watched (/Shows/NextUp) after them; there is no Next Up rail. The hero is
- * the first title in progress, else the first next episode, and the rail
- * leaves the hero's item out (Home.svelte's `rail`); a newly added title is
- * the hero only when there is neither.
+ * titles in progress and the next episodes of the other shows being watched
+ * (/Shows/NextUp) are merged by what was watched last (web/src/lib/cworder.js:
+ * a show's date is its episode played last); without the dates the titles in
+ * progress come first. There is no Next Up rail. The hero is the rail's
+ * first title, and the rail leaves the hero's item out (Home.svelte's
+ * `rail`); a newly added title is the hero only when there is neither.
  *
  * Home.svelte is mounted in the web build against a fake Jellyfin
  * (mockFetch), as test/phone/home.freshness.test.js mounts the phone's. */
@@ -28,8 +29,9 @@ afterEach(() => {
 
 const param = (/** @type {any} */ req, /** @type {string} */ k) => new URLSearchParams(req.query).get(k);
 
-/** Mounts Home over these answers, live load landed. @param {{ resume?: any[], nextup?: any[], storage?: Record<string, string> }} o */
-async function home({ resume = [], nextup = [], storage = {} }) {
+/** Mounts Home over these answers, live load landed. `played`: the played episodes, newest first.
+ * @param {{ resume?: any[], nextup?: any[], played?: any[], storage?: Record<string, string> }} o */
+async function home({ resume = [], nextup = [], played = [], storage = {} }) {
   const clock = useClock();
   /** @type {any} */ (globalThis).IntersectionObserver = class {
     observe() {}
@@ -44,6 +46,7 @@ async function home({ resume = [], nextup = [], storage = {} }) {
   const latestShows = [series({ Id: 'ls1', Name: 'Latest Show One' })];
   const net = mockFetch();
   net.on('GET', (/** @type {any} */ req) => req.path === '/Items', (/** @type {any} */ req) => ({ Items: [{ Id: 'top-' + param(req, 'IncludeItemTypes') }], TotalRecordCount: 1 }));
+  net.on('GET', (/** @type {any} */ req) => req.path === '/Items' && param(req, 'Filters') === 'IsPlayed', () => ({ Items: played }));
   net.on('GET', '/UserItems/Resume', () => ({ Items: resume, TotalRecordCount: resume.length }));
   net.on('GET', '/Shows/NextUp', () => ({ Items: nextup, TotalRecordCount: nextup.length }));
   net.on('GET', (/** @type {any} */ req) => /^\/Shows\/[^/]+\/Episodes$/.test(req.path), () => ({ Items: [], TotalRecordCount: 0 }));
@@ -76,9 +79,11 @@ const heroText = (/** @type {Element} */ t) => ({
 });
 
 const HALF = { PlaybackPositionTicks: 135e8, PlayedPercentage: 50, Played: false };
+const ago = (/** @type {number} */ min) => new Date(Date.parse('2026-11-30T20:00:00Z') - min * 60_000).toISOString();
+const at = (/** @type {number} */ min, /** @type {any} */ ud = {}) => ({ ...ud, LastPlayedDate: ago(min) });
 
 describe('web Home: one Continue Watching rail', () => {
-  it('titles in progress first, then the next episodes of the other shows; no Next Up rail', async () => {
+  it('without play dates the titles in progress come first, then the next episodes of the other shows; no Next Up rail', async () => {
     const t = await home({
       resume: [
         movie({ Id: 'cw1', Name: 'Started Movie', UserData: HALF }),
@@ -166,5 +171,39 @@ describe('web Home: one Continue Watching rail', () => {
     const t = await home({ resume: [movie({ Id: 'cw1', Name: 'Started Movie', UserData: HALF })] });
     expect(rails(t)).not.toContain('Continue Watching');
     expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
+  });
+
+  it('ordered by what was watched last: the next episode of the show finished a moment ago is the hero, an older title in progress follows', async () => {
+    const t = await home({
+      resume: [
+        movie({ Id: 'cw1', Name: 'Started Movie', UserData: at(120, HALF) }),
+        movie({ Id: 'cw2', Name: 'Old Movie', UserData: at(3 * 1440, HALF) })
+      ],
+      nextup: [
+        episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
+        episode({ Id: 'nu2', Name: 'Another Next', SeriesId: 'sc', SeriesName: 'Show C', IndexNumber: 2 })
+      ],
+      played: [
+        episode({ Id: 'b3', SeriesId: 'sb', IndexNumber: 3, UserData: at(5, { Played: true }) }),
+        episode({ Id: 'b2', SeriesId: 'sb', IndexNumber: 2, UserData: at(60, { Played: true }) }),
+        episode({ Id: 'c1', SeriesId: 'sc', IndexNumber: 1, UserData: at(2 * 1440, { Played: true }) })
+      ]
+    });
+    expect(heroText(t)).toEqual({ eyebrow: 'Next episode', title: 'Show B', button: 'Play' });
+    expect(cells(t).map((c) => c.cell)).toEqual(['cw-cw1', 'cw-nu2', 'cw-cw2']);
+    expect(cells(t)[1]).toEqual({ cell: 'cw-nu2', name: 'Play Show C', sub: 'S1 · E2 · 45 min', bar: false });
+  });
+
+  it('a title in progress without a date, or a show not among the played episodes, keeps the titles in progress first', async () => {
+    const t = await home({
+      resume: [movie({ Id: 'cw1', Name: 'Started Movie', UserData: HALF })],
+      nextup: [
+        episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
+        episode({ Id: 'nu2', Name: 'Another Next', SeriesId: 'sc', SeriesName: 'Show C', IndexNumber: 2 })
+      ],
+      played: [episode({ Id: 'b3', SeriesId: 'sb', IndexNumber: 3, UserData: at(5, { Played: true }) })]
+    });
+    expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
+    expect(cells(t).map((c) => c.cell)).toEqual(['cw-nu1', 'cw-nu2']);
   });
 });

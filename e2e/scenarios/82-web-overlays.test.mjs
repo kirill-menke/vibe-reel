@@ -230,6 +230,28 @@ test('web Home hero: with nothing in progress it is the next episode of the show
   await waitRoute(page, 'detail', { h1: 'Northern Line', path: '/show/' + next.SeriesId });
 });
 
+test('web Home hero: an episode finished a moment ago puts its show\'s next episode ahead of titles left half-watched earlier; the rail follows in the order they were watched', { app: 'web' }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  // Northern Line's S1E3 finished just now; Northern Harbor (2 h) and Paper Harbor (26 h) stay in progress
+  setPlayed(w, 'alice', ep(w, 'Northern Line', 1, 3), true, { agoMs: 5 * 60_000 });
+  await bootWeb(t);
+  await waitRoute(page, 'home', { h1: 'Northern Line', path: '/' });
+  const hero = await page.waitFor(() => {
+    const h = [...document.querySelectorAll('[data-route="home"] section[aria-label="Featured"]')].find((e) => e.checkVisibility());
+    const tiles = [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label'));
+    const buttons = [...(h?.querySelectorAll('button') || [])].map((b) => b.getAttribute('aria-label') || b.textContent.trim());
+    return h && tiles.length === 4 && buttons.length === 3 && { text: h.textContent.replace(/\s+/g, ' ').trim(), tiles, buttons };
+  }, { what: 'the hero with its ⋯ and the rail', timeout: 5000 });
+  t.log(JSON.stringify(hero));
+  assert.match(hero.text, /^Next episode ?Northern Line/, 'the show watched last is the hero, with its next episode');
+  assert.match(hero.text, /S1 · E4 · \d+ min/, 'which one and how long');
+  assert.deepEqual(hero.buttons, ['Play', 'Details', 'More actions for Northern Line']);
+  assert.deepEqual(hero.tiles, ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard'], 'the others newest first, titles in progress and next episodes mixed');
+  const played = srv.requests({ origin: 'jf', path: '/Items' }).filter((e) => e.path === '/Items' && /Filters=IsPlayed/.test(e.search));
+  assert(played.length && played.every((e) => e.status === 200 && /SortBy=DatePlayed/.test(e.search)), 'the played episodes, newest first, answered: ' + JSON.stringify(played.map((e) => [e.status, e.search])));
+});
+
 test('web Home: a next episode sits in Continue Watching without a progress bar; its menu removes it from Continue Watching, Ctrl+Z brings it back', { app: 'web' }, async (t) => {
   const { page, srv } = t;
   await bootWeb(t);

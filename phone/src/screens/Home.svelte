@@ -6,8 +6,10 @@
    *                      slide, the rail lists the others (`rail`)
    *   Next Up            /Shows/NextUp, minus series already in Continue Watching
    *                      (counted before the hide filter, as on the TV). On the
-   *                      web these episodes close the Continue Watching rail
-   *                      instead of having a rail of their own (paintWeb)
+   *                      web these episodes join the Continue Watching rail
+   *                      instead of having a rail of their own, merged with the
+   *                      titles in progress by what was watched last (paintWeb;
+   *                      a show's date from `played`, the episodes played last)
    *   Recently added     /Items/Latest (movies; shows)
    *   Trending           mlTrending via lookup.svelte.js (session cache), tiles open
    *                      through lookupOpener() like the TV's rails / Search
@@ -71,6 +73,7 @@
   import { posterThumb } from '$lib/medialib.js';
   import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
   import { newTabItem } from '../../../web/src/lib/tabintent.js';
+  import { byRecency } from '../../../web/src/lib/cworder.js';
   import { etaText, downloadOf } from './Library.svelte';
 
   let { params = {}, active = false } = $props();
@@ -80,14 +83,20 @@
   const IMG = 'Primary,Backdrop,Thumb';
   // what a Recently Added tile and a "new" hero slide show; no Overview: nothing here prints one
   const LATEST_FIELDS = 'Genres,ProductionYear,PremiereDate,ProviderIds,RunTimeTicks';
-  const U = {
+  const U = /** @type {Record<VR.HomeRailKey, string>} */ ({
     resume: '/UserItems/Resume' + qs({ userId: uid, Limit: 16, MediaTypes: 'Video', Fields: ITEM_FIELDS, EnableImageTypes: IMG }),
     nextup:
       '/Shows/NextUp' +
       qs({ UserId: uid, Limit: 16, Fields: ITEM_FIELDS, EnableImageTypes: IMG, EnableResumable: false, EnableRewatching: false }),
     movies: '/Items/Latest' + qs({ userId: uid, Limit: 16, IncludeItemTypes: 'Movie', Fields: LATEST_FIELDS, EnableImageTypes: IMG }),
     shows: '/Items/Latest' + qs({ userId: uid, Limit: 16, IncludeItemTypes: 'Series', Fields: LATEST_FIELDS, EnableImageTypes: IMG })
-  };
+  });
+  // the web orders its Continue Watching rail by when each show was watched last (paintWeb)
+  if (__PHONE__ && __WEB__) {
+    U.played =
+      '/Items' +
+      qs({ userId: uid, IncludeItemTypes: 'Episode', Recursive: true, Filters: 'IsPlayed', SortBy: 'DatePlayed', SortOrder: 'Descending', Limit: 16, EnableUserData: true, EnableImages: false, EnableTotalRecordCount: false });
+  }
 
   let loading = $state(true);
   let failed = $state(/** @type {VR.ApiError | null} */ (null)); // the error when both core rails failed with nothing painted
@@ -134,11 +143,12 @@
     shows = keep(shows, arr(r.shows));
   }
   /* The web's paint: one Continue Watching rail answers "what do I go on
-   * with" — the titles in progress (the first one is the hero), then the next
-   * episodes of the other shows being watched. `nextUp` stays empty, so the
-   * markup draws no second rail; `nextIds` says which cells of the one rail
-   * are next episodes (no progress, their own caption, hidden per series).
-   * On the phone it holds at most the one episode the hero plays next. */
+   * with" — the titles in progress and the next episodes of the other shows
+   * being watched, by what was watched last (cworder.js; the first one is the
+   * hero). `nextUp` stays empty, so the markup draws no second rail; `nextIds`
+   * says which cells of the one rail are next episodes (no progress, their
+   * own caption, hidden per series). On the phone it holds at most the one
+   * episode the hero plays next. */
   /** @type {Set<string | undefined>} */
   let nextIds = new Set();
   /** @param {VR.HomeRaw} r @param {Jf.BaseItemDto[]} all @param {ReturnType<typeof hiddenFilter>} hidden */
@@ -146,7 +156,7 @@
     const watching = new Set(all.map((i) => i.SeriesId).filter(Boolean));
     const next = (r.nextup?.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i));
     nextIds = new Set(next.map((i) => i.Id));
-    resume = keep(resume, all.filter((i) => !hidden.cw(i)).concat(next));
+    resume = keep(resume, byRecency(all.filter((i) => !hidden.cw(i)), next, r.played?.Items || []));
     movies = keep(movies, arr(r.movies));
     shows = keep(shows, arr(r.shows));
   }
@@ -423,6 +433,7 @@
       if (c.played || c.progress) k.add('resume');
       if (c.played) {
         k.add('nextup');
+        if (__PHONE__ && __WEB__) k.add('played'); // the order of Continue Watching
         k.add(c.type === 'tv' ? 'shows' : 'movies'); // watched ticks, the hero's unwatched pick
       }
       if (k.size) quietLoad([...k]);
@@ -554,7 +565,9 @@
    * (first) episode, resolved ahead. With nothing in progress the first one
    * is the next episode of the show watched last (kind 'next'), and a new
    * title only when there is none either. The web shows the first one only,
-   * standing still: no paging, no motion. */
+   * standing still: no paging, no motion; there it is the head of the one
+   * Continue Watching rail, so a next episode whose show was watched after
+   * every title in progress is the hero too (paintWeb). */
   const slides = $derived.by(() => {
     /** @type {VR.HomeSlide[]} */
     const out = [];

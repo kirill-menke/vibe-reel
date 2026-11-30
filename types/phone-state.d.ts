@@ -497,8 +497,8 @@ declare namespace VR {
     waiters: Array<(v?: unknown) => void>;
   }
 
-  /** Home.svelte: the four Jellyfin rails (the keys of its `U` path map). */
-  type HomeRailKey = 'resume' | 'nextup' | 'movies' | 'shows';
+  /** Home.svelte: the Jellyfin rails (the keys of its `U` path map); `played`, the episodes played last, is the web's alone. */
+  type HomeRailKey = 'resume' | 'nextup' | 'movies' | 'shows' | 'played';
 
   /** One rail's answer: `/Items/Latest` (movies, shows) answers a bare array, the others a QueryResult
    * (or api.js `empty()`'s `{ Items: [] }` stand-in). */
@@ -512,6 +512,8 @@ declare namespace VR {
     nextup?: Jf.QueryResult<Jf.BaseItemDto> | { Items: Jf.BaseItemDto[] };
     movies?: HomeRailAnswer | null;
     shows?: HomeRailAnswer | null;
+    /** web only: played episodes, DatePlayed descending (the order of Continue Watching) */
+    played?: Jf.QueryResult<Jf.BaseItemDto> | { Items: Jf.BaseItemDto[] };
   }
 
   /** Home.svelte hero slide: an in-progress item ('cw'), the next episode when nothing is in progress ('next'), or something new in the library ('new'). */
