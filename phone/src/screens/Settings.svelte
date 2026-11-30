@@ -155,7 +155,7 @@
     </Row>
   </List>
 
-  <List group label="Streaming" foot="{qualityHint} Applies on Wi-Fi and mobile data alike — the iPhone can’t tell them apart.">
+  <List group label="Streaming" foot="{qualityHint} Applies on Wi-Fi and mobile data alike.">
     <Row column title="Quality">
       <Segmented
         options={QUALITY}
