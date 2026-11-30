@@ -11,7 +11,9 @@
  *            reason are said once, when it appears.
  *   search   "22 results" / "Searching…" / "No results for “x”" were a
  *            polite region rendered together with its first text; they go
- *            through the polite region instead, which exists from the start.
+ *            through the polite region instead, which exists from the start,
+ *            with the note of a kind whose lookup failed ("Shows to add
+ *            didn’t load. …") after the count.
  *            The Search page has no visible title on the web (the field
  *            heads the page): a visually hidden h1 names it, and the result
  *            count is the results' heading (h2).
@@ -71,8 +73,8 @@ export function syncLive() {
   // Search
   const main = document.querySelector('.route[data-route="search"]:not([hidden]) > .srch, .route[data-route="search"]:not([hidden]) .screen.srch');
   if (!main) return;
-  for (const c of main.querySelectorAll('.search__count[aria-live]')) c.removeAttribute('aria-live');
-  const count = main.querySelector('.search__count + .srch__grid')?.previousElementSibling;
+  for (const c of main.querySelectorAll('.search__count[aria-live], .srch__note[aria-live]')) c.removeAttribute('aria-live');
+  const count = main.querySelector('.search__count + .srch__note')?.previousElementSibling;
   if (count && count.getAttribute('role') !== 'heading') {
     count.setAttribute('role', 'heading');
     count.setAttribute('aria-level', '2');
@@ -86,7 +88,8 @@ export function syncLive() {
   }
 
   const state = main.querySelector(':scope > .state');
-  const msg = count?.textContent?.trim() || (state && !state.classList.contains('state--error') ? cardText(state) : '');
+  const note = main.querySelector('.srch__note .lib__more-text')?.textContent?.trim();
+  const msg = count ? [count.textContent?.trim(), note].filter(Boolean).join('. ') : state && !state.classList.contains('state--error') ? cardText(state) : '';
   if (msg !== lastSearch) {
     lastSearch = msg;
     if (msg) say(polite, msg);

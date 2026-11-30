@@ -126,6 +126,72 @@ test('phone search: an answer leaves the scrolled results where they are; a keys
   assert.deepEqual(await state(), { y: 0, focus: true }, 'the jump to the top did not put the keyboard away');
 });
 
+test('phone search: when the shows lookup fails, the movies still show under a note with Try again, nothing says "No results"; an unconfigured kind stays silent', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
+  const { page } = t;
+  await bootPhone(t);
+  await openTab(page, 'Search');
+  // the fake's fault switch matches the path only (it would fail both kinds):
+  // fail the tv lookup alone, in the page, as reel-api does when Sonarr is down
+  await page.eval(() => {
+    const f = window.fetch;
+    window.__tvFail = 'temporarily_unavailable';
+    window.fetch = (u, o) => window.__tvFail && /\/api\/lookup\?/.test(String(u)) && /[?&]type=tv\b/.test(String(u))
+      ? Promise.resolve(new Response(JSON.stringify({ error: window.__tvFail, detail: 'library service temporarily unavailable' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
+      : f(u, o);
+  });
+  const NOTE = /Shows to add didn’t load/;
+  const text = () => page.eval(() => [...document.querySelectorAll('main.srch')].find((e) => e.checkVisibility())?.innerText || '');
+  const labels = () => page.eval(() => [...document.querySelectorAll('main.srch .srch__grid .tile[role="button"]')].filter((e) => e.checkVisibility()).map((e) => e.getAttribute('aria-label') || ''));
+  const answered = (what) => page.waitFor(() => {
+    const m = [...document.querySelectorAll('main.srch')].find((e) => e.checkVisibility());
+    return !!m && (m.querySelector(':scope > .state') || m.querySelector('.srch__grid')?.getAttribute('aria-busy') === 'false');
+  }, { what, timeout: 8000 });
+  const search = async (q) => {
+    if (await page.eval(() => !!document.querySelector('main.srch .search__clear'))) await page.tapSel('main.srch .search__clear');
+    else await page.tapSel('.search__input');
+    await page.waitFor(() => document.activeElement?.classList.contains('search__input') && !document.activeElement.value, { what: 'an empty focused field' });
+    await page.type(q);
+    await answered('the answer for "' + q + '"');
+    await sleep(300);
+  };
+
+  // nothing found but the shows lookup failed: not "No results … check the spelling"
+  await search('paper lanterns');
+  let s = await text();
+  assert(!/No results/.test(s), 'no false "No results": ' + s.slice(0, 300));
+  assert(/Search didn’t work/.test(s) && NOTE.test(s), 'says the shows did not load: ' + s.slice(0, 300));
+
+  // the movie still shows; the note says the shows are missing, above the grid in the first screen
+  await search('golden frontier');
+  s = await text();
+  assert(NOTE.test(s), 'the note: ' + s.slice(0, 300));
+  let l = await labels();
+  assert(l.some((x) => /^The Golden Frontier\b/.test(x)), 'the library movie shows: ' + JSON.stringify(l));
+  assert(!l.some((x) => /^Golden Frontier\b/.test(x)), 'the show is not there yet: ' + JSON.stringify(l));
+  const box = await page.eval(() => {
+    const n = [...document.querySelectorAll('main.srch .lib__more')].find((e) => e.checkVisibility());
+    const g = document.querySelector('main.srch .srch__grid');
+    return n && { bottom: n.getBoundingClientRect().bottom, vh: innerHeight, beforeGrid: !!(n.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) };
+  });
+  assert(box && box.beforeGrid && box.bottom < box.vh, 'the note sits above the grid, on the first screen: ' + JSON.stringify(box));
+
+  // Sonarr is back: Try again brings the show and the note goes
+  await page.eval(() => { window.__tvFail = null; });
+  await tapIn(page, 'button', /^Try again$/);
+  await page.waitFor(() => [...document.querySelectorAll('main.srch .srch__grid .tile[role="button"]')].some((e) => /^Golden Frontier\b/.test(e.getAttribute('aria-label') || '')), { what: 'the show after Try again', timeout: 8000 });
+  assert(!NOTE.test(await text()), 'the note is gone');
+
+  // a household without Sonarr (not_available): no note, an honest "No results"
+  await page.eval(() => { window.__tvFail = 'not_available'; });
+  await search('golden frontier');
+  s = await text();
+  assert(!/didn’t load|didn’t work/.test(s), 'an unconfigured kind is silent: ' + s.slice(0, 300));
+  l = await labels();
+  assert(l.some((x) => /^The Golden Frontier\b/.test(x)) && !l.some((x) => /^Golden Frontier\b/.test(x)), 'only the movie: ' + JSON.stringify(l));
+  await search('paper lanterns');
+  assert(/No results for “paper lanterns”/.test(await text()), 'nothing to add without Sonarr is "No results"');
+});
+
 test('phone search: chart cards open the Chart screen with ranks; a downloading title opens PendingDetail with live % that follows the feed', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const act = srv.world.ml.activity.find((a) => a.type === 'movie' && a.status === 'downloading');

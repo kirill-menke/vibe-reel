@@ -42,7 +42,8 @@
   let results = $state.raw([]);
   let searched = $state(''); // the query `results` answer
   let loading = $state(false);
-  let error = $state('');
+  let error = $state(''); // why titles to add are missing: '' when every kind answered
+  let missing = $state(''); // which of them: 'Titles' (both kinds), 'Shows' or 'Movies'
   /** @type {{ tv: VR.LibIndex | null, movie: VR.LibIndex | null }} */
   let maps = $state.raw({ tv: null, movie: null });
   let dead = false;
@@ -83,7 +84,7 @@
     ctl = null;
     results = [];
     searched = '';
-    error = '';
+    error = missing = '';
     loading = false;
     topFor = '';
   }
@@ -105,7 +106,7 @@
     ctl = new AbortController();
     const sig = ctl.signal;
     loading = true;
-    error = '';
+    error = missing = '';
     loadIndex();
     const terms = [query, ...aliasesFor(query)];
     const both = (/** @type {Reel.MediaType} */ type) =>
@@ -118,11 +119,19 @@
       });
     const [rtv, rmv] = await Promise.allSettled([both('tv'), both('movie')]);
     if (mine !== seq || dead) return;
-    if (rtv.status === 'rejected' && rmv.status === 'rejected') {
-      const e = rtv.reason;
+    /* a kind reel-api has not configured (not_available) answers nothing,
+     * silently: a household without Sonarr would otherwise read a note on
+     * every search. Any other failure is said, so a short list or "No
+     * results" never stands in for a lookup that did not answer. */
+    const fail = (/** @type {PromiseSettledResult<unknown>} */ r) => (r.status === 'rejected' && r.reason?.code !== 'not_available' ? r.reason : null);
+    const why = (/** @type {any} */ e) => (e?.retriable ? 'Your library is busy — try again in a moment.' : errText(e));
+    const ftv = fail(rtv);
+    const fmv = fail(rmv);
+    if (rtv.status === 'rejected' && rmv.status === 'rejected' && !ftv === !fmv) {
       results = [];
       searched = query;
-      error = e?.retriable ? 'Your library is busy — try again in a moment.' : errText(e);
+      error = why(rtv.reason);
+      missing = 'Titles';
       loading = false;
       return;
     }
@@ -132,6 +141,8 @@
     seedAdds(r);
     results = r;
     searched = query;
+    error = ftv || fmv ? why(ftv || fmv) : '';
+    missing = ftv ? 'Shows' : fmv ? 'Movies' : '';
     loading = false;
   }
 
@@ -348,6 +359,7 @@
   const countLine = $derived(
     !current ? 'Searching…' : total + (total === 1 ? ' result' : ' results')
   );
+  const note = $derived(missing + ' to add didn’t load. ' + error);
 
   /** @param {{ key: string, jf: Jf.BaseItemDto, item: Reel.LookupResult | null }} e @returns {VR.ResultTile} */
   function libTile(e) {
@@ -484,8 +496,8 @@
   {#if term}
     {#if q.length < 2}
       {#if q.length === 1}<p class="search__count">Type one more letter…</p>{/if}
-    {:else if current && error && !libSection.length}
-      <StateMessage icon="alert" error title="Search didn’t work" text={error} fill>
+    {:else if current && error && !total}
+      <StateMessage icon="alert" error title="Search didn’t work" text={missing === 'Titles' ? error : note} fill>
         {#snippet actions()}<Button variant="surface" onclick={run}>Try again</Button>{/snippet}
       </StateMessage>
     {:else if current && !total}
@@ -497,6 +509,16 @@
       />
     {:else}
       <p class="search__count" aria-live="polite">{countLine}</p>
+      <!-- above the grid, so a long list does not push it out of sight; a
+           region from the start, so the note is read when it appears -->
+      <div class="srch__note" aria-live="polite">
+        {#if current && error}
+          <div class="lib__more">
+            <p class="lib__more-text">{note}</p>
+            <Button variant="surface" sm onclick={run}>Try again</Button>
+          </div>
+        {/if}
+      </div>
       <!-- One grid, no "In your library" / "Not in your library" headings
            (round 3: the "+" on an addable title is the only library mark).
            Library titles lead: the index answers them on every keystroke, so
@@ -506,26 +528,18 @@
         {#each libSection as e, i (e.key)}
           <Tile {...libTile(e)} eager={i < 9} onclick={() => openResult(e.item, e.jf)} />
         {/each}
-        {#if !(current && error)}
-          {#each addSection as item, i (item.type + ':' + item.id)}
-            <Tile
-              {...resultTile(item, null, [item.year, kindWord(item)].filter(Boolean).join(' · '))}
-              eager={libSection.length + i < 9}
-              class={stale ? 'lib__dim' : ''}
-              onclick={() => openResult(item, null)}
-            />
-          {/each}
-          {#if !current && !addSection.length}
-            {#each Array(libSection.length ? 3 : 6) as _, i (i)}<Tile skeleton />{/each}
-          {/if}
+        {#each addSection as item, i (item.type + ':' + item.id)}
+          <Tile
+            {...resultTile(item, null, [item.year, kindWord(item)].filter(Boolean).join(' · '))}
+            eager={libSection.length + i < 9}
+            class={stale ? 'lib__dim' : ''}
+            onclick={() => openResult(item, null)}
+          />
+        {/each}
+        {#if !current && !addSection.length}
+          {#each Array(libSection.length ? 3 : 6) as _, i (i)}<Tile skeleton />{/each}
         {/if}
       </div>
-      {#if current && error}
-        <div class="lib__more">
-          <p class="lib__more-text">Titles to add didn’t load — {error}</p>
-          <Button variant="surface" sm onclick={run}>Try again</Button>
-        </div>
-      {/if}
     {/if}
   {:else}
     {#if cats}

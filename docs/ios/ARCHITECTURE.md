@@ -583,6 +583,12 @@ semantics:
   `onInput`, which sets `focusY` with it so the jump is not read as a scroll that puts the
   keyboard away), never when an answer lands: the titles to add arriving, or Enter on the query
   already shown, leave the scroll position alone. `e2e/scenarios/54-phone-search.test.mjs`.
+- Search looks shows and movies up in parallel (`Search.svelte` `run()`). A kind whose lookup
+  fails is named in a note between the count and the grid ("Shows to add didn’t load. …", with
+  Try again), so a short list never passes for the whole answer; with nothing found the page is
+  "Search didn’t work", never "No results". A kind reel-api has not configured
+  (`not_available`) stays silent. The note's `.srch__note` is a polite live region from the
+  first "Searching…" on. `e2e/scenarios/54-phone-search.test.mjs`.
 - Safe areas via the tokens' `--safe-*` helpers. The app runs `display: standalone` with the
   **`black-translucent` status bar** (again since 2026-10-01; opaque `black` 2026-09-30 → 10-01):
   pages draw behind the status bar and the Dynamic Island, `--safe-top` ≈ 59 pt in portrait,

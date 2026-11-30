@@ -406,7 +406,8 @@ is not wired on the web): a click of any length stays a click.
 - The Genres dialog (the Library's Genre chip) lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its
-  `role=alert` is removed, so Retry doesn't chatter); Search's count goes through the polite
+  `role=alert` is removed, so Retry doesn't chatter); Search's count, with the note of a kind
+  whose lookup failed (`.srch__note`, between the count and the grid), goes through the polite
   one, and Search's h1 is a visually hidden one (the page shows no title).
 - `gridkeys-slices.js`: long Library and Chart grids mount in idle-time slices (≤ 8 ms) plus
   a frame slice only when the viewport nears the end, instead of a slice every frame. A cold

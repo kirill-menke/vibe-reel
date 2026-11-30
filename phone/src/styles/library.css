@@ -45,6 +45,8 @@
 .srch .group:last-child { padding-bottom: var(--s-4); }
 .srch__skelcard { height: var(--catcard-h); border-radius: var(--r-card); box-shadow: none; }
 .srch .state--card { margin: var(--s-6) var(--gutter) 0; }
+/* a kind's lookup failed: the note sits between the count and the grid */
+.srch__note > .lib__more { min-height: 0; padding-top: 0; padding-bottom: var(--s-4); }
 
 /* Chart page */
 /* the filter is a segmented control (LIB-04): All / Not in library / In library */
