@@ -56,6 +56,15 @@ export async function addToLibrary(item) {
     return;
   }
   adds[lookupKey(item)] = 'adding';
+  /* web: the first add asks, once per browser, whether a notification may say
+   * when a title is ready (web/src/lib/readynotify.js); before the first await,
+   * so the browser still counts it as the click's own */
+  let asked = false;
+  if (__PHONE__ && __WEB__ && typeof Notification === 'function' && Notification.permission === 'default' && !localStorage.getItem('reel.notifyAsked')) {
+    localStorage.setItem('reel.notifyAsked', '1');
+    asked = true;
+    Notification.requestPermission().catch(() => {});
+  }
   try {
     const r = await mlLibraryAdd({ id: item.id, type: item.type });
     adds[lookupKey(item)] = 'done';
@@ -67,9 +76,11 @@ export async function addToLibrary(item) {
     // phone: the grab shows up queued within seconds — watch it at the fast rate
     if (__PHONE__) boostActivity();
     // phone/web: where the title will be; true also for one with no release yet (nothing downloads)
-    const msg = __PHONE__
+    let msg = __PHONE__
       ? 'Added — “' + item.title + '” will be in ' + (item.type === 'tv' ? 'Shows' : 'Movies') + ' when it’s ready'
       : 'Added — “' + item.title + '” is downloading';
+    // web: the browser's question is still open — say what an Allow gets
+    if (__PHONE__ && __WEB__ && asked && Notification.permission === 'default') msg += '. Allow notifications to get a message then, as long as a VibeReel tab stays open';
     // phone: the toast's Undo takes the add back (the TV has no undo here)
     if (__PHONE__ && r && r.undo) toast(msg, () => undoAdd(item, /** @type {string} */ (r.undo)));
     else toast(msg);

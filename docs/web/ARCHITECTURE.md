@@ -138,7 +138,15 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   opened. An entry that landed in a visible tab, or one loaded from storage at boot,
   never renames it; the bell's badge carries those. A show's unseen entry that gains a
   further episode while the tab is hidden renames it too (`noteReady()` keeps each unseen
-  key with its count of episodes). For a landing to be noticed in the
+  key with its count of episodes). With the browser's permission each such entry also
+  gets a system notification (`lib/readynotify.js`: "Ready to watch", the title, for a
+  show its episodes; tagged with the entry's key, so a further episode replaces it). A
+  click brings the tab forward on the title's page (only the tab over the player or
+  Login); looking at the tab closes them. The permission is asked once per browser
+  (`reel.notifyAsked`), by the first Add (`addToLibrary()` in `src/lib/lookup.svelte.js`,
+  before its first `await`, so the click still counts), and while the browser's question
+  is open that Add's toast adds "Allow notifications to get a message then, as long as a
+  VibeReel tab stays open". No service worker and no Web Push: a closed tab says nothing. For a landing to be noticed in the
   background, `App.svelte` keeps the activity timer up while the tab is hidden and no
   player or Login is over it, and starts it there for a tab that loaded in the background
   or whose player closed while hidden (one request at that start); `tick()` in

@@ -27,6 +27,7 @@ import { untrack } from 'svelte';
 import { R, TABS, push, pop, switchTab, restoreStacks } from '$p/lib/router.svelte.js';
 import { P, exitPlayer } from '$lib/player.svelte.js';
 import { landed } from '$lib/landed.svelte.js';
+import { notifyReady, closeReady } from './readynotify.js';
 
 const SITE = 'VibeReel';
 
@@ -270,11 +271,20 @@ const away = new Set();
 /** @type {Map<string, number> | null} the unseen keys at the last look, each with its count of episodes (null: before the first) */
 let known = null;
 
-/** @param {Pick<VR.LandedEntry, 'key' | 'seen' | 'eps'>[]} items @param {boolean} hidden the document, now */
+/** @param {Pick<VR.LandedEntry, 'key' | 'seen' | 'eps'>[]} items @param {boolean} hidden the document, now @returns {string[]} the keys recorded just now */
 export function noteReady(items, hidden) {
   const now = new Map(items.filter((e) => !e.seen).map((e) => [e.key, e.eps.length]));
-  if (known && hidden) for (const [k, n] of now) if (known.get(k) !== n) away.add(k);
+  /** @type {string[]} */
+  const fresh = [];
+  if (known && hidden) {
+    for (const [k, n] of now) {
+      if (known.get(k) === n) continue;
+      away.add(k);
+      fresh.push(k);
+    }
+  }
   known = now;
+  return fresh;
 }
 
 /* The tab is looked at again. */
@@ -394,15 +404,19 @@ export function initUrl() {
     $effect(() => {
       if (R.modal === 'player' && P.item) untrack(retitle);
     });
-    // a download landed, or the bell was opened
+    // a download landed, or the bell was opened; one that landed hidden also gets a notification
     $effect(() => {
-      noteReady(landed.items, document.hidden);
-      untrack(retitle);
+      const fresh = noteReady(landed.items, document.hidden);
+      untrack(() => {
+        if (fresh.length) notifyReady(landed.items.filter((e) => fresh.includes(e.key)));
+        retitle();
+      });
     });
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     readyShown();
+    closeReady();
     retitle();
   });
 }
