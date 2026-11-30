@@ -67,7 +67,7 @@ test('phone detail: a grid tile zooms into MovieDetail; Play loads main.m3u8 (ne
   // segments never answer: the player has to stay on its loading card
   const hold = srv.fault({ origin: 'jf', path: /^\/videos\/[^/]+\/hls1\//i }, { hang: true });
   const s0 = w.sessions.length;
-  await tapButton(page, '.route', /^(Play|Resume)$/);
+  await tapButton(page, '.route', /^(Play|Resume) · ends \d\d:\d\d$/);
   await page.waitFor(() => document.querySelector('.vr-pload--show') && document.querySelector('.player')?.checkVisibility(), { what: 'player loading card', timeout: 8000 });
   assert.equal(await page.eval(() => document.querySelector('.vr-pload .pload__title')?.textContent.trim()), movie.Name, 'loading card names the movie');
 

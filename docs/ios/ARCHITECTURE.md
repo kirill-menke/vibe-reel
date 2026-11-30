@@ -181,6 +181,18 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   moves with the swap either way. Hit box: the row's 44 pt high, at least 44 wide, also in the
   compact upright scrubber (`styles/player-phone.css`); the web hides the label under its own
   clock. `test/phone/scrubber.endtime.test.js`, `e2e/scenarios/5n-phone-speed.test.mjs`.
+- **When the title ends, on its page**: a movie's or single episode's gold button reads "Play ·
+  ends 22:41" or "Resume · ends 21:58" (`screens/MovieDetail.svelte` `btnEnds`, the design's
+  `.btn__sub`: callout at 72 % on the gold, about 5.1:1, with line-height 1 so the label keeps
+  the button's one-em line and stays level with the play icon). It is the time of day the title ends
+  if the button is pressed now, at Normal speed (the player opens at it), counted from the
+  spot Resume starts at (`endClock` of `src/lib/speed.js`). The meta line and the resume line
+  keep their text: at +24 % Text Size on a 375-pt iPhone either would wrap or run past its
+  62 % cap, while the button holds "Resume · ends 17:45" in 199 of its 295 pt. A title without
+  `RunTimeTicks` has the plain button. One timer, set to the moment the end's minute turns,
+  runs only while the page is the shown one (Detail.svelte passes `active`; every route stays
+  mounted), and a page shown again catches up at once. The web puts the same time in the meta
+  or resume line instead (`docs/web/ARCHITECTURE.md`). `e2e/scenarios/5o-phone-ends-at.test.mjs`.
 - **Rotate hint**: the portrait player's card "Turn your iPhone for full screen" (SPEC.md line
   198 lists it as a fixed part of the portrait layout: a departure) shows until the open
   player has been in landscape once on this iPhone (`localStorage['reel.playerTurned']`, set

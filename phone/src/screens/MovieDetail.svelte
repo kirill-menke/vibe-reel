@@ -5,7 +5,7 @@
    * badges (+ the slow-link hint off P.link), Cast & Crew, the franchise
    * (CollectionRail), More Like This and the details list. The item comes
    * from Detail.svelte, which re-reads it after playback. */
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import NavBar from '../components/NavBar.svelte';
   import Button from '../components/Button.svelte';
   import Icon from '../components/Icon.svelte';
@@ -33,7 +33,7 @@
   import { OFF, offlineSupported } from '../lib/offline.svelte.js';
   import { openSheet, push as pushRoute } from '../lib/router.svelte.js';
 
-  let { item, late = false } = $props();
+  let { item, late = false, active = false } = $props();
 
   let dead = false;
   onDestroy(() => (dead = true));
@@ -54,19 +54,24 @@
   const canResume = $derived(resumeSec > 30 && !ud.Played);
   const isEp = $derived(item.Type === 'Episode');
 
-  /* Web: the time of day the title ends if the gold button is pressed now —
-   * at Normal speed (the player opens at it), from the spot Resume starts at.
-   * "ends 22:41" closes the meta line, or the resume line of a title in
-   * progress; one timer, set to the moment that end's minute turns, keeps it
-   * moving with the clock. */
-  const endsIn = $derived(__WEB__ && item.RunTimeTicks ? item.RunTimeTicks / TICKS - (canResume ? Math.floor(resumeSec) : 0) : 0);
+  /* The time of day the title ends if the gold button is pressed now — at
+   * Normal speed (the player opens at it), from the spot Resume starts at.
+   * Web: "ends 22:41" closes the meta line, or the resume line of a title in
+   * progress. Phone: the gold button reads "Play · ends 22:41" (the meta and
+   * resume lines would wrap at +24 % Text Size). One timer, set to the moment
+   * that end's minute turns, keeps it moving with the clock; on the phone only
+   * while the page is the shown one (every route stays mounted), and a page
+   * shown again catches up at once. */
+  const endsIn = $derived(item.RunTimeTicks ? item.RunTimeTicks / TICKS - (canResume ? Math.floor(resumeSec) : 0) : 0);
   let minute = $state(0);
   const ends = $derived.by(() => {
     void minute;
-    return __WEB__ && endsIn > 0 ? 'ends ' + endClock(Date.now(), endsIn, 1) : '';
+    return endsIn > 0 ? 'ends ' + endClock(Date.now(), endsIn, 1) : '';
   });
+  const btnEnds = $derived(__WEB__ ? '' : ends);
   $effect(() => {
-    if (!__WEB__ || !(endsIn > 0)) return;
+    if (!(endsIn > 0) || (!__WEB__ && !active)) return;
+    if (!__WEB__) untrack(() => minute++);
     const ms = endsIn * 1000;
     /** @type {ReturnType<typeof setTimeout>} */
     let t;
@@ -80,7 +85,7 @@
     arm();
     return () => clearTimeout(t);
   });
-  const resumeLine = $derived(canResume && ends ? leftOf(it) + ' · ' + ends : leftOf(it));
+  const resumeLine = $derived(__WEB__ && canResume && ends ? leftOf(it) + ' · ' + ends : leftOf(it));
 
   const bg = $derived(
     /* an episode shows its own still (the series' backdrop said nothing about which episode);
@@ -204,13 +209,13 @@
         <button type="button" class="detail__series" onclick={() => openItem(item.SeriesId, 'Series')}>{item.SeriesName}<Icon name="chevron-right" size="xs" /></button>
       {/if}
       <h1 class="detail__title {item.Name.length > 38 ? 'detail__title--long' : ''}">{item.Name}</h1>
-      <MetaLine parts={[epLine || yearOf(item), runtimeOf(item.RunTimeTicks), !canResume && ends]} rating={item.CommunityRating} cert={item.OfficialRating} />
+      <MetaLine parts={[epLine || yearOf(item), runtimeOf(item.RunTimeTicks), __WEB__ && !canResume && ends]} rating={item.CommunityRating} cert={item.OfficialRating} />
       {#if genres}<p class="detail__genres">{genres}</p>{/if}
     </div>
     {#if canResume}
       <div class="detail__resume"><ProgressBar p={progressOf(it)} /><span>{resumeLine}</span></div>
     {/if}
-    <Button variant="primary" block icon="play" onclick={() => playItem(item, canResume ? Math.floor(resumeSec) : 0)}>{canResume ? 'Resume' : 'Play'}</Button>
+    <Button variant="primary" block icon="play" onclick={() => playItem(item, canResume ? Math.floor(resumeSec) : 0)}>{canResume ? 'Resume' : 'Play'}{#if btnEnds}<span class="btn__sub">{' · ' + btnEnds}</span>{/if}</Button>
     <ActionBar {actions} />
     <Overview text={item.Overview || ''} />
     <TechBadges {badges} />

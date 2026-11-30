@@ -525,9 +525,10 @@ is not wired on the web): a click of any length stays a click.
 - A movie or episode page says when the title ends if the gold button is pressed now, at
   Normal speed: "ends 22:41" after the runtime in the meta line, or for a title in progress
   "1 h 4 min left · ends 21:58" in the resume line, counted from the spot Resume starts at
-  (the `__WEB__` branch of MovieDetail's `ends`, `endClock` of `src/lib/speed.js`). One
-  timer, set to the moment that end's minute turns, keeps it moving while the page is
-  mounted. The phone's page has no end time (`e2e/scenarios/8m-web-ends-at.test.mjs`).
+  (the `__WEB__` branches of MovieDetail's meta parts and `resumeLine`, `endClock` of
+  `src/lib/speed.js`). One timer, set to the moment that end's minute turns, keeps it moving
+  while the page is mounted. The phone shows the same time on its gold button instead ("Play ·
+  ends 22:41", `btnEnds`, folded to '' here) (`e2e/scenarios/8m-web-ends-at.test.mjs`).
 - A running show whose every episode is watched says above its title when the next one
   airs: the clock badge "Next episode airs 3 Dec 2026" in the head's eyebrow line
   (SeriesDetail's `airsNext`, shared with the phone; not while an episode is downloading or

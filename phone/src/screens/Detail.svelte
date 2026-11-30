@@ -86,5 +86,5 @@
 {:else if item.Type === 'Series'}
   <SeriesDetail series={item} {refresh} {active} {late} />
 {:else}
-  <MovieDetail {item} {late} />
+  <MovieDetail {item} {active} {late} />
 {/if}

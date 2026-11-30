@@ -293,7 +293,7 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
    or the speed changes digit count ("9.8 MB/s" → "12.1 MB/s") */
 .btn--status .btn__pct { color: var(--gold); display: inline-block; min-width: 3.2ch; text-align: right; }
 .btn--status .btn__rate { display: inline-block; min-width: 7ch; text-align: center; }
-.btn__sub { font: var(--t-callout); opacity: 0.72; }
+.btn__sub { font: var(--t-callout); line-height: 1; opacity: 0.72; }
 
 /* Secondary actions under the primary button (Trailer, Watched, Restart…) */
 .actions { display: flex; justify-content: space-around; gap: var(--s-2); }
