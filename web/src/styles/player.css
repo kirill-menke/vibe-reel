@@ -26,21 +26,32 @@
    need a 1415 px window, without their dim detail ("DD+ 5.1", "Forced",
    "fits 8 Mbit/s") 1220 px, as icons 974 px (the tooltip and the accessible
    name keep the words); each step leaves 10 px for the clock's "−". Below
-   that the slider opens over the clock instead of pushing the row, which then
+   1040 px the slider opens over the clock instead of pushing the row, which then
    needs 812 px: at 800 px the icon chips give up 3 px each, the icon staying
    centred. Over the clock it opens for the pointer and for keyboard focus
    only: a click leaves focus on the speaker, and the clock must come back
-   once the pointer has gone. The round buttons never shrink. */
+   once the pointer has gone. The round buttons never shrink.
+   The clock on time left and its end ("−39:59 · ends 22:47") is 34 px wider
+   than "20:03 / 1:00:00": with all nine controls (the spacer has nine after
+   it) the chips give up their detail and their words 40 px sooner. With one
+   control fewer the row has room for it at every step. */
 .wplayer__row { min-width: 0; }
 .wplayer__row .pchip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 @media (max-width: 1430px) {
   .wplayer__row .pchip__dim { display: none; }
 }
+@media (max-width: 1470px) {
+  .wplayer__row:has(> .wplayer__time--ends):has(> .player__spacer:nth-last-child(n+10)) .pchip__dim { display: none; }
+}
 @media (max-width: 1230px) {
   .wplayer__row .pchip { font-size: 0; gap: 0; padding: 0; width: 40px; justify-content: center; }
   .wplayer__row .pchip .i { flex: none; }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1270px) {
+  .wplayer__row:has(> .wplayer__time--ends):has(> .player__spacer:nth-last-child(n+10)) .pchip { font-size: 0; gap: 0; padding: 0; width: 40px; justify-content: center; }
+  .wplayer__row:has(> .wplayer__time--ends):has(> .player__spacer:nth-last-child(n+10)) .pchip .i { flex: none; }
+}
+@media (max-width: 1040px) {
   .wplayer__row { gap: 6px; }
   .wplayer__time { padding: 6px 4px; }
   .wplayer__row .wspeed { width: 44px; font-size: 13px; }

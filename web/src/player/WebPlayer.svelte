@@ -54,7 +54,7 @@
   } from '$lib/player.svelte.js';
   import { pickQuality } from '../lib/net.svelte.js';
   import { holdInert, releaseInert } from '../lib/modal.svelte.js';
-  import { SEEK_STEP, VOL_STEP, stepSpeed, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
+  import { SEEK_STEP, VOL_STEP, stepSpeed, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume, endClock, loadClock, saveClock } from './shortcuts.js';
   import { SPEEDS, speedText, speedName } from '$lib/speed.js';
   import { panelIn, panelOut } from '$p/player/pickers.js';
   import { choiceIn, panelStep, trapTab, canRefocus, routeAction } from './focusnav.js';
@@ -830,9 +830,28 @@
     return 'Next: ' + [code, n.Name].filter(Boolean).join(' · ') + ' (Shift+N)';
   });
 
-  /* the bar's clock: elapsed, or (a click on it) time left */
-  let remain = $state(false);
+  /* the bar's clock: elapsed, or (a click on it, remembered across visits)
+   * time left and the time of day the film or episode ends at the current
+   * speed. The end reads the clock each time it is worked out: while playing
+   * the playhead's updates re-run it; `endTick` re-runs it every 15 s while the
+   * end time shows, so it slides on in a pause. */
+  let remain = $state(loadClock());
   const shownPos = $derived(P.scrub ?? P.pos);
+  const showEnd = $derived(remain && open && !P.trailer && P.dur > 0);
+  let endTick = $state(0);
+  $effect(() => {
+    if (!showEnd) return;
+    const t = setInterval(() => endTick++, 15000);
+    return () => clearInterval(t);
+  });
+  const endTime = $derived.by(() => {
+    endTick;
+    return showEnd ? endClock(Date.now(), P.dur - shownPos, rate) : '';
+  });
+  function flipClock() {
+    remain = !remain;
+    saveClock(remain);
+  }
 
   /* ---------------- keyboard ---------------- */
   const LIST_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -1086,8 +1105,8 @@
             oninput={(e) => setVolume(Number(e.currentTarget.value) / 100)}
           />
         </div>
-        <button class="wplayer__time" type="button" data-tip={remain ? 'Show time played' : 'Show time left'} onclick={() => (remain = !remain)}>
-          {remain ? '−' + fmtTime(Math.max(0, (P.dur || 0) - shownPos)) : fmtTime(shownPos)} <span class="wplayer__dur">/ {fmtTime(P.dur)}</span>
+        <button class="wplayer__time" class:wplayer__time--ends={!!endTime} type="button" data-tip={remain ? 'Show time played' : P.trailer ? 'Show time left' : 'Show time left and when it ends'} onclick={flipClock}>
+          {remain ? '−' + fmtTime(Math.max(0, (P.dur || 0) - shownPos)) : fmtTime(shownPos)} <span class="wplayer__dur">{endTime ? '· ends ' + endTime : '/ ' + fmtTime(P.dur)}</span>
         </button>
         <span class="player__spacer"></span>
         {#if P.chapters.length && !P.trailer}

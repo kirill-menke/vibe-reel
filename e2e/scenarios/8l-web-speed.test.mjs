@@ -6,7 +6,10 @@
  * the player is opened the next time. A trailer has neither button nor keys.
  * With the button the bar of an episode away from home holds nine controls
  * after the clock: they fit the window from 1440 px down to 800 px, also
- * while the volume slider is open.
+ * while the volume slider is open, with the clock on time played and on the
+ * longer time left. A click on the clock shows the time left and the time of
+ * day it ends at the current speed (not for a trailer), and stays so after a
+ * reload.
  *
  * The fake has no transcoder: every PlaybackInfo answer is turned into a
  * direct play of its progressive MP4 (`directPlay`, as 8e-web-episodes).
@@ -204,57 +207,64 @@ const row = (page) => page.eval((sel) => {
   };
 }, PLAYER);
 
-test('web speed: with all nine controls after the clock the row fits the window from 1440 px down to 800 px, also while the volume slider is open', { app: 'web', timeout: 90000 }, async (t) => {
+test('web speed: with all nine controls after the clock the row fits the window from 1440 px down to 800 px, also while the volume slider is open, with the clock on time played and on time left', { app: 'web', timeout: 150000 }, async (t) => {
   const { page, srv } = t;
   // away from home the stream is capped (8 Mbit/s), which puts the quality chip in the bar
   srv.world.webVia = 'tunnel';
   await playE3(t);
   await webKey(page, 'k');   // paused: the bar stays up
   try {
-    for (const [width, words, detail] of [[1440, true, true], [1280, true, false], [1100, false, false], [900, false, false], [800, false, false]]) {
-      await windowWidth(page, width);
-      const at = ' at ' + width + ' px';
-      const rest = await row(page);
-      const tail = rest.names.slice(rest.names.findIndex((n) => n === 'Chapters'));
-      assert.equal(tail.length, 9, 'nine controls after the clock: ' + JSON.stringify(rest.names));
-      assert(/^Audio/.test(tail[1]) && /^Subtitles/.test(tail[2]) && /^Streaming quality/.test(tail[3]) && /^Playback speed/.test(tail[4]), 'the chips and the speed: ' + JSON.stringify(tail));
-      assert.deepEqual(tail.slice(5), ['Episodes', 'Next episode', 'Picture in Picture', 'Full screen']);
-      assert.deepEqual([rest.outside, rest.touching, rest.cut, rest.slider], [[], [], [], 0], 'the row at rest' + at);
-      assert.deepEqual([rest.words, rest.detail], [words, detail], 'what the chips say' + at);
+    for (const left of [false, true]) {
+      if (left) {
+        await clickOn(page, '.wplayer__time', /\//, { scope: 'page' });
+        await page.waitFor((sel) => / · ends \d\d:\d\d$/.test(document.querySelector(sel + ' .wplayer__time').textContent.trim()), { what: 'the clock on time left', timeout: 5000 }, PLAYER);
+      }
+      // the longer clock: with nine controls the chips give up their detail 40 px sooner
+      for (const [width, words, detail] of [[1440, true, !left], [1280, true, false], [1100, false, false], [900, false, false], [800, false, false]]) {
+        await windowWidth(page, width);
+        const at = ' at ' + width + ' px' + (left ? ', time left' : '');
+        const rest = await row(page);
+        const tail = rest.names.slice(rest.names.findIndex((n) => n === 'Chapters'));
+        assert.equal(tail.length, 9, 'nine controls after the clock: ' + JSON.stringify(rest.names));
+        assert(/^Audio/.test(tail[1]) && /^Subtitles/.test(tail[2]) && /^Streaming quality/.test(tail[3]) && /^Playback speed/.test(tail[4]), 'the chips and the speed: ' + JSON.stringify(tail));
+        assert.deepEqual(tail.slice(5), ['Episodes', 'Next episode', 'Picture in Picture', 'Full screen']);
+        assert.deepEqual([rest.outside, rest.touching, rest.cut, rest.slider], [[], [], [], 0], 'the row at rest' + at);
+        assert.deepEqual([rest.words, rest.detail], [words, detail], 'what the chips say' + at);
 
-      // the pointer on the speaker opens the volume slider
-      const spk = await page.eval((sel) => {
-        const b = document.querySelector(sel + ' button[aria-label="Mute"]').getBoundingClientRect();
-        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-      }, PLAYER);
-      await page.move(spk.x, spk.y);
-      await page.waitFor((sel) => {
-        const s = document.querySelector(sel + ' .wplayer__row input[type="range"]');
-        const w = s.getBoundingClientRect().width;
-        const was = s.dataset.w;
-        s.dataset.w = String(w);
-        return w > 60 && String(w) === was;
-      }, { what: 'the volume slider open and still' + at, timeout: 5000, interval: 120 }, PLAYER);
-      const open = await row(page);
-      assert.deepEqual([open.outside, open.touching, open.cut, open.under], [[], [], [], []], 'the row with the volume slider open' + at);
-      assert.deepEqual(open.names.slice(-9), tail, 'the same nine controls' + at);
-
-      await page.move(spk.x, spk.y - 300);
-      await page.waitFor((sel) => document.querySelector(sel + ' .wplayer__row input[type="range"]').getBoundingClientRect().width === 0, { what: 'the volume slider closed' + at, timeout: 5000 }, PLAYER);
-
-      if (width === 800) {
-        // a click leaves focus on the speaker: once the pointer has gone, the slider closes and the clock is back
-        await page.click(spk.x, spk.y);
-        await page.waitFor((sel) => !!document.querySelector(sel + ' button[aria-label="Unmute"]'), { what: 'muted by the click', timeout: 5000 }, PLAYER);
-        await page.click(spk.x, spk.y);
-        await page.waitFor((sel) => !!document.querySelector(sel + ' button[aria-label="Mute"]'), { what: 'the sound back on', timeout: 5000 }, PLAYER);
-        assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-label')), 'Mute', 'focus stayed on the speaker');
-        await page.move(spk.x, spk.y - 300);
+        // the pointer on the speaker opens the volume slider
+        const spk = await page.eval((sel) => {
+          const b = document.querySelector(sel + ' button[aria-label="Mute"]').getBoundingClientRect();
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        }, PLAYER);
+        await page.move(spk.x, spk.y);
         await page.waitFor((sel) => {
-          const r = document.querySelector(sel + ' .wplayer__row');
-          return r.querySelector('input[type="range"]').getBoundingClientRect().width === 0 && getComputedStyle(r.querySelector('.wplayer__time')).opacity === '1';
-        }, { what: 'after a click on the speaker: the slider closed and the clock back', timeout: 5000 }, PLAYER);
-        assert((await row(page)).names.some((n) => /\d \/ \d/.test(n)), 'the clock is in the row again');
+          const s = document.querySelector(sel + ' .wplayer__row input[type="range"]');
+          const w = s.getBoundingClientRect().width;
+          const was = s.dataset.w;
+          s.dataset.w = String(w);
+          return w > 60 && String(w) === was;
+        }, { what: 'the volume slider open and still' + at, timeout: 5000, interval: 120 }, PLAYER);
+        const open = await row(page);
+        assert.deepEqual([open.outside, open.touching, open.cut, open.under], [[], [], [], []], 'the row with the volume slider open' + at);
+        assert.deepEqual(open.names.slice(-9), tail, 'the same nine controls' + at);
+
+        await page.move(spk.x, spk.y - 300);
+        await page.waitFor((sel) => document.querySelector(sel + ' .wplayer__row input[type="range"]').getBoundingClientRect().width === 0, { what: 'the volume slider closed' + at, timeout: 5000 }, PLAYER);
+
+        if (width === 800 && !left) {
+          // a click leaves focus on the speaker: once the pointer has gone, the slider closes and the clock is back
+          await page.click(spk.x, spk.y);
+          await page.waitFor((sel) => !!document.querySelector(sel + ' button[aria-label="Unmute"]'), { what: 'muted by the click', timeout: 5000 }, PLAYER);
+          await page.click(spk.x, spk.y);
+          await page.waitFor((sel) => !!document.querySelector(sel + ' button[aria-label="Mute"]'), { what: 'the sound back on', timeout: 5000 }, PLAYER);
+          assert.equal(await page.eval(() => document.activeElement?.getAttribute('aria-label')), 'Mute', 'focus stayed on the speaker');
+          await page.move(spk.x, spk.y - 300);
+          await page.waitFor((sel) => {
+            const r = document.querySelector(sel + ' .wplayer__row');
+            return r.querySelector('input[type="range"]').getBoundingClientRect().width === 0 && getComputedStyle(r.querySelector('.wplayer__time')).opacity === '1';
+          }, { what: 'after a click on the speaker: the slider closed and the clock back', timeout: 5000 }, PLAYER);
+          assert((await row(page)).names.some((n) => /\d \/ \d/.test(n)), 'the clock is in the row again');
+        }
       }
     }
   } finally {
@@ -263,13 +273,61 @@ test('web speed: with all nine controls after the clock the row fits the window 
   await webKey(page, 'Escape');
 });
 
-test('web speed: a trailer has no speed button, > leaves it at normal speed and the "?" list does not name the keys', { app: 'web', timeout: 60000 }, async (t) => {
+/* the bar's clock as it reads; the minute of the day its "ends HH:MM" names;
+ * the seconds of its "−1:07:48"; how many minutes `a` lies after `b` on a clock face */
+const clock = (page) => page.eval((sel) => document.querySelector(sel + ' .wplayer__time')?.textContent.replace(/\s+/g, ' ').trim() ?? null, PLAYER);
+const endsMin = (s) => {
+  const m = / · ends (\d\d):(\d\d)$/.exec(s);
+  return m ? +m[1] * 60 + +m[2] : NaN;
+};
+const leftSec = (s) => /^−([\d:]+)/.exec(s)[1].split(':').reduce((a, x) => a * 60 + +x, 0);
+const after = (a, b) => (((a - b) % 1440) + 1440) % 1440;
+const LEFT = /^−\d[\d:]* · ends \d\d:\d\d$/;
+
+test('web speed: a click on the clock shows the time left and when it ends, sooner at 1.5×; the player opened after a reload keeps that clock', { app: 'web', timeout: 90000 }, async (t) => {
+  const { page } = t;
+  const { nl, e3 } = await playE3(t);
+  await webKey(page, 'k');   // paused: the bar stays up and the time left holds still
+  assert.match(await clock(page), /^\d[\d:]* \/ \d[\d:]*$/, 'time played / total at first');
+  await clickOn(page, '.wplayer__time', /\//, { scope: 'page' });
+  await page.waitFor((sel, src) => new RegExp(src).test(document.querySelector(sel + ' .wplayer__time').textContent.replace(/\s+/g, ' ').trim()), { what: 'the clock on time left', timeout: 5000 }, PLAYER, LEFT.source);
+  const one = await clock(page);
+  const left = leftSec(one);
+  assert(left > 600, 'a long way to go in ' + e3.Name + ': ' + one);
+  const want = await page.eval((s) => {
+    const d = new Date(Date.now() + s * 1000);
+    return d.getHours() * 60 + d.getMinutes();
+  }, left);
+  assert(Math.min(after(want, endsMin(one)), after(endsMin(one), want)) <= 1, 'ends now + time left: ' + one + ', want minute ' + want);
+  assert.equal(await page.eval((sel) => document.querySelector(sel + ' .wplayer__time').dataset.tip, PLAYER), 'Show time played');
+
+  await webKey(page, '>');
+  await webKey(page, '>');
+  await speedIs(page, 1.5, '1.5×', '1.5×');
+  await page.waitFor((sel, was) => document.querySelector(sel + ' .wplayer__time').textContent.replace(/\s+/g, ' ').trim() !== was, { what: 'the end time at 1.5×', timeout: 5000 }, PLAYER, one);
+  const fast = await clock(page);
+  assert.match(fast, LEFT, 'still time left at 1.5×');
+  const sooner = after(endsMin(one), endsMin(fast));
+  assert(Math.abs(sooner - left / 3 / 60) <= 1.5, 'a third of ' + left + ' s sooner at 1.5×: ' + one + ' → ' + fast);
+
+  await webKey(page, 'Escape');
+  await page.waitFor((sel) => !document.querySelector(sel)?.checkVisibility(), { what: 'the player closed', timeout: 8000 }, PLAYER);
+  await bootWeb(t, { path: '/show/' + nl.Id });
+  await waitRoute(page, 'detail', { h1: nl.Name });
+  await directPlay(page);
+  await clickOn(page, '.btn--primary', /^Resume/);
+  await playing(page, 'S1 · E3 · ' + e3.Name);
+  assert.match(await clock(page), LEFT, 'reloaded and opened again: still time left');
+  await webKey(page, 'Escape');
+});
+
+test('web speed: a trailer has no speed button, > leaves it at normal speed, the "?" list does not name the keys and its time left names no end', { app: 'web', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   assert(srv.media.trailer, 'fixture trailer HLS (ffmpeg): ' + (srv.media.error || 'missing'));
   const m = w.list('Movie').find((x) => (x.RemoteTrailers || []).length);
   w.ml.trailers.set(/v=([\w-]{11})/.exec(m.RemoteTrailers[0].Url)[1], {});
-  await bootWeb(t, { path: '/movie/' + m.Id });
+  await bootWeb(t, { path: '/movie/' + m.Id, storage: { 'reel.web.clock': 'left' } });
   await waitRoute(page, 'detail', { h1: m.Name });
   await clickOn(page, 'button, a, [role="button"]', /^Trailer$/);
   await page.waitFor((sel) => {
@@ -280,6 +338,7 @@ test('web speed: a trailer has no speed button, > leaves it at normal speed and 
 
   await webKey(page, '>');
   assert.deepEqual(await speed(page), { rate: 1, def: 1, name: null, text: null }, 'no button, normal speed');
+  assert.match(await clock(page), /^−\d[\d:]* \/ \d[\d:]*$/, 'a trailer\'s time left names no end');
   await webKey(page, '?');
   const keys = await page.waitFor(() => {
     const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.checkVisibility() && /Keyboard shortcuts/.test(x.textContent));

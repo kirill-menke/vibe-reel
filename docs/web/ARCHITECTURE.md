@@ -206,7 +206,11 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     error card. Every button has a tooltip naming its key, above the scrubber for the
     bottom row; a keyboard-focus tooltip fades after ~2.4 s.
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
-    the pointer. The bar's clock shows elapsed / total; a click flips it to time left.
+    the pointer. The bar's clock shows elapsed / total; a click flips it to time left
+    and the time of day it ends ("−39:59 · ends 22:47", 24-hour, `endClock` in
+    `player/shortcuts.js`: now + time left ÷ the speed, re-read every 15 s so it slides
+    on in a pause). A trailer's time left keeps "/ total". The mode is remembered in
+    `reel.web.clock`.
   - Speed: for a film or an episode, never a trailer, the bar has a text
     button with the current speed ("1×") before Episodes. It opens `P.panel = 'speed'`,
     a popover in the Chapters panel's shell with `SPEEDS` (0.5×, 0.75×, Normal, 1.25×,
@@ -216,7 +220,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     video's `playbackRate` and `defaultPlaybackRate` (loading a source, as the next
     episode or a quality switch does, puts the rate back to the default) and follows
     the element's `ratechange`. It is 1 again whenever the player closes: nothing is
-    stored. At 1000 px and below the button is as wide as the round ones
+    stored. At 1040 px and below the button is as wide as the round ones
     (`e2e/scenarios/8l-web-speed.test.mjs`).
   - Episodes (`player/EpisodePanel.svelte`, web only): while a library episode plays
     (not a trailer, not a title watched while it downloads) the bar has an Episodes
@@ -251,12 +255,15 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   - The control row fits down to 800 px with everything an episode away from home shows
     (Chapters, audio, subtitles, the quality chip, speed, Episodes, Next, PiP, full
     screen) and the volume slider open: the chips drop their detail at 1430 px and
-    below and are icons at 1230 px and below; at 1000 px and below the volume slider
+    below and are icons at 1230 px and below; at 1040 px and below the volume slider
     opens over the clock (which fades out meanwhile) instead of pushing the row, for the
     pointer and for keyboard focus only, so a click on the speaker does not keep the
-    clock hidden. The widths are measured in `web/src/styles/player.css` and pinned by
-    the test 'web speed: with all nine controls after the clock the row fits the window
-    from 1440 px down to 800 px, also while the volume slider is open' of
+    clock hidden. The clock on time left and its end is 34 px wider: with all nine
+    controls (`.wplayer__time--ends`, nine after the spacer) the chips drop their detail
+    at 1470 px and their words at 1270 px. The widths are measured in
+    `web/src/styles/player.css` and pinned, in both clock modes, by the test 'web speed:
+    with all nine controls after the clock the row fits the window from 1440 px down to
+    800 px, also while the volume slider is open, …' of
     `e2e/scenarios/8l-web-speed.test.mjs`. `.wplayer` is `overflow: clip`.
   - Trailers: a failure keeps the player up with an error card (Retry · Open on YouTube ·
     Close; no tab opens by itself, the app is never navigated away) and the raw yt-dlp

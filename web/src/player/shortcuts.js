@@ -1,4 +1,4 @@
-/* The desktop player's keyboard map, speed steps and volume memory, kept
+/* The desktop player's keyboard map, speed steps, volume and clock memory, kept
  * free of Svelte and of the engine so test/web can pin them
  * (test/web/shortcuts.web.test.js). The speeds themselves are src/lib/speed.js,
  * shared with the phone's player.
@@ -11,6 +11,7 @@ import { SPEEDS } from '$lib/speed.js';
 export const SEEK_STEP = 10;
 export const VOL_STEP = 0.05;
 export const VOL_KEY = 'reel.web.volume';
+export const CLOCK_KEY = 'reel.web.clock';
 
 /** The next speed of SPEEDS above (dir > 0) or below `rate`; `rate` itself at
  * either end of the list.
@@ -156,5 +157,29 @@ export function loadVolume() {
 export function saveVolume(v) {
   try {
     globalThis.localStorage.setItem(VOL_KEY, String(clampVolume(v)));
+  } catch {}
+}
+
+/** The wall-clock time ("22:47", 24-hour) at which `leftSec` of media ends
+ * when it plays from `nowMs` at `rate` (1.5× ends sooner, 0.5× later).
+ * @param {number} nowMs @param {number} leftSec @param {number} rate @returns {string} */
+export function endClock(nowMs, leftSec, rate) {
+  const d = new Date(nowMs + (Math.max(0, leftSec) / (rate > 0 ? rate : 1)) * 1000);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+/** Whether the bar's clock was left on time left (true) or time played. */
+export function loadClock() {
+  try {
+    return globalThis.localStorage.getItem(CLOCK_KEY) === 'left';
+  } catch {
+    return false;
+  }
+}
+
+/** @param {boolean} left */
+export function saveClock(left) {
+  try {
+    globalThis.localStorage.setItem(CLOCK_KEY, left ? 'left' : 'played');
   } catch {}
 }

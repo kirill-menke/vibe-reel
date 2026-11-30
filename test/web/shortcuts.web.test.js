@@ -1,4 +1,4 @@
-/* The desktop player's keyboard map, speeds and volume memory (web/src/player/
+/* The desktop player's keyboard map, speeds, volume memory and clock (web/src/player/
  * shortcuts.js, and src/lib/speed.js for the speeds both players list).
  * WebPlayer.svelte asks keyAction() what a key means and
  * decides whether it applies right now; the "?" list renders SHORTCUTS, so
@@ -7,7 +7,7 @@
  * private window, blocked site data) falls back to full volume instead of
  * breaking the player. */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, stepSpeed, clampVolume, loadVolume, saveVolume } from '../../web/src/player/shortcuts.js';
+import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, CLOCK_KEY, stepSpeed, clampVolume, loadVolume, saveVolume, endClock, loadClock, saveClock } from '../../web/src/player/shortcuts.js';
 import { SPEEDS, speedText, speedName } from '../../src/lib/speed.js';
 
 const k = (key, mods = {}) => keyAction({ key, ...mods });
@@ -173,5 +173,35 @@ describe('volume memory', () => {
     });
     expect(loadVolume()).toBeNull();
     expect(() => saveVolume(0.5)).not.toThrow();
+  });
+});
+
+describe('the clock', () => {
+  const at = (h, m) => new Date(2026, 10, 30, h, m).getTime();
+
+  it('says when what is left ends, at the speed it plays', () => {
+    expect(endClock(at(22, 0), 2820, 1)).toBe('22:47');
+    expect(endClock(at(22, 0), 2820, 1.5)).toBe('22:31');
+    expect(endClock(at(22, 0), 2820, 0.5)).toBe('23:34');
+    expect(endClock(at(23, 50), 900, 1)).toBe('00:05'); // past midnight
+    expect(endClock(at(9, 5), 0, 1)).toBe('09:05');
+    expect(endClock(at(9, 5), -30, 1)).toBe('09:05'); // a playhead past the end
+  });
+
+  it('remembers time left, and falls back to time played', () => {
+    expect(loadClock()).toBe(false);
+    saveClock(true);
+    expect(localStorage.getItem(CLOCK_KEY)).toBe('left');
+    expect(loadClock()).toBe(true);
+    saveClock(false);
+    expect(loadClock()).toBe(false);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(loadClock()).toBe(false);
+    expect(() => saveClock(true)).not.toThrow();
   });
 });
