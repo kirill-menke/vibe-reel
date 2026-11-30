@@ -1,8 +1,8 @@
 /* Phone Library: the line under a poster says what the grid is sorted by
  * (phone/src/lib/sortsub.js, used by screens/Library.svelte). Sorted by
  * Runtime a movie tile reads "1 h 32 min", sorted by Rating "1990 · ★ 8.7";
- * the default sort keeps the year. Both captions fit their line in the
- * three-column grid.
+ * the default sort keeps the year. In the Shows grid a partly watched show
+ * reads "6 to watch". Every caption fits its line in the three-column grid.
  * UI-agnostic: the sort menu's items, tile labels and captions, the fake's world. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootPhone, openTab, tapIn } from '../lib/phone.mjs';
@@ -83,4 +83,32 @@ test('phone sort caption: Movies sorted by Runtime caption each tile with its ru
   t.log(JSON.stringify(got.map((x) => x.sub)));
   assert.deepEqual(got.map((x) => x.sub), best.map((m) => yearOf(m) + ' · ★ ' + m.CommunityRating.toFixed(1)), 'Rating: each tile says its year and rating');
   assert(got.every((x) => x.fits), 'year and rating fit their line: ' + JSON.stringify(got.filter((x) => !x.fits)));
+});
+
+test('phone sort caption: in the Shows grid a partly watched show says how many episodes are left to watch, the others keep the year', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  await bootPhone(t);
+  await openTab(page, 'Shows');
+
+  const want = ['Paper Kingdom', 'Electric Orchard', 'The Hollow Signal', 'Velvet Archive', 'Restless Comet'];
+  const got = await page.waitFor((names) => {
+    const s = [...document.querySelectorAll('.screen.lib')].find((x) => x.checkVisibility());
+    if (!s || s.querySelector('.lib__grid.lib__dim')) return null;
+    const out = names.map((n) => {
+      const e = [...s.querySelectorAll('.lib__grid .tile[role="button"]')].find((x) => x.getAttribute('aria-label') === n);
+      const c = e?.querySelector('.tile__sub');
+      if (!c) return null;
+      const r = document.createRange();
+      r.selectNodeContents(c);
+      const text = Math.ceil(r.getBoundingClientRect().width);
+      return { sub: c.textContent.trim(), bar: !!e.querySelector('.tile__progress'), text, room: c.clientWidth, fits: c.scrollWidth <= c.clientWidth && text * 1.24 <= c.clientWidth - 6 };
+    });
+    return out.every(Boolean) ? out : null;
+  }, { what: 'the Shows grid', timeout: 8000 }, want);
+  t.log(JSON.stringify(got));
+  const year = (n) => String(yearOf(srv.world.byName('Series', n)));
+  // seed: Paper Kingdom 6 of 12 episodes watched, Electric Orchard 4 of 10
+  assert.deepEqual(got.map((x) => x.sub), ['6 to watch', '6 to watch', year('The Hollow Signal'), year('Velvet Archive'), year('Restless Comet')]);
+  assert.deepEqual(got.map((x) => x.bar), [true, true, false, false, false], 'the count sits under the tiles that draw the progress bar, and only there');
+  assert(got.every((x) => x.fits), 'the caption fits its line: ' + JSON.stringify(got.filter((x) => !x.fits)));
 });

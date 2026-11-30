@@ -445,10 +445,12 @@ semantics:
   pending tiles and tiles with a download in flight keep their download caption. No field is
   added to `LIST_FIELDS`: Jellyfin always returns `RunTimeTicks` and `CommunityRating`.
   `test/phone/sortsub.test.js`, `e2e/scenarios/5h-phone-sort-caption.test.mjs` (also that
-  both captions fit their line at +24 % text on a 375 pt screen). The helper's last branch,
-  "6 episodes left" under a partly watched show, is inside `__WEB__` and not in the phone
-  build: the phone keeps the year there (a three-column tile at +24 % text is not measured
-  for "12 episodes left").
+  every caption fits its line at +24 % text on a 375 pt screen). A partly watched show
+  (the condition of Tile's progress bar, `UserData.PlayedPercentage` and not `Played`, plus
+  `UnplayedItemCount > 0`) reads "6 to watch" instead of the year, except sorted by First
+  aired (`year`); the web's "6 episodes left" does not fit a three-column tile at +24 % text
+  (folded with `__WEB__` in the helper). It departs from screens/03-library-shows.html,
+  which captions such a tile with the next episode ("S2 · E4"): no grid request carries it.
 - The Movies / Shows chip row (`.lib .chips`, `styles/library.css`) scrolls sideways when
   its three chips are wider than the screen (Movies at 393 pt: 422 of 393), and fades over
   the gutter at both edges with a static `mask-image`, so a chip that runs off the screen

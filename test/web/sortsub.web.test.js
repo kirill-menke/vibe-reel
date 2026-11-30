@@ -2,7 +2,7 @@
  * (the tile draws its progress bar) is captioned with the episodes left
  * instead of the year. Shows not started or watched, movies, and the Runtime
  * and Rating sorts keep what they had (test/phone/sortsub.test.js holds the
- * phone, where the branch is not built). */
+ * phone, whose short form is "6 to watch"). */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { freshImport } from '../helpers/modules.js';
 

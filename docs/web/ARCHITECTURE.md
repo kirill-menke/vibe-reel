@@ -402,9 +402,9 @@ is not wired on the web): a click of any length stays a click.
 - A Library tile's caption follows the sort, as on the phone (shared
   `phone/src/lib/sortsub.js`): the runtime under Runtime, "year · ★ rating" under Rating,
   the year otherwise. `e2e/scenarios/8b-web-sort-caption.test.mjs`.
-- Web only (the `__WEB__` branch of `sortSub`): a show that is partly watched reads
-  "6 episodes left" ("1 episode left") instead of the year, except sorted by First aired
-  (sort id `year`), where the year is what the grid is ordered by and stays on every tile
+- A show that is partly watched reads "6 episodes left" ("1 episode left") instead of the
+  year (the phone's narrow tile reads "6 to watch", folded with `__WEB__`), except sorted by
+  First aired (sort id `year`), where the year is what the grid is ordered by and stays on every tile
   (Runtime and Rating keep their value too). The condition is the one under which
   `Tile.svelte` draws the progress bar
   (`UserData.PlayedPercentage` and not `Played`) plus `UnplayedItemCount > 0`, so bar and
