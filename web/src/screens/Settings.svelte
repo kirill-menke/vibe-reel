@@ -4,7 +4,8 @@
    * have (offline downloads, push notifications), without the My library
    * row (the avatar's menu is the one way there), without the subtitle
    * size row (the player's Audio & Subtitles panel sets it where the
-   * subtitle is on screen) and with desktop wording.
+   * subtitle is on screen), without the Server row (the avatar's menu
+   * names the host: 'In this browser · host') and with desktop wording.
    * Every value is the shared one: src/lib/settings.svelte.js (SET /
    * setSetting) and the engine's per-device streaming cap, which
    * lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
@@ -49,13 +50,6 @@
   );
 
   const langName = (/** @type {string} */ code) => (LANGS.find(([c]) => c === code) || [code, code])[1];
-  const host = (() => {
-    try {
-      return new URL(cfg.server, location.href).host;
-    } catch {
-      return cfg.server;
-    }
-  })();
 </script>
 
 <main class="screen settings" use:scrollPast={{ y: 24, onchange: (s) => (solid = s) }}>
@@ -108,7 +102,6 @@
       </List>
 
       <List group label="About">
-        <Row title="Server" value={host} class="selectable" />
         <Row title="Version" value="{appinfo.title} {appinfo.version} · Web" class="selectable" />
       </List>
     </div>

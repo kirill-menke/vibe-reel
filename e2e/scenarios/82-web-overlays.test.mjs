@@ -17,7 +17,7 @@ const BELL_BTN = 'button[aria-label^="Notifications"]';
 /* anything that is not a read: a context menu, a popover or Esc must not change state */
 const writes = (srv) => srv.log.filter((e) => e.method !== 'GET' && e.method !== 'HEAD' && e.method !== 'OPTIONS');
 
-test('web popovers: the avatar opens Accounts (alice, Settings, Sign out); Esc closes it; its Settings row opens /settings', { app: 'web', fast: true }, async (t) => {
+test('web popovers: the avatar opens Accounts (alice, Settings, Sign out, the server host); Esc closes it; its Settings row opens /settings', { app: 'web', fast: true }, async (t) => {
   const { page, srv } = t;
   await bootWeb(t);
   await waitRoute(page, 'home', { h1: 'Northern Line' });
@@ -25,6 +25,8 @@ test('web popovers: the avatar opens Accounts (alice, Settings, Sign out); Esc c
   await dialogUp(page, 'Accounts');
   const text = await page.eval(() => [...document.querySelectorAll('[role="dialog"]')].find((d) => d.checkVisibility()).innerText.replace(/\s+/g, ' '));
   for (const s of ['alice', 'Settings', 'Sign out']) assert(text.includes(s), `Accounts lists ${s}: ${text}`);
+  const label = await page.eval(() => [...document.querySelectorAll('[role="dialog"]')].find((d) => d.checkVisibility()).querySelector('.group__label')?.textContent.trim());
+  assert.equal(label, 'In this browser · ' + new URL(srv.urls.web).host, 'the popover names the server host (Settings has no Server row)');
   assert.equal((await webState(page)).route, 'home', 'the page stays under the popover');
 
   await webKey(page, 'Escape');
