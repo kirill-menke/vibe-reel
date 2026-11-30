@@ -125,7 +125,8 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   card holds does not start the countdown under the finger; a seek back before the credits
   releases the hold. `upNextHeld()` is the card's reactive reader. While the card holds, the
   lock screen's Now Playing (Media Session, `Player.svelte`) reads "Still watching?" over
-  "Next: E4 · Title", and once the file has ended its Play is the card's Play now: over AirPlay
+  "Next: E4 · Title" ("Next: S2 · E1 · Title" across a season finale, as the portrait Up Next
+  row names it), and once the file has ended its Play is the card's Play now: over AirPlay
   with the iPhone locked the TV shows only the last frame, and the lock screen is the one place
   that can say why. No setting: "Autoplay next
   episode" stays the only control, and its group's footer says when Up Next asks. That is the

@@ -82,6 +82,17 @@ describe('phone player: the lock screen while Up Next holds', () => {
     expect(ms.metadata.artist).toBe('Next: E4 · Terminus');
   });
 
+  it('held on a season finale: the lock screen and the portrait Up Next row name the next season', async () => {
+    const S3E1 = { ...ep(1, 'New Line'), Id: 's3e1', ParentIndexNumber: 3, SeasonId: 'season3' };
+    await play({ held: true, state: { next: S3E1 } });
+    expect(ms.metadata.artist).toBe('Next: S3 · E1 · New Line');
+    expect(document.querySelector('.vr-pport-next .episode__num')?.textContent).toBe('S3 · E1 · 45m');
+    m.svelte.unmount(comp);
+
+    await play({ held: false });
+    expect(document.querySelector('.vr-pport-next .episode__num')?.textContent).toBe('E4 · 45m');
+  });
+
   it('held, after Watch credits took the card away: the episode again', async () => {
     await play({ held: true, state: { upNextOff: true } });
     expect(ms.metadata.title).toBe('S2 · E3 · Last Train');

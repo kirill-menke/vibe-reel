@@ -53,7 +53,8 @@ export function groupDownloads(list) {
 /** The finished copy that directly follows `entry` in its show, for the same
  * account: the next episode of its season, or with no later episode of that
  * season saved the first one of the season after it. Never across a gap: an
- * episode in between that is not saved ends the row.
+ * episode in between that is not saved ends the row. Specials (season 0) lead
+ * into season 1: Jellyfin lists the Specials season first too.
  * @param {VR.OfflineEntry[]} list @param {VR.OfflineEntry} entry @returns {VR.OfflineEntry | null} */
 export function nextSaved(list, entry) {
   const at = CODE.exec(entry.line || '');

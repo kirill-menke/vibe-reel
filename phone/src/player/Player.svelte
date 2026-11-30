@@ -265,6 +265,14 @@
   const epCode = $derived(isEp ? 'S' + (item.ParentIndexNumber ?? 0) + ' · E' + (item.IndexNumber ?? 0) : '');
   const showLine = $derived(P.trailer ? 'Trailer' : isEp ? item.SeriesName || '' : item.ProductionYear ? String(item.ProductionYear) : '');
   const epLine = $derived(P.trailer ? item.Name || '' : isEp ? [epCode, item.Name].filter(Boolean).join(' · ') : item.Name || '');
+  /* the next episode as the portrait row and the lock screen name it: 'E4', and
+   * on a season jump 'S2 · E1' (the Up Next card says 'Season 2' there too) */
+  const nextCode = $derived.by(() => {
+    const n = P.next;
+    if (!n || n.IndexNumber == null) return '';
+    const jump = n.ParentIndexNumber != null && P.detailItem && P.detailItem.ParentIndexNumber !== n.ParentIndexNumber;
+    return (jump ? 'S' + n.ParentIndexNumber + ' · ' : '') + 'E' + n.IndexNumber;
+  });
 
   /* ---------------- tracks (chips) ---------------- */
   const tracks = $derived(describeTracks(P.source, P.detailItem));
@@ -911,7 +919,7 @@
     try {
       ms.metadata = new MediaMetadata({
         title: n ? 'Still watching?' : P.trailer ? (it.Name || 'Trailer') + ' — Trailer' : isEp ? [epCode, it.Name].filter(Boolean).join(' · ') : it.Name || '',
-        artist: n ? 'Next: ' + [n.IndexNumber != null ? 'E' + n.IndexNumber : '', n.Name].filter(Boolean).join(' · ') : isEp ? it.SeriesName || '' : it.ProductionYear ? String(it.ProductionYear) : '',
+        artist: n ? 'Next: ' + [nextCode, n.Name].filter(Boolean).join(' · ') : isEp ? it.SeriesName || '' : it.ProductionYear ? String(it.ProductionYear) : '',
         album: 'VibeReel',
         artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : []
       });
@@ -1265,7 +1273,7 @@
             <button class="episode" type="button" onclick={() => playNext(true)}>
               <div class="episode__still"><div class="art">{#if still}<img src={still} alt="" loading="lazy" />{/if}</div></div>
               <div class="episode__head">
-                <p class="episode__num">{['E' + (P.next.IndexNumber ?? ''), P.next.RunTimeTicks ? fmtRuntime(P.next.RunTimeTicks) : ''].filter(Boolean).join(' · ')}</p>
+                <p class="episode__num">{[nextCode, P.next.RunTimeTicks ? fmtRuntime(P.next.RunTimeTicks) : ''].filter(Boolean).join(' · ')}</p>
                 <p class="episode__title">{P.next.Name || ''}</p>
               </div>
             </button>
