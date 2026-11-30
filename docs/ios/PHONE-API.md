@@ -124,7 +124,8 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   CollectionRail all do; LookupDetail's Add button speaks the same language: + → spinner → ✓
   "Added" → status), tint (`avgColor()` of the
   image's blurhash → tinted loading placeholder), download ({status: 'downloading'|'queued', p,
-  sub}), onclick, onlongpress(detail), label, class, children`. No play glyph and no library-status
+  sub}), onclick, onlongpress(detail), disabled (no tap, `aria-disabled`, faded to 0.4; the long
+  press still works), label, class, children`. No play glyph and no library-status
   badge/caption: the quick-add "+" (`onadd`) is the only mark of an addable title (round 3).
 - **Rail** `title, sub, head snippet, label, bind:track, children` — no "See all" (round 3). A
   track resting at its start stays there when its tiles change (a tile added before the first).

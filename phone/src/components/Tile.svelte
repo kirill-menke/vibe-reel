@@ -33,6 +33,8 @@
    *               `sub` replaces the caption's sub (gold while downloading)
    *   skeleton    render the loading placeholder instead (variant decides shape)
    *   onclick     tap;   onlongpress(detail)  hold 500 ms (context menu)
+   *   disabled    the tap does nothing now: faded (0.4, as a disabled button)
+   *               and aria-disabled; the long press still opens the menu
    *   label       aria-label (defaults to the title)
    *   class       extra classes on .tile;  children  extra overlays in the frame */
   import Art from './Art.svelte';
@@ -47,7 +49,7 @@
   import { scale } from 'svelte/transition';
   import { rm, rmOut, DUR, springEase, easeIn } from '../lib/safe.js';
 
-  /** @type {{ item?: Jf.BaseItemDto | null, variant?: 'poster' | 'landscape', fluid?: boolean, title?: string, sub?: string, subGold?: boolean, img?: string | null, eager?: boolean, progress?: number | null, inline?: boolean, badge?: VR.TileBadge | null, watched?: boolean, count?: number, rank?: number | null, onadd?: ((e: Event) => unknown) | null, addState?: VR.AddState | null, tint?: string | null, download?: VR.TileDownload | null, skeleton?: boolean, onclick?: ((e: MouseEvent | KeyboardEvent) => unknown) | null, onlongpress?: ((d: VR.LongPressDetail) => unknown) | null, label?: string, class?: string, children?: VR.Snip }} */
+  /** @type {{ item?: Jf.BaseItemDto | null, variant?: 'poster' | 'landscape', fluid?: boolean, title?: string, sub?: string, subGold?: boolean, img?: string | null, eager?: boolean, progress?: number | null, inline?: boolean, badge?: VR.TileBadge | null, watched?: boolean, count?: number, rank?: number | null, onadd?: ((e: Event) => unknown) | null, addState?: VR.AddState | null, tint?: string | null, download?: VR.TileDownload | null, skeleton?: boolean, onclick?: ((e: MouseEvent | KeyboardEvent) => unknown) | null, onlongpress?: ((d: VR.LongPressDetail) => unknown) | null, disabled?: boolean, label?: string, class?: string, children?: VR.Snip }} */
   let {
     item = null,
     variant = 'poster',
@@ -70,6 +72,7 @@
     skeleton = false,
     onclick = null,
     onlongpress = null,
+    disabled = false,
     label = '',
     class: cls = '',
     children
@@ -109,7 +112,7 @@
 
   /** @param {MouseEvent | KeyboardEvent} e */
   function tap(e) {
-    onclick?.(e);
+    if (!disabled) onclick?.(e);
   }
   /** @param {Event} e */
   function add(e) {
@@ -156,6 +159,7 @@
     role="button"
     tabindex="0"
     aria-label={label || tTitle}
+    aria-disabled={disabled || undefined}
     onclick={tap}
     onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && tap(e)}
     use:longpress={{ onlongpress, disabled: !onlongpress }}

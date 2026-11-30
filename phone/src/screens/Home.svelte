@@ -29,7 +29,8 @@
    * Continue Watching / Next Up / hero start waits for the live item (a
    * snapshot item has no MediaSources). Without the server (conn.offline)
    * nothing starts, except on the phone a title saved on the iPhone: its
-   * copy plays (playSaved). Every rail change animates the same
+   * copy plays (playSaved), and every other Continue Watching / Next Up
+   * tile is shown disabled (offTile). Every rail change animates the same
    * way: a new tile grows in, a removed one shrinks away, the rest glide
    * (flip), and a rail that empties folds its height (polish HOME-03/04). */
   import { onMount, onDestroy, untrack, tick } from 'svelte';
@@ -249,6 +250,9 @@
    * from where the copy was left, or from where the item painted here was
    * left when that is later. */
   const saved = (/** @type {Jf.BaseItemDto} */ it) => entryOf(it.Id)?.state === 'done';
+  /* …and a Continue Watching / Next Up tile that cannot start says so: faded
+   * like the hero's disabled Resume, so the saved ones stand out (phone only) */
+  const offTile = (/** @type {Jf.BaseItemDto} */ it) => !__WEB__ && conn.offline && !saved(it);
   /** @param {Jf.BaseItemDto} it */
   async function playSaved(it) {
     if (!saved(it)) return;
@@ -1111,6 +1115,7 @@
                 label="Play {titleOf(it)}"
                 class={waiting === it.Id ? 'is-pressed' : ''}
                 onclick={() => playTile(it)}
+                disabled={offTile(it)}
                 onlongpress={(d) => openMenu('cw', it, d)}
               />
             </div>
@@ -1136,6 +1141,7 @@
                 label="Play {titleOf(it)}"
                 class={waiting === it.Id ? 'is-pressed' : ''}
                 onclick={() => playTile(it)}
+                disabled={offTile(it)}
                 onlongpress={(d) => openMenu('nextup', it, d)}
               />
             </div>

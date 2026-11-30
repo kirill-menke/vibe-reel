@@ -527,6 +527,9 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .tile__queued { display: grid; justify-items: center; gap: 4px; font: var(--t-micro); letter-spacing: var(--t-micro-ls); text-transform: uppercase; color: var(--text-dim); }
 /* Watched: tick in corner, art slightly quieter */
 .tile--watched .tile__frame > .art { opacity: 0.72; }
+/* Disabled (Home offline: no copy saved on the iPhone): faded like .btn[disabled];
+   press.js skips it, the long press still opens its menu */
+.tile[aria-disabled="true"] { opacity: 0.4; }
 
 /* Poster grid */
 .count { padding: var(--s-2) var(--gutter) var(--s-3); font: var(--t-caption); color: var(--text-faint); font-variant-numeric: tabular-nums; }

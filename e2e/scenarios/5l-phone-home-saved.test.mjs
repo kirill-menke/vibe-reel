@@ -26,7 +26,7 @@ const resume = (page) => page.eval(() => {
   return b ? { disabled: b.disabled, h: b.getBoundingClientRect().height } : null;
 });
 
-test('phone home saved: with /jf down the hero’s Resume and a tile start the copy saved on the iPhone; a tile without a copy does nothing', { app: 'phone', timeout: 90000, allowErrors: HTTP_503 }, async (t) => {
+test('phone home saved: with /jf down the hero’s Resume and a tile start the copy saved on the iPhone; a tile without a copy is faded and does nothing', { app: 'phone', timeout: 90000, allowErrors: HTTP_503 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   await bootPhone(t);
@@ -60,6 +60,14 @@ test('phone home saved: with /jf down the hero’s Resume and a tile start the c
   // the hero's title is saved: Resume is a live 44 pt button
   const btn = await resume(page);
   assert(btn && !btn.disabled && btn.h >= 44, 'Resume is enabled for a saved title: ' + JSON.stringify(btn));
+
+  // a tile without a copy is shown disabled, the saved one is not
+  const look = (id) => page.eval((sel) => {
+    const el = document.querySelector(sel);
+    return { off: el.getAttribute('aria-disabled'), opacity: getComputedStyle(el).opacity };
+  }, '[data-cell="cw-' + id + '"] [role="button"]');
+  assert.deepEqual(await look(without), { off: 'true', opacity: '0.4' }, 'the tile without a copy is faded');
+  assert.deepEqual(await look(withCopy), { off: null, opacity: '1' }, 'the saved tile is not');
 
   // a tile without a copy: nothing starts, nothing is said
   await tapIn(page, '[data-cell="cw-' + without + '"] [role="button"]', /^Play /);

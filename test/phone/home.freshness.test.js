@@ -587,6 +587,8 @@ describe('Home and its snapshot', () => {
 describe('without the server, a title saved on the iPhone plays from Home', () => {
   const copy = (id, o) => ({ id, user: 'u1', dir: 'u1.' + id, type: 'Movie', title: id, state: 'done', done: 3, total: 3, pos: 0, posAt: 0, sync: false, dur: 3000, ...o });
   const resume = (target) => [...target.querySelectorAll('.homehero__body:not([inert]) .hero__actions button')].find((b) => b.textContent.trim() === 'Resume');
+  // a tile that cannot start is shown disabled; one that can is not
+  const off = (target, cell) => target.querySelector(`[data-cell="${cell}"] [role="button"]`).getAttribute('aria-disabled') === 'true';
   async function offlineHome(index) {
     await setup({ storage: { 'reel.offline': index } });
     srv.resume.push(CW2());
@@ -598,7 +600,7 @@ describe('without the server, a title saved on the iPhone plays from Home', () =
     return { target, play };
   }
 
-  it('the hero’s title is saved: Resume stays enabled and starts the copy; a tile without a copy does nothing', async () => {
+  it('the hero’s title is saved: Resume stays enabled and starts the copy; a tile without a copy is disabled and does nothing', async () => {
     const { target, play } = await offlineHome([copy('cw1'), copy('cw2', { state: 'paused', done: 1 })]);
     expect(resume(target).disabled).toBe(false);
     resume(target).click();
@@ -607,6 +609,9 @@ describe('without the server, a title saved on the iPhone plays from Home', () =
     expect(play.mock.calls[0][0]).toBe('cw1');
     // the item Home shows goes along: where the title was left, as far as this iPhone knows
     expect(play.mock.calls[0][1].last).toMatchObject({ Id: 'cw1', UserData: { PlaybackPositionTicks: 6e9 } });
+    // an unfinished copy is no copy: that tile and the Next Up tile without one are disabled
+    expect(off(target, 'cw-cw2')).toBe(true);
+    expect(off(target, 'nextup-nu1')).toBe(true);
     target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
     target.querySelector('[data-cell="nextup-nu1"] [role="button"]').click();
     await clock.tick(100);
@@ -617,6 +622,8 @@ describe('without the server, a title saved on the iPhone plays from Home', () =
   it('a tile’s title is saved: a tap starts the copy; the hero has none and its Resume is disabled', async () => {
     const { target, play } = await offlineHome([copy('cw2'), copy('cw1', { user: 'u2', dir: 'u2.cw1' })]);
     expect(resume(target).disabled).toBe(true);
+    expect(off(target, 'cw-cw2')).toBe(false);
+    expect(off(target, 'nextup-nu1')).toBe(true);
     target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
     await clock.tick(100);
     expect(play.mock.calls.map((c) => c[0])).toEqual(['cw2']);
@@ -626,6 +633,7 @@ describe('without the server, a title saved on the iPhone plays from Home', () =
     const { target, play } = await offlineHome([copy('cw1'), copy('cw2')]);
     m.conn.conn.offline = false;
     m.svelte.flushSync();
+    expect(off(target, 'nextup-nu1')).toBe(false);
     target.querySelector('[data-cell="cw-cw2"] [role="button"]').click();
     await clock.tick(500);
     expect(play).not.toHaveBeenCalled();

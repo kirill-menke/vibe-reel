@@ -570,7 +570,9 @@ semantics:
   and a Continue Watching / Next Up tile whose item has a finished copy of this account
   (`entryOf(id)?.state === 'done'`) call `playOffline(id, { last: item })` (`Home.svelte`
   `playSaved`, inside `!__WEB__`); the hero's button is enabled for such a title and disabled
-  for every other, a tile without a copy does nothing, and "Play from beginning" stays
+  for every other, a tile without a copy is disabled like that button (`offTile` → Tile
+  `disabled`: `aria-disabled`, 0.4 opacity, no tap, no press; its long press still opens the
+  menu), so the saved tiles stand out, and "Play from beginning" stays
   disabled. `last` is the item Home painted (the snapshot keeps `PlaybackPositionTicks` and
   `LastPlayedDate`): `playOffline` takes its position by the rule it applies to a fresh server
   answer (later than the copy's `posAt`, and nothing of the copy's left to sync), so Resume
