@@ -454,9 +454,11 @@ is not wired on the web): a click of any length stays a click.
 - One Continue Watching rail, no Next Up rail: Home.svelte's `paintWeb` puts the next
   episodes of the other shows being watched (/Shows/NextUp) after the titles in progress
   in `resume` and leaves `nextUp` empty; `nextIds` tells the two apart. A next episode
-  has no progress bar, the caption "S1 · E4 · 45m" and the same menu, whose "Remove from
+  has no progress bar, the caption "S1 · E4 · 45 min" and the same menu, whose "Remove from
   Continue Watching" hides it until the show's next episode is another one
-  (`hideFromHome('nextup')`).
+  (`hideFromHome('nextup')`). The rail's captions keep the hero's long form ("1 h 4 min
+  left", "S1 · E2 · 23 min left"; Home.svelte's `short` is `dur` in the web build), where
+  the phone's narrower tiles take the compact "1h 4m left".
 - With nothing in progress the hero is the first next episode (slide kind `next`, made in
   both bundles): /Shows/NextUp puts the show watched last first. Eyebrow
   "Next episode", the show's name, the episode's name, "S1 · E4 · 45 min" in the

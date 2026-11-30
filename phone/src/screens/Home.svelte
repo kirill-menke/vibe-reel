@@ -518,10 +518,12 @@
   /** @param {...(string | number | null | undefined)} a */
   const join = (...a) => a.filter(Boolean).join(' · ');
   const cwSub = (/** @type {Jf.BaseItemDto} */ it) => (isEp(it) ? join(se(it), leftOf(it)) : leftOf(it) || String(yearOf(it) || ''));
-  /* the rail tiles put the sub on the title's line, so it is compact —
-   * "S2 · E4 · 23m left", "1h 12m left", "S1 · E4 · 45m" */
+  /* the rail tiles put the sub on the title's line, so on the phone it is
+   * compact — "S2 · E4 · 23m left", "1h 12m left", "S1 · E4 · 45m"; the web's
+   * wider tiles keep the long form of the hero above them ("1 h 12 min left") */
   /** @param {number} sec */
   function short(sec) {
+    if (__WEB__) return dur(sec);
     const t = Math.max(1, Math.round(sec / 60));
     const h = Math.floor(t / 60);
     return h ? h + 'h' + (t % 60 ? ' ' + (t % 60) + 'm' : '') : t + 'm';

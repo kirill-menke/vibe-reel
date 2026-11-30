@@ -239,6 +239,10 @@ test('web Home: a next episode sits in Continue Watching without a progress bar;
     [...document.querySelectorAll('[data-route="home"] section[aria-label="Continue Watching"] [aria-label^="Play "]')].filter((e) => e.checkVisibility()).map((e) => ({
       name: e.getAttribute('aria-label'),
       sub: e.querySelector('.tile__sub')?.textContent.trim(),
+      subCut: (() => {
+        const s = e.querySelector('.tile__sub');
+        return !s || s.scrollWidth > s.clientWidth || s.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.5;
+      })(),
       bar: !!e.querySelector('[role="progressbar"], .tile__progress')
     })));
   const names = async () => (await rail()).map((x) => x.name);
@@ -247,7 +251,9 @@ test('web Home: a next episode sits in Continue Watching without a progress bar;
   t.log(JSON.stringify(before));
   assert.deepEqual(before.map((x) => x.name), ['Play Northern Harbor', 'Play Paper Harbor', 'Play Paper Kingdom', 'Play Electric Orchard']);
   assert.deepEqual(before.map((x) => x.bar), [true, true, false, false], 'a next episode has no progress bar');
-  assert.match(before[2].sub, /^S2 · E1 · \d+m$/, 'a next episode says which one and how long, not how much is left');
+  assert.match(before[2].sub, /^S2 · E1 · \d+ min$/, 'a next episode says which one and how long, not how much is left');
+  assert.match(before[0].sub, /^1 h \d+ min left$/, 'a film says how much is left in the hero\'s long form');
+  assert.deepEqual(before.map((x) => x.subCut), [false, false, false, false], 'every caption shows whole inside its tile');
   assert.equal(await page.eval(() => [...document.querySelectorAll('[data-route="home"] h2')].some((h) => h.textContent.trim() === 'Next Up')), false, 'no Next Up rail');
 
   await clickOn(page, '[role="button"]', /^Play Paper Kingdom$/, { button: 'right' });

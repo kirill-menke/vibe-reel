@@ -422,8 +422,9 @@ semantics:
   status without the percent ("Downloading": the ring holds it; the web's caption keeps it).
   A movie that is downloading is captioned with the time left instead, in the compact form
   of Home's other captions ("1h 11m left", from `etaText` of Library.svelte; the web keeps
-  "1 h 11 min left"), and its name is "<title>, Downloading 43%, 1 h 11 min left"; with no
-  time in the feed, for a show and while `act.stale` the status stays. The same caption is on
+  the long form here as in its Continue Watching rail, "1 h 11 min left"), and its name is
+  "<title>, Downloading 43%, 1 h 11 min left"; with no time in the feed, for a show and
+  while `act.stale` the status stays. The same caption is on
   a Trending tile of that movie and in the menu's preview. The tile opens the pending page
   and has the grid tile's long-press menu (`lib/pendmenu.js`: Open · Cancel download…).
   `components/Rail.svelte` keeps a track resting at its start there when tiles are added

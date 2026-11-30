@@ -82,7 +82,8 @@ describe('web Home: one Continue Watching rail', () => {
     const t = await home({
       resume: [
         movie({ Id: 'cw1', Name: 'Started Movie', UserData: HALF }),
-        episode({ Id: 'cw2', Name: 'Half an Episode', SeriesId: 'sa', SeriesName: 'Show A', IndexNumber: 2, UserData: HALF })
+        episode({ Id: 'cw2', Name: 'Half an Episode', SeriesId: 'sa', SeriesName: 'Show A', IndexNumber: 2, UserData: HALF }),
+        movie({ Id: 'cw3', Name: 'Long Movie', RunTimeTicks: 2 * 3600e7, UserData: HALF })
       ],
       nextup: [
         episode({ Id: 'nu1', Name: 'The Next One', SeriesId: 'sb', SeriesName: 'Show B', IndexNumber: 4 }),
@@ -91,9 +92,11 @@ describe('web Home: one Continue Watching rail', () => {
     });
     expect(rails(t).filter((r) => r === 'Continue Watching' || r === 'Next Up')).toEqual(['Continue Watching']);
     expect(t.querySelector('[data-cell^="nextup-"]')).toBe(null);
+    // the rail's captions take the hero's long form: the web's tiles have the room
     expect(cells(t)).toEqual([
-      { cell: 'cw-cw2', name: 'Play Show A', sub: 'S1 · E2 · 23m left', bar: true },
-      { cell: 'cw-nu1', name: 'Play Show B', sub: 'S1 · E4 · 45m', bar: false }
+      { cell: 'cw-cw2', name: 'Play Show A', sub: 'S1 · E2 · 23 min left', bar: true },
+      { cell: 'cw-cw3', name: 'Play Long Movie', sub: '1 h 38 min left', bar: true },
+      { cell: 'cw-nu1', name: 'Play Show B', sub: 'S1 · E4 · 45 min', bar: false }
     ]);
     expect(heroText(t)).toEqual({ eyebrow: 'Continue watching', title: 'Started Movie', button: 'Resume' });
   });
@@ -106,7 +109,7 @@ describe('web Home: one Continue Watching rail', () => {
       ]
     });
     expect(rails(t)[0]).toBe('Continue Watching');
-    expect(cells(t)).toEqual([{ cell: 'cw-nu3', name: 'Play Show C', sub: 'S2 · E1 · 45m', bar: false }]);
+    expect(cells(t)).toEqual([{ cell: 'cw-nu3', name: 'Play Show C', sub: 'S2 · E1 · 45 min', bar: false }]);
     expect(heroText(t)).toEqual({ eyebrow: 'Next episode', title: 'Show B', button: 'Play' });
     expect(t.querySelector('.hero__meta')?.textContent).toBe('The Next One');
     expect(t.querySelector('.hero__progress')?.textContent?.trim()).toBe('S1 · E4 · 45 min');
