@@ -679,9 +679,10 @@
   <DetailHero src={bg} {late} bind:height={heroH} />
   <div class="detail__body">
     <div class="detail__head">
-      <!-- a running show holds the line from the first paint: the date comes
-           with a later answer and must not push the title and Play down -->
-      {#if series.Status === 'Continuing'}<p class="detail__eyebrow detail__eyebrow--held">{#if airsNext}<Badge icon="clock" text={airsNext} />{/if}</p>{/if}
+      <!-- a running show the viewer has watched to the end holds the line from
+           the first paint: the date comes with a later answer and must not push
+           the title and Play down. A show with episodes left never shows it -->
+      {#if series.Status === 'Continuing' && seriesWatched}<p class="detail__eyebrow detail__eyebrow--held">{#if airsNext}<Badge icon="clock" text={airsNext} />{/if}</p>{/if}
       <h1 class="detail__title {series.Name.length > 38 ? 'detail__title--long' : ''}">{series.Name}</h1>
       <MetaLine
         parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '']}

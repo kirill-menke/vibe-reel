@@ -1,10 +1,11 @@
 /* Phone: a running show whose every episode is watched says above its title
  * when the next one airs (phone/src/screens/SeriesDetail.svelte: a clock badge
  * "Next episode airs <date>" in the eyebrow, Sonarr's air_date from
- * /api/metadata/tv/<tvdb>). The eyebrow's line is held for every running show
- * from the first paint, so the title and the gold button do not move when the
- * date arrives; with an episode left to watch the line stays empty, and an
- * ended show has no such line.
+ * /api/metadata/tv/<tvdb>). The eyebrow's line is held from the first paint
+ * for a running show the viewer has watched to the end, so the title and the
+ * gold button do not move when the date arrives; with an episode left to
+ * watch there is no line and the title sits at the top of the head, as on an
+ * ended show.
  * The seed has no unaired episode: the case is set up in the world (the fake
  * dates episode i of season index k at now − (400 − 100k − 7i) days).
  * UI-agnostic: the badge's text, the button's text and position, requests. */
@@ -88,7 +89,7 @@ test('phone airing: with every episode of a running show watched, a badge above 
   assert.equal(metaRequests(srv, tvdb).length, 1, 'one metadata request');
 });
 
-test('phone airing: with one episode left to watch the line stays empty and the button plays that episode', { app: 'phone', timeout: 60000 }, async (t) => {
+test('phone airing: with one episode left to watch there is no line above the title and the button plays that episode', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   const { show, tvdb, eps } = running(w);
@@ -101,7 +102,7 @@ test('phone airing: with one episode left to watch the line stays empty and the 
     return !/Next episode airs/.test(top.querySelector('.detail__head').textContent);
   }, { ms: 1200, what: 'no air date above the title while an episode waits' });
   const v = await head(page);
-  assert.equal(v.eyebrow, '', 'the held line is empty');
+  assert.equal(v.eyebrow, null, 'no line held above the title');
   assert.equal(v.button, 'Play S4 · E' + eps.at(-1).IndexNumber, 'the button plays the episode that is left');
 });
 

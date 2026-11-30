@@ -40,7 +40,7 @@
 
 /* Eyebrow line of an episode page ("<Series> · Season 2 · Episode 4") */
 .detail__eyebrow .badge { text-transform: none; }
-/* SeriesDetail: a running show's eyebrow, one .badge high also while empty */
+/* SeriesDetail: a fully watched running show's eyebrow, one .badge high also while empty */
 .detail__eyebrow--held { min-height: 20px; }
 .detail__series { font: var(--t-callout); color: var(--text-dim); align-self: flex-start; }
 

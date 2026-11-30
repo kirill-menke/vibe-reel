@@ -510,8 +510,9 @@ is not wired on the web): a click of any length stays a click.
   airs: the clock badge "Next episode airs 3 Dec 2026" in the head's eyebrow line
   (SeriesDetail's `airsNext`, shared with the phone; not while an episode is downloading or
   one that aired after the library's last has no file yet).
-  The line is held, empty, for every running show, so the title does not move when the date
-  arrives. Under it the gold button, which then starts an episode already watched, reads
+  The line is held, empty, from the first paint for a running show whose every episode is
+  watched, so the title does not move when the date arrives; a show with an episode left has
+  no line. Under it the gold button, which then starts an episode already watched, reads
   "Play again S1 · E1" (both clients). `e2e/scenarios/8c-web-airing.test.mjs`.
 - Long titles wrap anywhere; the title column is 22ch (34ch and three lines for a long one);
   the season bar's glass sits on `.detail__pills` itself (0.94 alpha when pinned). Settings'

@@ -69,12 +69,15 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   SeriesDetail asks for the metadata once, when the show has a download pending (as before, for
   the queue rows' titles and stills) or `series.Status === 'Continuing'`; an ended show's page
   makes no such request. The row is left out when the list already has that episode (in the
-  library or the queue). A running show's head opens with an eyebrow line above the title
-  (`.detail__eyebrow--held`, one `.badge` high, rendered from the first paint for
-  `Status === 'Continuing'` so nothing moves later): empty until a fully watched show with no
-  download pending shows the clock badge "Next episode airs 3 Dec 2026" there ("… airs today";
-  `airsNext`, `airDay()`), on both clients. The line also stays empty while Sonarr lists an
-  episode that aired, has no file and comes after the library's last episode
+  library or the queue). A running show the viewer has watched to the end opens its head with an
+  eyebrow line above the title (`.detail__eyebrow--held`, one `.badge` high, rendered from the
+  first paint for `Status === 'Continuing'` and the series played, so nothing moves when the
+  date arrives): empty until, with no download pending, the clock badge "Next episode airs
+  3 Dec 2026" shows there ("… airs today"; `airsNext`, `airDay()`), on both clients. A running
+  show with an episode left to watch has no such line, and its title sits where an ended
+  show's does; marking the whole show watched on the page adds the line. The line also stays
+  empty while Sonarr lists an episode that aired, has no file and comes after the library's
+  last episode
   (`airedMissing()`): between an episode airing and its download starting, that one is
   the viewer's next, not the dated one after it. The library's last episode is the later of
   the last one Sonarr has a file for and the last season's episode count taken as a number
