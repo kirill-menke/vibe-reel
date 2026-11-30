@@ -523,7 +523,9 @@ semantics:
   entry's `line`; an entry without `seriesId` joins the section of the show's name, one
   without any show name the section "Episodes". While a copy is unfinished the page head
   adds "9 of 12 downloaded" under the space line: an unfinished row sits at its episode's
-  place and can be below the first screen.
+  place and can be below the first screen. Copies that wait for a tap are named after the
+  count ("9 of 12 downloaded · 2 paused · 1 failed"), so a line that stays because nothing
+  is moving says so; queued and running copies are not named.
   `test/phone/dlgroups.test.js`, `e2e/scenarios/5j-phone-downloads-groups.test.mjs`.
 - Downloads marks watched copies and removes them in one step. A finished copy's status line
   ends in "· Watched" when its entry is `played` and it was not begun again (`pos` over 60 s

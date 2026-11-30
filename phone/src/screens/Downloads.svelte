@@ -4,7 +4,9 @@
    * server unreachable. One section per show, its episodes in watch order,
    * and one for movies; the section saved to last is on top (lib/dlgroups.js).
    * While a copy is unfinished the head says "9 of 12 downloaded": its row
-   * sits at its episode's place and can be below the first screen.
+   * sits at its episode's place and can be below the first screen. Copies
+   * that wait for a tap (paused, failed) are named after it ("· 1 paused"),
+   * so a line that stays does not read as a download still running.
    * Tap a finished one to play it from the phone; tap a
    * running one to pause it, a paused one to resume; long-press for Delete
    * (confirmed in an action sheet: a copy can take an evening to fetch).
@@ -50,6 +52,8 @@
   const groups = $derived(groupDownloads(mine));
   const others = $derived(OFF.list.length - mine.length);
   const ready = $derived(mine.filter((e) => e.state === 'done').length);
+  const paused = $derived(mine.filter((e) => e.state === 'paused').length);
+  const failed = $derived(mine.filter((e) => e.state === 'error').length);
   const used = $derived(mine.reduce((a, e) => a + (e.bytes || 0), 0));
   const free = $derived(freeBytes());
   /* Watched and not begun again: what the row says is what "Delete watched" removes. */
@@ -193,7 +197,7 @@
     <p class="pagehead__sub">
       {mine.length ? humanBytes(used) + ' on this iPhone' : 'On this iPhone'}{free != null ? ' · ' + humanBytes(free) + ' free' : ''}
     </p>
-    {#if ready < mine.length}<p class="pagehead__sub">{ready} of {mine.length} downloaded</p>{/if}
+    {#if ready < mine.length}<p class="pagehead__sub">{ready} of {mine.length} downloaded{paused ? ' · ' + paused + '\u00a0paused' : ''}{failed ? ' · ' + failed + '\u00a0failed' : ''}</p>{/if}
   </header>
 
   {#if !offlineSupported()}

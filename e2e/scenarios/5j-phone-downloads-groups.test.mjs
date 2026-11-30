@@ -62,17 +62,17 @@ test('phone downloads: saved copies are listed per show in watch order, movies i
   assert(list.subs.length === 1 && !/downloaded/.test(list.subs[0]), 'with every copy finished the head has only the space line: ' + JSON.stringify(list.subs));
 });
 
-test('phone downloads: with a copy unfinished below the first screen the head says how many are downloaded', { app: 'phone', timeout: 60000 }, async (t) => {
+test('phone downloads: with a copy unfinished below the first screen the head says how many are downloaded and how many are paused or failed', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page } = t;
   await bootPhone(t);
   await page.waitFor(() => document.querySelectorAll('.tabbar .tabbar__item').length === 4, { what: 'the tab bar', timeout: 10000 });
   await page.eval(() => {
     const user = localStorage.getItem('reel.userId');
-    // twelve episodes of one season: nine finished, the tenth paused part-way, two paused before their first byte
+    // twelve episodes of one season: nine finished, the tenth paused part-way, the eleventh paused before its first byte, the last failed
     localStorage.setItem('reel.offline', JSON.stringify(Array.from({ length: 12 }, (_, i) => ({
       id: String(i).padStart(32, '0'), user, dir: user + '.x' + i, quality: 'original', type: 'Episode', title: 'Stop ' + (i + 1), line: 'Northern Line · S1E' + (i + 1), series: 'Northern Line', seriesId: 'sid',
       added: 500, error: null, est: 400e6, pos: 0, dur: 1800, posAt: 0, sync: false, pics: 0, img: null,
-      ...(i < 9 ? { state: 'done', done: 10, total: 10, bytes: 400e6 } : { state: 'paused', done: i === 9 ? 4 : 0, total: i === 9 ? 10 : 0, bytes: i === 9 ? 160e6 : 0 })
+      ...(i < 9 ? { state: 'done', done: 10, total: 10, bytes: 400e6 } : i === 11 ? { state: 'error', error: 'This video can’t be saved', done: 0, total: 0, bytes: 0 } : { state: 'paused', done: i === 9 ? 4 : 0, total: i === 9 ? 10 : 0, bytes: i === 9 ? 160e6 : 0 })
     }))));
     return true;
   });
@@ -94,7 +94,7 @@ test('phone downloads: with a copy unfinished below the first screen the head sa
   });
   t.log(JSON.stringify(head));
   assert(head.rowTop > head.h, 'the first unfinished row is below the first screen: ' + JSON.stringify(head));
-  assert(head.subs.includes('9 of 12 downloaded'), 'the head counts the finished copies: ' + JSON.stringify(head.subs));
+  assert(head.subs.includes('9 of 12 downloaded · 2 paused · 1 failed'), 'the head counts the finished copies and names the ones that wait for a tap: ' + JSON.stringify(head.subs));
   assert(head.lineBottom > 0 && head.lineBottom < head.h, 'the count is on the first screen');
 });
 
