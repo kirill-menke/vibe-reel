@@ -25,7 +25,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | M | Landscape: sheet close button | at x = 821 of 852, inside the 59pt right inset | **Fixed** — `.sheet__head` right padding adds `--safe-right`; `.topbar`/`.navbar` too |
 | M | Landscape Library/Search/Chart grids | content starts at x = 134 (gutter already includes the inset **and** `library.css` adds `padding-left: var(--safe-left)`) | **Open — ux-library**: drop the extra `padding-left/right: var(--safe-*)` in `library.css` (the landscape `--gutter` in `app.css` covers it) |
 | M | Settings: "Notify me when downloads ar…" | truncated at 393 | **Fixed** — rows renamed ("Ready to watch", "New seasons") with a sub line; `Row wrap` |
-| L | Settings grouping / copy | one-row "Audio" group; per-series note under Audio only; streaming foot a dense paragraph | **Fixed** — Languages (Audio, Subtitles) · Subtitles (mode, size) · Streaming with a hint for the picked cap · Notifications with subs |
+| L | Settings grouping / copy | one-row "Audio" group; per-series note under Audio only; streaming foot a dense paragraph | **Fixed** — Languages (Audio, Subtitles) · Subtitles (mode; the size is set in the player) · Streaming with a hint for the picked cap · Notifications with subs |
 | L | Focus rings | only `.tile/.row/.btn` had one | **Fixed** — gold `:focus-visible` ring on every primitive (hardware keyboard, Switch Control) |
 | L | Reduced motion | `.rotatehint` icon rotated forever; dots/progress width transitions | **Fixed** — static under `prefers-reduced-motion` (push/sheet/hero/skeleton were already handled) |
 | L | `ProgressBar` | `role=progressbar` without a name | **Fixed** — `label` prop, default "Watched" |
@@ -47,6 +47,6 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 ## Settings after the pass
 
 Playback (skip recaps, skip intros, autoplay — with one-line explanations) · Languages (Audio,
-Subtitles — native picker over the row) · Subtitles (Forced only / Automatic / Always, Size) ·
+Subtitles — native picker over the row) · Subtitles (Forced only / Automatic / Always) ·
 Streaming (Original / 8 / 4 Mbit/s, the foot explains the picked cap) · Notifications (Ready to
 watch, New seasons, test send) · About.

@@ -112,7 +112,9 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   again when it comes to the top (10 s) and when a title's download leaves the feed. Against a
   reel-api without `/api/me` (404): no rows, no client-side quota check, never asked again. Everything else in SPEC.md is in scope, including
   the settings (they already exist in `src/lib/settings.svelte.js`: `autoplayNext`,
-  `autoSkipIntro`, `autoSkipRecap`, `subMode`, `audioLang`, `subLang`, `subSize`).
+  `autoSkipIntro`, `autoSkipRecap`, `subMode`, `audioLang`, `subLang`, `subSize`). `subSize` is
+  set only in the player's Subtitles panel (Size − / +, shown while a subtitle that is not burned
+  in is on, so the change is seen at once); Settings has no Size row.
 - **Timings follow the engine, not the mock**: stall ring 2 s, "Buffering…" +3 s, stall card 30 s,
   Up Next in the last 20 s when there is no credits marker.
 - **Up Next asks "Still watching?"** (a departure from SPEC.md line 203, "auto-plays unless

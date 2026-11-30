@@ -13,7 +13,7 @@
   import Segmented from '../components/Segmented.svelte';
   import Icon from '../components/Icon.svelte';
   import { scrollPast } from '../lib/gestures.js';
-  import { SET, setSetting, LANGS, SUB_MODES, SUB_SIZE_MIN, SUB_SIZE_MAX, SUB_SIZE_STEP } from '$lib/settings.svelte.js';
+  import { SET, setSetting, LANGS, SUB_MODES } from '$lib/settings.svelte.js';
   import { getQualityCap, setQualityCap, QUALITY_CAPS } from '$lib/player.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
@@ -89,10 +89,6 @@
   ];
   const modeHint = $derived((SUB_MODES.find(([v]) => v === SET.subMode) || SUB_MODES[0])[2]);
 
-  /** @type {number[]} */
-  const SIZES = [];
-  for (let s = SUB_SIZE_MIN; s <= SUB_SIZE_MAX; s += SUB_SIZE_STEP) SIZES.push(s);
-
   let quality = $state(getQualityCap());
   // the player's Quality picker writes the same setting while this page stays mounted
   $effect(() => {
@@ -147,11 +143,6 @@
   <List group label="Subtitles" foot={modeHint}>
     <Row column title="Show subtitles">
       <Segmented options={MODES} value={SET.subMode} label="Show subtitles" onchange={(v) => setSetting('subMode', v)} />
-    </Row>
-    <Row class="setrow" title="Size" value="{SET.subSize}%" chevron>
-      <select class="setrow__select" aria-label="Subtitle size" value={String(SET.subSize)} onchange={(e) => setSetting('subSize', Number(e.currentTarget.value))}>
-        {#each SIZES as s (s)}<option value={String(s)}>{s}%{s === 100 ? ' (default)' : ''}</option>{/each}
-      </select>
     </Row>
   </List>
 
