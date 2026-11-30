@@ -70,7 +70,7 @@
   import { posterThumb } from '$lib/medialib.js';
   import { tilePlay, playLabel } from '../../../web/src/lib/tileplay.js';
   import { newTabItem } from '../../../web/src/lib/tabintent.js';
-  import { etaText } from './Library.svelte';
+  import { etaText, downloadOf } from './Library.svelte';
 
   let { params = {}, active = false } = $props();
 
@@ -904,7 +904,11 @@
   /** @param {VR.ActivityGroup} g @returns {string} */
   const etaOf = (g) => (!act.stale && g.type === 'movie' && g.status === 'downloading' ? etaText(g.timeleft) : '');
 
-  /* phone: the time left in the compact form of Home's other captions
+  /* web: the caption of the title's tile in the Movies / Shows grid and in
+   * Charts (a show's season and episodes, a movie's time left), as the
+   * poster already shows the status; a problem keeps its reason, which the
+   * grid cuts to "Problem".
+   * phone: the time left in the compact form of Home's other captions
    * ("1h 11m left"), which fits the rail's poster at the largest Text Size;
    * without one "Downloading" alone: the ring holds the percent, and the
    * poster cut "Downloading 43%" short */
@@ -916,7 +920,7 @@
     return {
       status: dl ? 'downloading' : 'queued',
       p: g.status === 'importing' ? 1 : g.progress || 0,
-      sub: __WEB__ ? etaOf(g) || sub : etaOf(g).replace(' h ', 'h ').replace(' min', 'm') || sub.replace(/ \d+%$/, '')
+      sub: __WEB__ ? (g.status === 'warning' ? sub : downloadOf(g).sub) : etaOf(g).replace(' h ', 'h ').replace(' min', 'm') || sub.replace(/ \d+%$/, '')
     };
   }
 

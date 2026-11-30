@@ -1,28 +1,33 @@
 /* Desktop web client: on Home a requested title that Jellyfin does not have
  * yet leads the Recently Added rail of its kind (phone/src/screens/Home.svelte,
  * `pendMovies` / `pendShows`), with its status, and opens its pending page by
- * Enter and by click. Its menu is the grid tile's (Open, Open in new tab, Cancel download…), by
+ * Enter and by click. Its caption is its tile's in the Shows grid. Its menu is
+ * the grid tile's (Open, Open in new tab, Cancel download…), by
  * right-click and by Shift+F10. A download for a title the library already
  * has stays that title's badge.
  * Seed: Glass Meridian Rising (movie, downloading), Paper Lanterns (show,
  * queued), and one episode of Northern Line (in the library) downloading.
- * UI-agnostic: the rails' headings, the tiles' names, the address. */
+ * UI-agnostic: the rails' headings, the tiles' names and captions, the address. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootWeb, waitRoute, clickOn, webKey, historyBack, menuItems } from '../lib/web.mjs';
+import { bootWeb, waitRoute, clickOn, webKey, historyBack, menuItems, openSection } from '../lib/web.mjs';
 
 const TILE = '[role="link"][aria-label], [role="button"][aria-label]';
 
-/* Recently Added <kind> on the shown page: its tiles' names in order, and each tile's corner badge */
+/* a tile's caption under its title */
+const CAPTION = '.tile__sub';
+
+/* Recently Added <kind> on the shown page: its tiles' names in order, each tile's caption and corner badge */
 const railView = (page, kind) => page.eval((kind, sel) => {
   const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
   const rail = [...(route?.querySelectorAll('section') || [])].find((s) => (s.querySelector('h2')?.textContent || '').replace(/\s+/g, '') === 'RecentlyAdded' + kind);
   if (!rail) return null;
-  return [...rail.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => ({
+  return [...rail.querySelectorAll(sel.tile)].filter((e) => e.checkVisibility()).map((e) => ({
     name: e.getAttribute('aria-label'),
+    sub: e.querySelector(sel.caption)?.textContent.trim() || '',
     badge: e.querySelector('[aria-label$="downloading"]')?.getAttribute('aria-label') || null,
     left: Math.round(e.getBoundingClientRect().left)
   }));
-}, kind, TILE);
+}, kind, { tile: TILE, caption: CAPTION });
 
 const pendingLeads = (page, kind, re) => page.waitFor((kind, src, sel) => {
   const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
@@ -45,6 +50,7 @@ test('web home pending: a requested movie and show lead Recently Added with thei
   assert.equal(movies.filter((m) => /^Glass Meridian Rising/.test(m.name)).length, 1, 'once');
   assert(movies.length > 1 && !/,/.test(movies[1].name), 'the library\'s newest movies follow');
   assert.equal(shows[0].name, 'Paper Lanterns, Queued');
+  assert.equal(shows[0].sub, 'S1 · 1 episode', 'the caption says what is coming, not the status the poster shows');
   const nl = shows.filter((s) => /^Northern Line/.test(s.name));
   assert.deepEqual(nl.map((s) => [s.name, s.badge]), [['Northern Line', '1 downloading']], 'a show in the library is one normal tile with its count');
 
@@ -65,6 +71,15 @@ test('web home pending: a requested movie and show lead Recently Added with thei
   // pointer
   await clickOn(page, '[aria-label^="Paper Lanterns, "]');
   await waitRoute(page, 'pending', { h1: 'Paper Lanterns', path: '/pending/' + encodeURIComponent('tv:400001') });
+
+  // the Shows grid captions the same title alike
+  await openSection(page, 'Shows');
+  const gridSub = await page.waitFor((sel) => {
+    const route = [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility());
+    const tile = [...(route?.querySelectorAll(sel.tile) || [])].find((e) => /^Paper Lanterns\b/.test(e.getAttribute('aria-label') || ''));
+    return tile?.querySelector(sel.caption)?.textContent.trim() || null;
+  }, { what: 'Paper Lanterns in the Shows grid', timeout: 10000 }, { tile: TILE, caption: CAPTION });
+  assert.equal(gridSub, shows[0].sub);
 });
 
 const menuUp = (page) => page.waitFor(() => {

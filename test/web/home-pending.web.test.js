@@ -115,6 +115,7 @@ describe('web Home: requested titles lead Recently Added while they download', (
     ]);
     const shows = /** @type {any[]} */ (rail(target, 'Shows'));
     expect(shows.map((s) => [s.name, s.pending])).toEqual([['Paper Lanterns, Queued', true], ['Latest Show One', false]]);
+    expect(shows[0].sub).toBe('S1 · 1 episode');
     expect(searches().sort()).toEqual(['Glass Meridian Rising', 'Paper Lanterns']);
 
     // the feed moves on: the tile follows, and Jellyfin is not asked again
@@ -131,19 +132,24 @@ describe('web Home: requested titles lead Recently Added while they download', (
     expect(m.nav.S.pendingKey).toBe('movie:900001');
   });
 
-  it('without a time left the movie keeps its percent; a show that is downloading, an import and a feed that stopped answering keep their status', async () => {
+  it('the caption is the grid tile\'s: a movie without a time left its percent, a queued one "Waiting for a slot", a show its season and episodes; an import, a problem and a feed that stopped answering say so', async () => {
     const { target } = await home({
       feed: [
         grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001', timeleft: null }),
         grab({ type: 'movie', title: 'Salt Road', media_id: '900002', status: 'importing', progress: 1 }),
-        grab({ type: 'tv', title: 'Paper Lanterns', media_id: '400001', season: 1, episode: 1 })
+        grab({ type: 'movie', title: 'Quiet Harbor', media_id: '900003', status: 'queued', progress: 0, timeleft: null }),
+        grab({ type: 'movie', title: 'Iron Orchard', media_id: '900004', status: 'warning', progress: 0, timeleft: null, message: 'No files found' }),
+        grab({ type: 'tv', title: 'Paper Lanterns', media_id: '400001', season: 1, episode: 1 }),
+        grab({ type: 'tv', title: 'Paper Lanterns', media_id: '400001', season: 1, episode: 2, id: 'q-400001-2' })
       ]
     });
-    expect(/** @type {any[]} */ (rail(target, 'Movies')).slice(0, 2)).toEqual([
-      { name: 'Glass Meridian Rising, Downloading 43%', sub: 'Downloading 43%', pending: true },
-      { name: 'Salt Road, Importing', sub: 'Importing', pending: true }
+    expect(/** @type {any[]} */ (rail(target, 'Movies')).slice(0, 4)).toEqual([
+      { name: 'Glass Meridian Rising, Downloading 43%', sub: '43%', pending: true },
+      { name: 'Salt Road, Importing', sub: 'Importing', pending: true },
+      { name: 'Quiet Harbor, Queued', sub: 'Waiting for a slot', pending: true },
+      { name: 'Iron Orchard, Problem: No files found', sub: 'Problem: No files found', pending: true }
     ]);
-    expect(/** @type {any[]} */ (rail(target, 'Shows'))[0]).toEqual({ name: 'Paper Lanterns, Downloading 43%', sub: 'Downloading 43%', pending: true });
+    expect(/** @type {any[]} */ (rail(target, 'Shows'))[0]).toEqual({ name: 'Paper Lanterns, Downloading 43%', sub: 'S1 · 2 episodes', pending: true });
 
     m.activity.act.items = [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' })];
     m.activity.act.stale = true;
@@ -153,7 +159,7 @@ describe('web Home: requested titles lead Recently Added while they download', (
     expect(/** @type {any[]} */ (rail(target, 'Movies'))[0]).toEqual({ name: 'Glass Meridian Rising, Status unavailable', sub: 'Status unavailable', pending: true });
   });
 
-  it('a downloading movie that is also trending shows the time left on its Trending tile, the percent without one; the tile keeps the title as its name', async () => {
+  it('a downloading movie that is also trending shows the time left on its Trending tile, the percent alone without one; the tile keeps the title as its name', async () => {
     const { target } = await home({
       trendMovies: [{ id: '900001', type: 'movie', title: 'Glass Meridian Rising', year: 2024, poster: null, added: true, imdb_id: 'tt900001', rating: 8, rating_votes: 1000, rank: 1, released: '2024-01-01' }],
       feed: [grab({ type: 'movie', title: 'Glass Meridian Rising', media_id: '900001' })]
@@ -171,7 +177,7 @@ describe('web Home: requested titles lead Recently Added while they download', (
     m.svelte.flushSync();
     await clock.tick(1000);
     m.svelte.flushSync();
-    expect(trend()).toEqual([{ name: 'Glass Meridian Rising', sub: 'Downloading 43%', pending: true }]);
+    expect(trend()).toEqual([{ name: 'Glass Meridian Rising', sub: '43%', pending: true }]);
   });
 
   it('Enter on the pending tile opens the pending page too', async () => {

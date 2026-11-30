@@ -475,17 +475,20 @@ is not wired on the web): a click of any length stays a click.
   (`unclaimedGroups`) and Jellyfin does not have. The rail is only the 16 newest, so each
   unclaimed group is looked up once with `findJellyfin` (an upgrade or a new episode of an
   older title resolves and is never drawn; a failed lookup is repeated with the next feed).
-  The tile is the grid's pending tile (dimmed, ring or Queued, status as caption,
-  "<title>, <status>" as its name; a movie that is downloading has the grid's time left
-  as caption, `etaText` of Library.svelte, "1 h 11 min left", with the percent as fallback,
-  and "<title>, <status>, <time left>" as its name), opens
+  The tile is the grid's pending tile (dimmed, ring or Queued) with the grid's caption,
+  `downloadOf(g).sub` of Library.svelte: a show's season and episodes ("S1 · 3 episodes"),
+  a queued movie "Waiting for a slot", a downloading movie its time left ("1 h 11 min
+  left", the percent without one), else the status word; a problem alone keeps Home's
+  "Problem: <reason>" (`tileStatus`), which the grid cuts to "Problem". The poster already
+  shows the status, so the caption does not repeat it; the name carries it,
+  "<title>, <status>" (a downloading movie "<title>, <status>, <time left>"). It opens
   `/pending/<key>` and has the grid tile's menu
   (`phone/src/lib/pendmenu.js`: Open · Open in new tab · Cancel download…, by ⋯, right-click and Shift+F10;
   dimmed while its cancel is in flight). A rail with no library title yet is drawn for its
   pending tiles alone. `components/Rail.svelte` keeps a track that rests at its start there
   when tiles are added (scroll snapping would follow the old first tile).
-  A downloading movie that is also in Trending shows the same time-left caption on its
-  Trending tile; that tile's name stays the title (the `trending` snippet passes no label).
+  A requested title that is also in Trending shows the same caption on its Trending
+  tile; that tile's name stays the title (the `trending` snippet passes no label).
   `e2e/scenarios/89-web-home-pending.test.mjs`, `test/web/home-pending.web.test.js`.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
