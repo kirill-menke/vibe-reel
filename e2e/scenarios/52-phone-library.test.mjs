@@ -1,10 +1,11 @@
 /* Phone Library (phone/src/screens/Library.svelte, sheets/Filter.svelte):
  * the Movies / Shows grids page through /Items without MediaSources (CLAUDE.md:
- * phone tiles never request it), the Filter sheet (the Genre chip) lists
- * /Genres, counts with Limit=0 queries, applies only on "Show N", and a swipe
- * down on its grabber dismisses it without applying the draft; the sort
- * chip's menu applies a sort on the tap and lists the two directions of the
- * current sort under a break; the chip row fades over the gutter at its edges. */
+ * phone tiles never request it), the Genres sheet (the Genre chip) lists
+ * /Genres only, counts with Limit=0 queries that carry the Unwatched chip,
+ * applies only on "Show N", and a swipe down on its grabber dismisses it
+ * without applying the draft; the sort chip's menu applies a sort on the tap
+ * and lists the two directions of the current sort under a break; the chip row
+ * fades over the gutter at its edges. */
 import { test, assert } from '../lib/runner.mjs';
 import { bootPhone, openTab } from '../lib/phone.mjs';
 import { sleep } from '../lib/page.mjs';
@@ -80,7 +81,7 @@ async function tapText(page, css, re) {
 
 const showBtn = (page) => page.eval(() => document.querySelector('.sheethost .sheet__foot .btn')?.textContent.trim());
 
-test('phone library: Movies grid pages to all 140 without MediaSources; Filter lists /Genres, counts with Limit=0, applies a genre; swipe-down discards', { app: 'phone', timeout: 90000 }, async (t) => {
+test('phone library: Movies grid pages to all 140 without MediaSources; Genres lists /Genres, counts with Limit=0, applies a genre; swipe-down discards', { app: 'phone', timeout: 90000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   await bootPhone(t);
@@ -109,11 +110,12 @@ test('phone library: Movies grid pages to all 140 without MediaSources; Filter l
   await sleep(500);
   assert.equal(gridQueries(srv, 'Movie').length, 2, 'no third page once everything is loaded');
 
-  // Filter: the genre list is /Genres for Movie; Show N counts with Limit=0
+  // Genres: the genre list is /Genres for Movie; Show N counts with Limit=0
   await page.eval(() => [...document.querySelectorAll('.screen.lib')].find((x) => x.checkVisibility()).scrollTop = 0);
   await tapText(page, '.screen.lib .chips .chip', /^Genre/);
-  await sheetUp(page, 'Filter');
-  assert.equal(await page.eval(() => document.querySelectorAll('.sheethost .sheet [role="radio"]').length), 0, 'no sort rows in the sheet');
+  await sheetUp(page, 'Genres');
+  assert.equal(await page.eval(() => document.querySelectorAll('.sheethost .sheet [role="radio"], .sheethost .sheet [role="switch"]').length), 0, 'no sort rows and no Unwatched switch in the sheet');
+  assert(await page.eval(() => !!document.querySelector('.sheethost .sheet .sheet__head .closebtn[aria-label="Close"]')), 'the head has the close button');
   const gq = srv.requests({ origin: 'jf', path: '/Genres' }).map((e) => Object.fromEntries(new URLSearchParams(e.search)));
   assert(gq.length >= 1 && gq.every((x) => x.IncludeItemTypes === 'Movie' && x.UserId === uid), 'Genres asked for Movie with the user');
   const want = [...new Set(w.list('Movie').flatMap((m) => m.Genres || []))].sort();
@@ -152,11 +154,11 @@ test('phone library: Movies grid pages to all 140 without MediaSources; Filter l
   const saved = await page.eval(() => JSON.parse(localStorage.getItem('reel.libview') || '{}'));
   assert.equal(saved.movies?.genre, genre, 'reel.libview keeps the genre');
 
-  // reopen, draft "Unwatched only", swipe the grabber down: nothing applied
+  // reopen, draft a second genre, swipe the grabber down: nothing applied
   await tapText(page, '.screen.lib .chips .chip', new RegExp('^' + genre));
-  await sheetUp(page, 'Filter');
-  await page.tapSel(sheetSel + ' .switch, ' + sheetSel + ' [role="switch"]');
-  await page.waitFor(() => /Show \d+ movies/.test(document.querySelector('.sheethost .sheet__foot .btn')?.textContent || '') && document.querySelector('.sheethost .sheet [role="switch"]')?.getAttribute('aria-checked') === 'true', { what: 'Unwatched drafted' });
+  await sheetUp(page, 'Genres');
+  await tapText(page, sheetSel + ' .chips--wrap .chip', /^Drama$/);
+  await page.waitFor(() => /Show \d+ movies/.test(document.querySelector('.sheethost .sheet__foot .btn')?.textContent || '') && [...document.querySelectorAll('.sheethost .sheet .chips--wrap .chip')].find((c) => c.textContent.trim() === 'Drama')?.getAttribute('aria-pressed') === 'true', { what: 'Drama drafted' });
   const nq = gridQueries(srv, 'Movie').length;
   const r = await page.eval(() => {
     const b = document.querySelector('.sheethost .sheet .sheet__grab').getBoundingClientRect();
@@ -167,11 +169,11 @@ test('phone library: Movies grid pages to all 140 without MediaSources; Filter l
   await sleep(400);
   assert.equal(gridQueries(srv, 'Movie').length, nq, 'a swipe-down applies nothing');
   const after = await page.eval(() => JSON.parse(localStorage.getItem('reel.libview') || '{}'));
-  assert(!after.movies?.unwatched, 'unwatched not saved');
+  assert.equal(after.movies?.genre, genre, 'the drafted genre not saved');
   assert.equal((await grid(page)).count, `${gexp.length} movies`, 'grid unchanged');
 });
 
-test('phone library: Shows tab queries Series; Unwatched chip and a genre from the sheet re-query server-side', { app: 'phone', timeout: 60000 }, async (t) => {
+test('phone library: Shows tab queries Series; Unwatched chip and a genre from the sheet re-query server-side; the sheet counts unwatched shows', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   await bootPhone(t);
@@ -202,9 +204,9 @@ test('phone library: Shows tab queries Series; Unwatched chip and a genre from t
   assert.deepEqual(g.items, uexp, 'unwatched shows');
   assert(/unwatched show/.test(g.count), 'count says unwatched: ' + g.count);
 
-  // Genre chip opens the Filter sheet; the list is Series genres
+  // Genre chip opens the Genres sheet; the list is Series genres
   await tapText(page, '.screen.lib .chips .chip', /^(All genres|Genre)/);
-  await sheetUp(page, 'Filter');
+  await sheetUp(page, 'Genres');
   const want = [...new Set(w.list('Series').flatMap((m) => m.Genres || []))].sort();
   const chips = await page.waitFor(() => {
     const c = [...document.querySelectorAll('.sheethost .sheet .chips--wrap .chip')].map((b) => b.textContent.trim());
@@ -212,15 +214,17 @@ test('phone library: Shows tab queries Series; Unwatched chip and a genre from t
   }, { what: 'genre chips' });
   assert.deepEqual(chips, ['All', ...want], 'Series genres');
   assert(srv.requests({ origin: 'jf', path: '/Genres' }).some((e) => new URLSearchParams(e.search).get('IncludeItemTypes') === 'Series'), 'Genres for Series');
-  // the Unwatched switch reflects the view
-  assert.equal(await page.eval(() => document.querySelector('.sheethost .sheet [role="switch"]')?.getAttribute('aria-checked')), 'true', 'switch mirrors the chip');
+  // the Unwatched chip is on: the button says so and the count carries it
+  const uall = expected(w, 'Series', { unwatched: true, uid });
+  await page.waitFor((n) => document.querySelector('.sheethost .sheet__foot .btn')?.textContent.trim() === `Show ${n} unwatched ${n === 1 ? 'show' : 'shows'}`, { what: 'Show N unwatched shows' }, uall.length);
+  assert.equal(countQueries(srv, 'Series').at(-1).Filters, 'IsUnplayed', 'the bare count carries the Unwatched chip');
   await tapText(page, sheetSel + ' .chips--wrap .chip', /^Drama$/);
   const dexp = expected(w, 'Series', { genre: 'Drama', unwatched: true, uid });
-  await page.waitFor((n) => document.querySelector('.sheethost .sheet__foot .btn')?.textContent.trim() === `Show ${n} ${n === 1 ? 'show' : 'shows'}`, { what: 'Show N shows' }, dexp.length);
+  await page.waitFor((n) => document.querySelector('.sheethost .sheet__foot .btn')?.textContent.trim() === `Show ${n} unwatched ${n === 1 ? 'show' : 'shows'}`, { what: 'Show N unwatched shows' }, dexp.length);
   const cq = countQueries(srv, 'Series').at(-1);
   assert.equal(cq.Genres, 'Drama');
   assert.equal(cq.Filters, 'IsUnplayed', 'the count carries the Unwatched filter');
-  await tapText(page, sheetSel + ' .sheet__foot .btn', /^Show \d+ shows?$/);
+  await tapText(page, sheetSel + ' .sheet__foot .btn', /^Show \d+ unwatched shows?$/);
   await sheetGone(page);
   await page.waitFor((names) => {
     const s = [...document.querySelectorAll('.screen.lib')].find((x) => x.checkVisibility());

@@ -395,7 +395,7 @@ is not wired on the web): a click of any length stays a click.
   tooltip); none at the end the track has reached. The rail's head carries no buttons
   (the ◀ ▶ there did the same job and went on 2026-11-28).
   Region names include the sub line.
-- The Filter dialog (the Library's Genre chip) lands on the picked genre (else All). Home has a
+- The Genres dialog (the Library's Genre chip) lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its
   `role=alert` is removed, so Retry doesn't chatter); Search's count goes through the polite

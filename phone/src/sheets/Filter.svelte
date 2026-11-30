@@ -1,12 +1,12 @@
 <script>
-  /* Filter for the Movies / Shows grid: Unwatched only and the genres. The
-   * Genre chip opens it; the sort is the sort chip's menu (Library.svelte).
-   * Edits a draft; only "Show N" applies it (setView → Library re-queries in
-   * place). Swiping the sheet down, the scrim or Close apply nothing.
+  /* Genres for the Movies / Shows grid: the Genre chip opens it; the sort is
+   * the sort chip's menu and Unwatched its own chip (Library.svelte). Edits a
+   * draft of the genres; only "Show N" applies it (setView → Library
+   * re-queries in place), counting with the Unwatched chip as it stands.
+   * Swiping the sheet down, the scrim or Close apply nothing.
    * params: { tab: 'movies'|'shows' }. */
   import { onDestroy, tick, untrack } from 'svelte';
   import Sheet from '../components/Sheet.svelte';
-  import Switch from '../components/Switch.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { api, cached, revalidate } from '$lib/api.js';
   import { viewOf, setView } from '$lib/libview.svelte.js';
@@ -20,7 +20,7 @@
   const noun = tab === 'shows' ? ['show', 'shows'] : ['movie', 'movies'];
   const cur = untrack(() => viewOf(tab));
 
-  let unwatched = $state(!!cur.unwatched);
+  const un = !!cur.unwatched;
   let picked = $state(genreList(cur));
 
   /* ---- genres (the Library screen warmed this path) ---- */
@@ -44,7 +44,7 @@
   }
 
   /* ---- "Show N": a Limit=0 count of the draft, debounced, newest wins ---- */
-  const draft = $derived({ unwatched, genre: picked.join('|') });
+  const draft = $derived({ unwatched: un, genre: picked.join('|') });
   let count = $state(/** @type {number | null} */ (null));
   let counting = $state(false);
   let seq = 0;
@@ -68,27 +68,21 @@
     }, count === null ? 0 : 200);
   });
 
+  /* "Show 12 unwatched movies" while the Unwatched chip is on */
   const showLabel = $derived(
-    count === null ? 'Show ' + noun[1] : 'Show ' + count + ' ' + noun[count === 1 ? 0 : 1]
+    'Show ' + (count === null ? '' : count + ' ') + (un ? 'unwatched ' : '') + noun[count === 1 ? 0 : 1]
   );
 
   function apply() {
-    setView(tab, draft);
+    setView(tab, { genre: draft.genre });
     closeSheet();
   }
-
-  function reset() {
-    unwatched = false;
-    picked = [];
-  }
-
-  const isDefault = $derived(!unwatched && !picked.length);
 
   let genreEl = $state(/** @type {HTMLDivElement | null} */ (null));
   if (__PHONE__ && __WEB__) {
     // the desktop dialog takes keyboard focus: the Genre chip lands on the
-    // picked genre (else All), not on the dialog three Tabs away from it —
-    // once the chips are in (the skeleton pills come first on a cold list)
+    // picked genre (else All), not on the dialog a Tab away from it (past
+    // Close) — once the chips are in (the skeleton pills come first on a cold list)
     tick().then(() => {
       let tries = 60;
       const land = () => {
@@ -110,20 +104,8 @@
   });
 </script>
 
-<Sheet title="Filter">
-  {#snippet headAction()}
-    <button class="btn btn--text" type="button" disabled={isDefault} onclick={reset}><span>Reset</span></button>
-  {/snippet}
-
-  <div class="list">
-    <div class="row">
-      <span class="row__main"><span class="row__title">Unwatched only</span></span>
-      <Switch bind:on={unwatched} label="Unwatched only" />
-    </div>
-  </div>
-
+<Sheet title="Genres">
   <div class="group" bind:this={genreEl}>
-    <p class="group__label">Genre</p>
     {#if allGenres === null}
       <div class="chips chips--wrap" aria-hidden="true">
         {#each [64, 80, 56, 72, 90, 60] as w, i (i)}<Skeleton kind="pill" w="{w}px" />{/each}

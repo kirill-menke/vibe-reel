@@ -1,5 +1,5 @@
 /* Desktop web client: what opens over a page — the header's Accounts and
- * Notifications popovers, the library's sort menu and Filter dialog, a tile's
+ * Notifications popovers, the library's sort menu and Genres dialog, a tile's
  * context menu (right-click) and the player (a fixture trailer; a Jellyfin
  * movie's start up to its first segment).
  * Each opens from a real mouse click, shows its content from the fake world,
@@ -72,7 +72,7 @@ test('web popovers: the bell opens Notifications with the world\'s new seasons; 
   assert.equal((await webState(page)).route, 'home');
 });
 
-test('web sort & filter: the sort control opens a menu under it and a click on Title re-queries Jellyfin by SortName at once; the Genre control opens the Filter dialog on its genres', { app: 'web' }, async (t) => {
+test('web sort & filter: the sort control opens a menu under it and a click on Title re-queries Jellyfin by SortName at once; the Genre control opens the Genres dialog on its genres', { app: 'web' }, async (t) => {
   const { page, srv } = t;
   const BAR = '[role="toolbar"][aria-label="Sort and filter"] button';
   await bootWeb(t, { path: '/movies' });
@@ -111,13 +111,13 @@ test('web sort & filter: the sort control opens a menu under it and a click on T
   }, { what: 'the menu gone, the control reads Title, is collapsed and has focus again', timeout: 5000 }, BAR);
   assert.equal((await webState(page)).route, 'movies', 'still the Movies grid');
 
-  // Genre: the Filter dialog, focus on its genres
+  // Genre: the Genres dialog, focus on its genres
   await clickOn(page, BAR + '[aria-haspopup="dialog"]', /^Genre/);
-  await dialogUp(page, 'Filter');
+  await dialogUp(page, 'Genres');
   await page.waitFor(() => document.activeElement?.matches('[role="dialog"] .chip') && document.activeElement.textContent.trim() === 'All', { what: 'focus on the All genre chip', timeout: 5000 });
-  assert.equal(await page.eval(() => document.querySelectorAll('[role="dialog"] [role="radio"]').length), 0, 'no sort rows in the dialog');
+  assert.equal(await page.eval(() => document.querySelectorAll('[role="dialog"] [role="radio"], [role="dialog"] [role="switch"]').length), 0, 'no sort rows and no Unwatched switch in the dialog');
   await webKey(page, 'Escape');
-  await dialogGone(page, 'Filter');
+  await dialogGone(page, 'Genres');
 });
 
 test('web context menu: a right-click on a tile opens its menu (Open, Mark as watched …); Esc closes it without a write', { app: 'web', fast: true }, async (t) => {

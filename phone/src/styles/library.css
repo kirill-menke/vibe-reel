@@ -39,9 +39,6 @@
 }
 .lib__more-text { font: var(--t-caption); color: var(--text-faint); text-align: center; }
 
-/* Filter sheet */
-.sheet .btn--text:disabled { opacity: 0.4; }
-
 /* Search: the field row keeps the gutter; the grid breathes under it */
 .srch .search { padding-top: var(--s-2); }
 .srch .search__cancel { flex: none; }

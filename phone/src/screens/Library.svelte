@@ -1,5 +1,5 @@
 <script module>
-  /* Query builders shared with the Filter sheet (sheets/Filter.svelte), so
+  /* Query builders shared with the Genres sheet (sheets/Filter.svelte), so
    * its "Show N" count asks Jellyfin exactly what the grid will. */
   import { cfg } from '$lib/config.js';
   import { qs, itemsPath } from '$lib/api.js';
@@ -434,7 +434,7 @@
     };
   });
 
-  /* ---- sort / filter changes (the sort menu, the chips, the Filter sheet)
+  /* ---- sort / filter changes (the sort menu, the chips, the Genres sheet)
    * re-query in place: the old grid stays up dimmed until the new first page
    * lands ---- */
   const vkey = $derived(view.sort + '|' + !!view.rev + '|' + (view.genre || '') + '|' + !!view.unwatched);

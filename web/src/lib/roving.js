@@ -21,7 +21,7 @@
  *                  labelled by the selected tab.
  *   menu buttons   the Library's sort chip opens a menu (aria-haspopup=menu;
  *                  ctxmenu.js places it under the chip, runs its keys and
- *                  sets aria-expanded), its genre chip the Filter dialog
+ *                  sets aria-expanded), its genre chip the Genres dialog
  *                  (aria-haspopup=dialog, aria-expanded while it is up).
  *
  * Left alone: the player's track panels (the player lane's keys) and the

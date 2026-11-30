@@ -17,7 +17,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | H | `.switch` (Settings, 5×) | hit 51×31 | **Fixed** — `::before` inset → 63×45 |
 | H | Home hero: wordmark / gold eyebrow on bright backdrops | "Reel" 1.1:1, eyebrow 2.3:1 (pixel) | Fixed by ux-home (`home.css` scrim + text-shadow, `app.css` wordmark shadow) — token `--scrim-hero` left unchanged |
 | M | `.seg__opt` (Settings, player) | 40 high | **Fixed** — `::after` over the track padding → 44 |
-| M | `.chip` "All" (Chart, Filter sheet) | 41×44 | **Fixed** — `min-width: var(--tap)` |
+| M | `.chip` "All" (Chart, Genres sheet) | 41×44 | **Fixed** — `min-width: var(--tap)` |
 | M | `--t-micro` labels (group labels, eyebrows, badges) | 10px, below iOS's 11pt floor | **Fixed** — 11px, tracking .06em |
 | M | Long-press menu | thick `.ctx__sep` between "Open" and "Mark as watched" (Library) | **Fixed in ContextMenu** — a `sep` renders only before a destructive item (design: before "Remove…"); otherwise hairline. `role="separator"` |
 | M | Long-press menu close | once, in the Chrome frame, the faded `.ctx` stayed mounted (backdrop opacity 0) and swallowed every tap | **Hardened** — `close()` also finishes on a 400 ms timer if WAAPI `onfinish` never fires |
@@ -41,7 +41,7 @@ Severity: **H** breaks use / clearly fails WCAG AA · **M** noticeable friction 
 | — | Player speed button and list (2026-11-30) | the round glass button first in the video's tools (upright and sideways), text "1×" at 44×44, "0.75×" at +24 % Text Size on a 375-pt iPhone 69×44 (`min-width: var(--tap)`, side padding); `aria-label` "Playback speed: Normal" / "… 1.5×"; the list's five rows 52 pt, `role="radio"` with `aria-checked` in a radiogroup "Playback speed"; sideways at +24 % with the landscape insets (top 0, bottom 21) the panel holds all five rows without scrolling (last row ends at 318 of 368 pt); on a 667-pt SE sideways at +24 % the top bar's title ends at 547 pt, the tools start at 559 (headless Chrome's font, not SF) | Pass (pinned by `5n-phone-speed`, the sizes measured once) |
 | — | Player scrubber end label (2026-11-30) | the right-hand time is a `<button>`: 44 pt high (the scrubber row), at least 44 wide; "−39:59" 44×44, "ends 14:58" 68×44 in the upright scrubber on a 375-pt iPhone (track 231 pt left) and 80×44 sideways on 852 pt (track 680 pt); `aria-label` "39:59 left. Show when it ends" / "Ends at 14:58. Show time left"; the upright label stays 11 px at +24 % Text Size, as the elapsed time beside it does (headless Chrome's font, not SF) | Pass (pinned by `5n-phone-speed`) |
 | — | Movie page gold button end time (2026-11-30) | "Resume · ends 17:45": the " · ends" part is `.btn__sub` (callout, 72 % of `--text-on-gold` over `--gold` → #54411a, 5.1:1, AA for its 14–17 px); at +24 % Text Size on a 375-pt iPhone the label is 199 of the 295 pt inside the 343-pt button's padding (17.4 px), 160 of 305 pt on 393 at the default size; no overflow (headless Chrome's font, not SF) | Pass (pinned by `5o-phone-ends-at`, the sizes measured once) |
-| — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Filter sheet: 0 below 44 after the fixes above | Pass |
+| — | Touch targets elsewhere | Home, Library, Search, Chart, detail pages, Person, Notifications, Accounts, Genres sheet: 0 below 44 after the fixes above | Pass |
 | — | Accessible names / headings / alt | 0 unnamed controls; one `h1` per screen; `img` alt present | Pass |
 
 ## Settings after the pass
