@@ -1,6 +1,15 @@
 <script module>
   // fine-scrubbing tip: the first two drags of a session
   let tipsLeft = 2;
+  // the right-hand label: time left (false) or the time it ends (true)
+  const ENDS_KEY = 'reel.endTime';
+  function loadEnds() {
+    try {
+      return localStorage.getItem(ENDS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
 </script>
 
 <script>
@@ -12,18 +21,60 @@
    * D-pad scrub uses, so the engine keeps the controls up while it is set and
    * the video isn't seeked until the finger lifts (one real seek per drag;
    * seeking an HLS remux restarts it on the server). Release commits it.
-   *   compact  portrait overlay: smaller times, no preview chapter line */
+   *   compact  portrait overlay: smaller times, no preview chapter line
+   *   rate     the playback speed, for the time it ends
+   *
+   * The right-hand label (phone only: the web hides it under its own clock)
+   * is a button: a tap swaps the time left ("−23:02") for the time of day it
+   * ends at this speed ("ends 22:41") and back; the choice is remembered. A
+   * trailer always shows the time left. */
   import { fmtTime } from '$lib/format.js';
+  import { endClock } from '$lib/speed.js';
   import { P, trickAt, commitScrub, cancelScrub, showOsd, videoEl } from '$lib/player.svelte.js';
 
-  /** @type {{ compact?: boolean, onscrubbing?: ((on: boolean) => void) | null }} */
-  let { compact = false, onscrubbing } = $props();
+  /** @type {{ compact?: boolean, rate?: number, onscrubbing?: ((on: boolean) => void) | null }} */
+  let { compact = false, rate: speed = 1, onscrubbing } = $props();
 
   let trackEl = $state(/** @type {HTMLDivElement | null} */ (null));
   let dragging = $state(false);
 
   const shownPos = $derived(P.scrub != null ? P.scrub : P.pos);
   const frac = $derived(P.dur ? Math.max(0, Math.min(1, shownPos / P.dur)) : 0);
+
+  /* The end label: worked out again on each position update while it plays
+   * (Date.now() is read then, never kept), and — paused or stalled, when the
+   * position stands still and the end time slides — by one timer set to the
+   * moment its minute turns. */
+  let ends = $state(!__WEB__ && loadEnds());
+  let minute = $state(0);
+  const showEnds = $derived(ends && !P.trailer && P.dur > 0);
+  const left = $derived(Math.max(0, (P.dur || 0) - shownPos));
+  const endLabel = $derived.by(() => {
+    void minute;
+    return showEnds ? 'ends ' + endClock(Date.now(), left, speed) : '−' + fmtTime(left);
+  });
+  $effect(() => {
+    if (!showEnds || !(P.paused || P.spinner)) return;
+    const ms = left * 1000 / (speed > 0 ? speed : 1);
+    /** @type {ReturnType<typeof setTimeout>} */
+    let t;
+    const arm = () => {
+      // 50 ms past the turn: a timer that fires a hair early would keep the old minute
+      t = setTimeout(() => {
+        minute++;
+        arm();
+      }, 60050 - ((Date.now() + ms) % 60000));
+    };
+    arm();
+    return () => clearTimeout(t);
+  });
+  function toggleEnds() {
+    ends = !ends;
+    try {
+      localStorage.setItem(ENDS_KEY, ends ? '1' : '0');
+    } catch { /* no storage: kept while the player stays open */ }
+    showOsd();
+  }
 
   /* Buffered fraction ahead of the playhead — read on each position update
    * (P.pos changes ~4×/s while the controls are up). */
@@ -219,5 +270,10 @@
       {/if}
     </div>
   </div>
-  <span class="scrubber__time scrubber__time--end">−{fmtTime(Math.max(0, (P.dur || 0) - shownPos))}</span>
+  <button
+    type="button"
+    class="scrubber__time scrubber__time--end"
+    aria-label={showEnds ? 'Ends at ' + endLabel.slice(5) + '. Show time left' : fmtTime(left) + ' left. Show when it ends'}
+    onclick={toggleEnds}
+  >{endLabel}</button>
 </div>

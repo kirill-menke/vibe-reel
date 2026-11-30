@@ -30,7 +30,7 @@ const SEL = [
   '.episode', 'button.row', 'a.row', '.notif', '.option', '.ctx__item',
   '.seg__opt', '.switch', '.pbtn', '.pchip', '.skipchip', '.toast__action', '.actsheet__btn',
   '.detail__series', '.overview__more', '.search__clear', '.search__cancel',
-  '.lib__bartitle', '.epseason'
+  '.lib__bartitle', '.epseason', '.scrubber__time--end'
 ].join(',');
 const SKIP = '[disabled], [aria-disabled="true"], .tile--self, .tile[aria-hidden="true"], div.episode:not([role])'; // an EpisodeRow that only informs, or a menu's preview card (the player's Up Next row is a <button class="episode">: pressable)
 const SLOP = 8; // px of travel before a touch stops being a tap

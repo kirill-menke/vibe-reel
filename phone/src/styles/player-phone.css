@@ -25,3 +25,13 @@
   width: auto; min-width: var(--tap); padding: 0 var(--s-2);
   font: 600 calc(13 * var(--tu))/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+/* The scrubber's right-hand label (Scrubber.svelte) is a button that swaps
+   the time left for the time it ends. Its hit box is the row's full 44 pt
+   and at least 44 wide, also in the compact upright scrubber; the text
+   swaps at once. */
+.scrubber .scrubber__time--end {
+  align-self: stretch; flex-shrink: 0; min-width: var(--tap); white-space: nowrap;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.vr-player .scrubber__time--end.pressing { opacity: 0.45; transition-duration: var(--dur-press); }
+.scrubber__time--end:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

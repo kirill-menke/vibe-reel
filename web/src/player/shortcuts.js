@@ -160,14 +160,6 @@ export function saveVolume(v) {
   } catch {}
 }
 
-/** The wall-clock time ("22:47", 24-hour) at which `leftSec` of media ends
- * when it plays from `nowMs` at `rate` (1.5× ends sooner, 0.5× later).
- * @param {number} nowMs @param {number} leftSec @param {number} rate @returns {string} */
-export function endClock(nowMs, leftSec, rate) {
-  const d = new Date(nowMs + (Math.max(0, leftSec) / (rate > 0 ? rate : 1)) * 1000);
-  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-}
-
 /** Whether the bar's clock was left on time left (true) or time played. */
 export function loadClock() {
   try {

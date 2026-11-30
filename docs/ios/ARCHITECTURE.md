@@ -169,6 +169,18 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   position state runs at `rate`, sent at once when it changes. No gesture (polish/player.md
   rejects hold-for-2×). `e2e/scenarios/5n-phone-speed.test.mjs`,
   `test/phone/player.lockscreen.test.js`.
+- **Time left or when it ends**: the scrubber's right-hand label (`player/Scrubber.svelte`) is
+  a button. A tap swaps "−23:02" for the time of day it ends at the playing speed ("ends
+  22:41", 24-hour, `endClock` of `src/lib/speed.js`, which the web's clock uses too) and back;
+  the choice is kept in `localStorage['reel.endTime']` and read when a scrubber mounts (each
+  turn mounts the other one). Time left is the default: an always-on end time is what people
+  ask Jellyfin to hide. Player.svelte passes its `rate`. The label is worked out again on each
+  position update; paused or stalled, one timer fires when the end time's minute turns. A
+  trailer always shows the time left. The text swaps at once: polish/player.md PLY-17's 180 ms
+  crossfade is left out (a departure), since the two texts differ in width and the track's end
+  moves with the swap either way. Hit box: the row's 44 pt high, at least 44 wide, also in the
+  compact upright scrubber (`styles/player-phone.css`); the web hides the label under its own
+  clock. `test/phone/scrubber.endtime.test.js`, `e2e/scenarios/5n-phone-speed.test.mjs`.
 - **Rotate hint**: the portrait player's card "Turn your iPhone for full screen" (SPEC.md line
   198 lists it as a fixed part of the portrait layout: a departure) shows until the open
   player has been in landscape once on this iPhone (`localStorage['reel.playerTurned']`, set

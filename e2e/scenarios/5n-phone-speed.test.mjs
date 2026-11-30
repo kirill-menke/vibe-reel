@@ -5,7 +5,10 @@
  * on one applies it and closes the list. The speed holds while the player
  * stays open, also into the episode picked next (a new source), and is Normal
  * again when the player is opened the next time. A trailer has no button.
- * (phone/src/player/Player.svelte `rate`, SpeedPanel.svelte, src/lib/speed.js)
+ * The scrubber's right-hand label swaps, on a tap, the time left for the time
+ * of day it ends at that speed ("ends 22:41"), remembered across opens.
+ * (phone/src/player/Player.svelte `rate`, SpeedPanel.svelte, src/lib/speed.js,
+ * Scrubber.svelte)
  *
  * The fake answers the phone with an HLS remux Chromium cannot play: every
  * PlaybackInfo answer is turned into a direct play of its progressive MP4
@@ -77,6 +80,18 @@ const turn = async (page, landscape) => {
   await page.waitFor((l) => matchMedia('(orientation: landscape)').matches === l, { what: landscape ? 'landscape' : 'portrait', timeout: 5000 }, landscape);
   await page.frames(2);
 };
+/* the scrubber's right-hand label, and the end times it may show by the video:
+ * what is left at its rate from a few seconds either side of now (a minute may turn) */
+const END = PLAYER + ' button.scrubber__time--end';
+const endLabel = (page) => page.eval((btn, sel) => {
+  const b = document.querySelector(btn);
+  const v = document.querySelector(sel + ' video');
+  const box = b?.getBoundingClientRect();
+  const at = Date.now() + (Math.max(0, v.duration - v.currentTime) / v.playbackRate) * 1000;
+  const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  return { text: b?.textContent.trim() ?? null, name: b?.getAttribute('aria-label') ?? null, w: box?.width ?? 0, h: box?.height ?? 0, may: [...new Set([-5000, 0, 5000].map((d) => 'ends ' + hm(at + d)))] };
+}, END, PLAYER);
+const showsEnd = (page, re) => page.waitFor((btn, src) => new RegExp(src).test(document.querySelector(btn)?.textContent.trim() || ''), { what: 'the end label ' + re, timeout: 5000 }, END, re.source);
 
 test('phone speed: the first button of the video\'s tools lists the five speeds upright and sideways; a pick applies at once, holds into the next episode, and the player opens at Normal again', { app: 'phone', timeout: 120000 }, async (t) => {
   const { page, srv } = t;
@@ -148,11 +163,66 @@ test('phone speed: the first button of the video\'s tools lists the five speeds 
   await page.key('Escape', { settle: 100 });
 });
 
-test('phone speed: a trailer has no speed button and plays at normal speed', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
+test('phone speed: a tap on the time left shows when it ends at the playing speed, upright and sideways, and the choice is kept', { app: 'phone', timeout: 120000 }, async (t) => {
+  const { page, srv } = t;
+  const nl = series(srv.world, 'Northern Line');
+  const e3 = ep(srv.world, nl, 1, 3);
+
+  await bootPhone(t);
+  await openTab(page, 'Shows');
+  await tapIn(page, '.lib__grid .tile[role="button"]', new RegExp('^' + nl.Name));
+  await page.waitFor(`/^Resume/.test((${top})()?.querySelector('.btn--primary')?.textContent.trim() || '') && !document.querySelector('.zoom-art') && !(${top})().getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)`, { what: 'the show page at rest with Resume', timeout: 10000 });
+  await directPlay(page);
+  await tapIn(page, '.btn--primary', /^Resume/);
+  await playing(page, e3.Name);
+  await pauseWithControls(page);
+
+  const l0 = await endLabel(page);
+  assert(/^−\d+:\d\d/.test(l0.text) && / left\. Show when it ends$/.test(l0.name), 'time left by default: ' + JSON.stringify(l0));
+  assert(l0.w >= 44 && l0.h >= 44, 'a touch target of at least 44 pt: ' + JSON.stringify(l0));
+  await tapIn(page, END, /Show when it ends$/, { scope: 'doc' });
+  await showsEnd(page, /^ends \d\d:\d\d$/);
+  await controlsUp(page);
+  const l1 = await endLabel(page);
+  assert(l1.may.includes(l1.text) && l1.name === 'Ends at ' + l1.text.slice(5) + '. Show time left', 'the end at 1×: ' + JSON.stringify(l1));
+
+  // at 1.5× it ends sooner
+  await tapIn(page, BTN, /^Playback speed/, { scope: 'doc' });
+  await listUp(page);
+  await pick(page, '1.5×');
+  await listGone(page);
+  await controlsUp(page);
+  const l2 = await endLabel(page);
+  assert(l2.may.includes(l2.text) && l2.text !== l1.text, 'the end at 1.5×: ' + JSON.stringify({ l1, l2 }));
+
+  // sideways: the other scrubber shows the end as well
+  await turn(page, true);
+  try {
+    await controlsUp(page);
+    const l3 = await endLabel(page);
+    assert(l3.may.includes(l3.text) && l3.w >= 44 && l3.h >= 44, 'sideways the end, 44 pt: ' + JSON.stringify(l3));
+  } finally {
+    await turn(page, false);
+  }
+
+  // closed and opened again: still the end; a tap goes back to the time left
+  await page.key('Escape', { settle: 100 });
+  await page.waitFor((sel) => !document.querySelector(sel)?.checkVisibility(), { what: 'the player closed', timeout: 8000 }, PLAYER);
+  await tapIn(page, '.btn--primary', /^(Resume|Play)/);
+  await playing(page, '');
+  await pauseWithControls(page);
+  await showsEnd(page, /^ends \d\d:\d\d$/);
+  await tapIn(page, END, /Show time left$/, { scope: 'doc' });
+  await showsEnd(page, /^−\d+:\d\d/);
+  assert.equal(await page.eval(() => localStorage.getItem('reel.endTime')), '0', 'time left is kept');
+  await page.key('Escape', { settle: 100 });
+});
+
+test('phone speed: a trailer has no speed button, plays at normal speed and keeps the time left', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   assert(srv.media.trailer, 'fixture trailer HLS (ffmpeg): ' + (srv.media.error || 'missing'));
-  await bootPhone(t);
+  await bootPhone(t, { storage: { 'reel.endTime': '1' } });
   await openTab(page, 'Movies');
   await page.waitFor(() => document.querySelectorAll('.screen.lib .lib__grid .tile[role="button"]').length >= 12, { what: 'grid', timeout: 10000 });
   // a movie with a trailer whose tile is on screen (59-phone-trailer)
@@ -173,5 +243,7 @@ test('phone speed: a trailer has no speed button and plays at normal speed', { a
   await pauseWithControls(page);
   const s = await speed(page);
   assert.deepEqual([s.rate, s.def, s.name], [1, 1, null], 'no button, normal speed');
+  const end = await page.eval(() => document.querySelector('.scrubber__time--end')?.textContent.trim() ?? '');
+  assert(/^−\d+:\d\d$/.test(end), 'a trailer shows the time left although the end was chosen: ' + end);
   await page.key('Escape', { settle: 100 });
 });

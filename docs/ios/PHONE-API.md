@@ -61,7 +61,7 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   `keepScroll(scroller, rowsSel)` → `restore()` after `tick()`, `rebase()` after the app's own change.
 - `safe.js`: `safeInsets()`, `reducedMotion()`, `rm(ms)` / `rmOut(ms)` (Reduce Motion → 0 / 1 ms),
   `DUR.*` (incl. `sheetOut` 260 — modal dismiss, `hold` 350 — long-press build-up, `zoom`/`zoomOut`
-  460/420 — the tile → page zoom, `hero` 6000 — Home's auto-advance interval), `EASE.{out,in,inout,sheet,standard,dismiss}` (`dismiss`: a modal leaving on its own), `SPRING.{smooth,snappy,bouncy}` (WAAPI
+  460/420 — the tile → page zoom), `EASE.{out,in,inout,sheet,standard,dismiss}` (`dismiss`: a modal leaving on its own), `SPRING.{smooth,snappy,bouncy}` (WAAPI
   strings), `springEase.*` (Svelte easings), `spring(v0, response)` (velocity settle → 21 linear
   keyframes + `at(t)`, ends where an overshooting flick first arrives; for settling *onto* a point),
   `fling(v, dist, full)` (a flick-dismiss *off* screen: the finger's speed plus a constant pull that
@@ -200,6 +200,10 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
 - Portrait: the video box is `position: sticky` in the scrolling player. The bare buffering ring
   waits 450 ms; hidden controls are `visibility: hidden`. The `.rotatehint` card is rendered
   until `localStorage['reel.playerTurned']` is set (the open player was in landscape once).
+- Scrubber (`player/Scrubber.svelte`) takes `compact` (the upright overlay), `rate` (the playback
+  speed, for its end time) and `onscrubbing(on)`. Its right-hand label is a button that swaps the
+  time left for "ends 22:41" (`endClock` of `src/lib/speed.js`), kept in
+  `localStorage['reel.endTime']`; a trailer always shows the time left.
 - Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes' | 'speed'`; TrackPanel, ChapterPanel,
   EpisodePanel, SpeedPanel — EpisodePanel takes `onpick(ep)` too and is offered only for an
   episode, never for a trailer or with `P.pending`; on a show with several seasons its heading is

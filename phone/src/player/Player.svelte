@@ -1104,7 +1104,7 @@
           <button class="pbtn" type="button" aria-label="Forward {SEEK_STEP} seconds" onclick={() => seekBy(SEEK_STEP)}><Icon name="fwd-10" /></button>
         </div>
         <div class="player__bottom">
-          <Scrubber onscrubbing={(/** @type {boolean} */ v) => (scrubbing = v)} />
+          <Scrubber {rate} onscrubbing={(/** @type {boolean} */ v) => (scrubbing = v)} />
           <div class="player__row vr-fadeable">
             {#if P.chapters.length && !P.trailer}
               <button class="pchip" type="button" onclick={openChapters}><Icon name="chapters" />Chapters</button>
@@ -1139,7 +1139,7 @@
           <button class="pbtn pbtn--lg" type="button" aria-label={P.paused ? 'Play' : 'Pause'} onclick={togglePause}><Icon name={P.paused ? 'play' : 'pause'} /></button>
           <button class="pbtn" type="button" aria-label="Forward {SEEK_STEP} seconds" onclick={() => seekBy(SEEK_STEP)}><Icon name="fwd-10" /></button>
         </div>
-        <div class="pport__scrub"><Scrubber compact onscrubbing={(/** @type {boolean} */ v) => (scrubbing = v)} /></div>
+        <div class="pport__scrub"><Scrubber compact {rate} onscrubbing={(/** @type {boolean} */ v) => (scrubbing = v)} /></div>
       </div>
     {/if}
 

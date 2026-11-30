@@ -208,9 +208,11 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left
     and the time of day it ends ("−39:59 · ends 22:47", 24-hour, `endClock` in
-    `player/shortcuts.js`: now + time left ÷ the speed, re-read every 15 s so it slides
-    on in a pause). A trailer's time left keeps "/ total". The mode is remembered in
-    `reel.web.clock`.
+    `src/lib/speed.js`, shared with the phone's scrubber: now + time left ÷ the speed,
+    re-read every 15 s so it slides on in a pause). A trailer's time left keeps
+    "/ total". The mode is remembered in `reel.web.clock`. The shared Scrubber's own
+    time labels (on the phone a button for the same end time) are hidden here
+    (`web.css`).
   - Speed: for a film or an episode, never a trailer, the bar has a text
     button with the current speed ("1×") before Episodes. It opens `P.panel = 'speed'`,
     a popover in the Chapters panel's shell with `SPEEDS` (0.5×, 0.75×, Normal, 1.25×,
