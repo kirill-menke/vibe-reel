@@ -2,7 +2,7 @@
  * SpeedPanel.svelte, the web's WebPlayer.svelte and its < > keys in
  * web/src/player/shortcuts.js), how they write a speed, and the time of day
  * a title ends at that speed (the phone's Scrubber.svelte, the web's clock
- * button). Not used by the TV. */
+ * button and, on the web, MovieDetail's "ends 22:41"). Not used by the TV. */
 
 /** The playback speeds, slowest first; 1 is listed as "Normal". */
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];

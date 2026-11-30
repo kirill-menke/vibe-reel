@@ -22,7 +22,8 @@
   import { runtimeOf, leftOf, resumeSecOf, progressOf, techBadges, detailRows, slowLink, solidPoint, lateIn } from '../components/detail/detail.js';
   import { scrollPast } from '../lib/gestures.js';
   import { cfg } from '$lib/config.js';
-  import { api, qs, errText, imgUrl, pickSize } from '$lib/api.js';
+  import { api, qs, errText, imgUrl, pickSize, TICKS } from '$lib/api.js';
+  import { endClock } from '$lib/speed.js';
   import { yearOf } from '$lib/format.js';
   import { openItem } from '$lib/nav.svelte.js';
   import { P, playItem } from '$lib/player.svelte.js';
@@ -52,6 +53,34 @@
   const resumeSec = $derived(resumeSecOf(it));
   const canResume = $derived(resumeSec > 30 && !ud.Played);
   const isEp = $derived(item.Type === 'Episode');
+
+  /* Web: the time of day the title ends if the gold button is pressed now —
+   * at Normal speed (the player opens at it), from the spot Resume starts at.
+   * "ends 22:41" closes the meta line, or the resume line of a title in
+   * progress; one timer, set to the moment that end's minute turns, keeps it
+   * moving with the clock. */
+  const endsIn = $derived(__WEB__ && item.RunTimeTicks ? item.RunTimeTicks / TICKS - (canResume ? Math.floor(resumeSec) : 0) : 0);
+  let minute = $state(0);
+  const ends = $derived.by(() => {
+    void minute;
+    return __WEB__ && endsIn > 0 ? 'ends ' + endClock(Date.now(), endsIn, 1) : '';
+  });
+  $effect(() => {
+    if (!__WEB__ || !(endsIn > 0)) return;
+    const ms = endsIn * 1000;
+    /** @type {ReturnType<typeof setTimeout>} */
+    let t;
+    const arm = () => {
+      // 50 ms past the turn: a timer that fires a hair early would keep the old minute
+      t = setTimeout(() => {
+        minute++;
+        arm();
+      }, 60050 - ((Date.now() + ms) % 60000));
+    };
+    arm();
+    return () => clearTimeout(t);
+  });
+  const resumeLine = $derived(canResume && ends ? leftOf(it) + ' · ' + ends : leftOf(it));
 
   const bg = $derived(
     /* an episode shows its own still (the series' backdrop said nothing about which episode);
@@ -175,11 +204,11 @@
         <button type="button" class="detail__series" onclick={() => openItem(item.SeriesId, 'Series')}>{item.SeriesName}<Icon name="chevron-right" size="xs" /></button>
       {/if}
       <h1 class="detail__title {item.Name.length > 38 ? 'detail__title--long' : ''}">{item.Name}</h1>
-      <MetaLine parts={[epLine || yearOf(item), runtimeOf(item.RunTimeTicks)]} rating={item.CommunityRating} cert={item.OfficialRating} />
+      <MetaLine parts={[epLine || yearOf(item), runtimeOf(item.RunTimeTicks), !canResume && ends]} rating={item.CommunityRating} cert={item.OfficialRating} />
       {#if genres}<p class="detail__genres">{genres}</p>{/if}
     </div>
     {#if canResume}
-      <div class="detail__resume"><ProgressBar p={progressOf(it)} /><span>{leftOf(it)}</span></div>
+      <div class="detail__resume"><ProgressBar p={progressOf(it)} /><span>{resumeLine}</span></div>
     {/if}
     <Button variant="primary" block icon="play" onclick={() => playItem(item, canResume ? Math.floor(resumeSec) : 0)}>{canResume ? 'Resume' : 'Play'}</Button>
     <ActionBar {actions} />
