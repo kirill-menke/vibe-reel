@@ -473,6 +473,11 @@ semantics:
   padding is the gutter, so the first chip at rest and the last one at the row's end are
   clear of the fade. The web resets it (`web/src/styles/browse.css`): the row fits there.
   `e2e/scenarios/52-phone-library.test.mjs`.
+- A show page's resume line (over Resume, while `nextResume`) reads "Hollow Signal · 22 min
+  left": the episode's name (its S · E only when the name is empty), then the time left. The
+  season and episode are on the Resume button right below, so the line does not repeat them;
+  the name ellipsizes (`.detail__resume-ep`, `styles/detail.css`) and the time left never
+  does. The web renders the same line. `e2e/scenarios/5e-phone-season.test.mjs`.
 - A show page's action row has "Restart E3" on the phone while the episode Resume would
   continue is in progress (`nextResume`; the phone branch of `screens/SeriesDetail.svelte`
   `actions`, between the watched action and Download): a tap plays that episode from 0

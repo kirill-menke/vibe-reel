@@ -134,7 +134,7 @@
 }
 
 /* The resume line in a narrow window: the bar takes its own line and the text
-   ("S1 · E3 · 22 min left") the full width under it, instead of the phone's
+   ("Hollow Signal · 22 min left") the full width under it, instead of the phone's
    62 % that left ~45 px at 320 px (integration, after the smoke pass). */
 @media (max-width: 480px) {
   .wapp .detail__resume { flex-wrap: wrap; row-gap: var(--s-1); }

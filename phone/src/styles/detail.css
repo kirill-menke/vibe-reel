@@ -103,8 +103,11 @@
 /* The next-up episode of a show: its row carries "Up next" in the status line */
 .episode__status .i { width: 12px; height: 12px; }
 
-/* Resume row of a show: "S2 · E4 · Episode Name · 31 min left" stays on one line */
-.detail__resume > span { min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Resume row of a show: "Episode Name · 31 min left" stays on one line; the name
+   ellipsizes and the time left never does (the season and episode are on Resume) */
+.detail__resume > span { display: flex; min-width: 0; max-width: 62%; white-space: nowrap; }
+.detail__resume-ep { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.detail__resume-left { flex: none; white-space: pre; }
 
 /* Collection rail: franchise titles share their prefix ("<Franchise> - …"),
    so one line made every tile read the same — allow two */

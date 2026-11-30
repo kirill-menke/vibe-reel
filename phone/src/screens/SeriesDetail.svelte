@@ -693,7 +693,7 @@
     </div>
     {#if next}
       {#if nextResume}
-        <div class="detail__resume"><ProgressBar p={progressOf(next)} /><span>{seLabel(next)} · {leftOf(next)}</span></div>
+        <div class="detail__resume"><ProgressBar p={progressOf(next)} /><span><span class="detail__resume-ep">{next.Name || seLabel(next)}</span><span class="detail__resume-left">{' · ' + leftOf(next)}</span></span></div>
       {/if}
       <Button variant="primary" block icon="play" onclick={() => playEp(next.Id)}>{nextResume ? 'Resume' : next.UserData?.Played ? 'Play again' : 'Play'} {seLabel(next)}</Button>
     {:else if loading}

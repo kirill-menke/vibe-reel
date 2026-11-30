@@ -4,7 +4,7 @@
  * is a long press, so the row has to be on the page that opens); without a
  * NextUp answer it is the first season not fully watched
  * (phone/src/screens/SeriesDetail.svelte loadSeasons).
- * UI-agnostic: the button's text, the selected tab, the rows' text. */
+ * UI-agnostic: the button's text, the resume line's text, the selected tab, the rows' text. */
 import { test, assert } from '../lib/runner.mjs';
 import { series, ep, setPlayed } from '../lib/world.mjs';
 import { bootPhone, openTab, tapIn } from '../lib/phone.mjs';
@@ -25,7 +25,8 @@ async function open(t) {
     return {
       button,
       season: top.querySelector('[role="tab"][aria-selected="true"]')?.textContent.replace(/\s+/g, ' ').trim() || '',
-      rows: rows.map((r) => ({ title: r.querySelector('.episode__title')?.textContent.trim() || '', upNext: /Up next/.test(r.textContent) }))
+      rows: rows.map((r) => ({ title: r.querySelector('.episode__title')?.textContent.trim() || '', upNext: /Up next/.test(r.textContent) })),
+      resume: top.querySelector('.detail__resume')?.textContent.trim() || ''
     };
   }, { what: 'the show page with its button and episode rows', timeout: 10000 }, nl.Name);
 }
@@ -45,6 +46,8 @@ test('phone season: with an episode of season 1 in progress the page opens on Se
   const nl = series(w, 'Northern Line');
   const s = await open(t);
   assert.equal(s.button, 'Resume S1 · E3');
+  assert(s.resume.startsWith(ep(w, nl, 1, 3).Name + ' · '), 'the line above Resume names the episode: ' + s.resume);
+  assert.match(s.resume, / · \d+ min left$/, 'the line above Resume ends in the time left');
   assert.equal(s.season, 'Season 1');
   assert(s.rows.some((r) => r.title === ep(w, nl, 1, 3).Name), 'the episode in progress is among the rows');
 });
