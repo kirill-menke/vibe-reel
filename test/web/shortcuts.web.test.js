@@ -1,12 +1,14 @@
 /* The desktop player's keyboard map, speeds and volume memory (web/src/player/
- * shortcuts.js). WebPlayer.svelte asks keyAction() what a key means and
+ * shortcuts.js, and src/lib/speed.js for the speeds both players list).
+ * WebPlayer.svelte asks keyAction() what a key means and
  * decides whether it applies right now; the "?" list renders SHORTCUTS, so
  * every key it names has to map to the action it describes. The volume left
  * from the last visit survives in localStorage, and unreadable storage (a
  * private window, blocked site data) falls back to full volume instead of
  * breaking the player. */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, SPEEDS, stepSpeed, speedText, speedName, clampVolume, loadVolume, saveVolume } from '../../web/src/player/shortcuts.js';
+import { keyAction, SHORTCUTS, SEEK_STEP, VOL_STEP, VOL_KEY, stepSpeed, clampVolume, loadVolume, saveVolume } from '../../web/src/player/shortcuts.js';
+import { SPEEDS, speedText, speedName } from '../../src/lib/speed.js';
 
 const k = (key, mods = {}) => keyAction({ key, ...mods });
 

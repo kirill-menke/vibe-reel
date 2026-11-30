@@ -54,7 +54,8 @@
   } from '$lib/player.svelte.js';
   import { pickQuality } from '../lib/net.svelte.js';
   import { holdInert, releaseInert } from '../lib/modal.svelte.js';
-  import { SEEK_STEP, VOL_STEP, SPEEDS, stepSpeed, speedText, speedName, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
+  import { SEEK_STEP, VOL_STEP, stepSpeed, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume } from './shortcuts.js';
+  import { SPEEDS, speedText, speedName } from '$lib/speed.js';
   import { panelIn, panelOut } from '$p/player/pickers.js';
   import { choiceIn, panelStep, trapTab, canRefocus, routeAction } from './focusnav.js';
   import { stageClicks, fullScreenStuck, chipName } from './stage.js';

@@ -154,6 +154,20 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
 - **Lock** is an icon button ("Lock controls") in the video's tools in both orientations
   (portrait: `.pport__tools`, beside AirPlay). It was a sixth chip under the portrait video
   and wrapped the chip row to three lines at 393 pt.
+- **Playback speed**: for a film or an episode (never a trailer) the video's tools start with
+  a round glass button that shows the speed ("1×", `.pspeed` in `styles/player-phone.css`:
+  `.iconbtn` as wide as its text needs at +24 %), in both orientations before AirPlay and
+  Lock. A tap opens `P.panel = 'speed'` (`player/SpeedPanel.svelte`, ChapterPanel's shell: a
+  bottom sheet upright, the narrow side panel sideways) with `SPEEDS` of `src/lib/speed.js`
+  (0.5×, 0.75×, Normal, 1.25×, 1.5×, the web's list) as a radiogroup; a pick applies and
+  closes. Player.svelte's `rate` is written to the video's `playbackRate` and
+  `defaultPlaybackRate` (a new source, as the next episode, a quality or audio switch or the
+  next saved copy loads, starts at the default) and follows `ratechange`. It holds while the
+  player is open and is Normal again on every open: nothing is stored and there is no
+  setting (Netflix's cap and reset after the 2019 directors' backlash). The lock screen's
+  position state runs at `rate`, sent at once when it changes. No gesture (polish/player.md
+  rejects hold-for-2×). `e2e/scenarios/5n-phone-speed.test.mjs`,
+  `test/phone/player.lockscreen.test.js`.
 - **Rotate hint**: the portrait player's card "Turn your iPhone for full screen" (SPEC.md line
   198 lists it as a fixed part of the portrait layout: a departure) shows until the open
   player has been in landscape once on this iPhone (`localStorage['reel.playerTurned']`, set

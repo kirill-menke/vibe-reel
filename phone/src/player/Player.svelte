@@ -32,11 +32,13 @@
   import TrackPanel from './TrackPanel.svelte';
   import ChapterPanel from './ChapterPanel.svelte';
   import EpisodePanel from './EpisodePanel.svelte';
+  import SpeedPanel from './SpeedPanel.svelte';
   import UpNextCard from './UpNextCard.svelte';
   import { S } from '$lib/nav.svelte.js';
   import { imgUrl } from '$lib/api.js';
   import { fmtTime, fmtRuntime } from '$lib/format.js';
   import { decoded } from '$lib/decoded.js';
+  import { speedText, speedName } from '$lib/speed.js';
   import { SET } from '$lib/settings.svelte.js';
   import { describeTracks } from '$lib/tracks.js';
   import { mlActivity } from '$lib/medialib.js';
@@ -313,6 +315,39 @@
   }
   function closePanels() {
     closePanel();
+  }
+  /* Playback speed, for a film or an episode (never a trailer): the round
+   * button in the video's tools lists the speeds. It holds while the player
+   * stays open, the next episodes included, and is Normal again each time the
+   * player opens. defaultPlaybackRate as well: loading a source (the next
+   * episode, another quality or audio track, the next saved copy) puts
+   * playbackRate back to it. A rate set from outside is taken over, so the
+   * button never disagrees with the element. */
+  let rate = $state(1);
+  $effect(() => {
+    if (!open || P.trailer) rate = 1;
+  });
+  $effect(() => {
+    const v = video;
+    if (!v) return;
+    if (v.defaultPlaybackRate !== rate) v.defaultPlaybackRate = rate;
+    if (v.playbackRate !== rate) v.playbackRate = rate;
+  });
+  $effect(() => {
+    const v = video;
+    if (!v) return;
+    const on = () => (rate = v.playbackRate);
+    v.addEventListener('ratechange', on);
+    return () => v.removeEventListener('ratechange', on);
+  });
+  function openSpeed() {
+    P.panel = 'speed';
+    showOsd();
+  }
+  /** @param {number} s */
+  function pickSpeed(s) {
+    rate = s;
+    closePanels();
   }
 
   /* ---------------- loading card ---------------- */
@@ -901,17 +936,21 @@
     set('nexttrack', P.next && !P.trailer ? () => playNext(true) : null);
   });
   let posStamp = 0;
+  let posRate = 1;
   $effect(() => {
     const pos = P.pos;
     const dur = P.dur;
     const paused = P.paused;
+    const r = rate;
     if (!open || !('mediaSession' in navigator)) return;
     try {
       navigator.mediaSession.playbackState = paused ? 'paused' : 'playing';
       const now = Date.now();
-      if (dur > 0 && pos <= dur && now - posStamp > 1500) {
+      // a new speed goes out at once: the lock screen runs its clock at it
+      if (dur > 0 && pos <= dur && (now - posStamp > 1500 || r !== posRate)) {
         posStamp = now;
-        navigator.mediaSession.setPositionState({ duration: dur, position: Math.max(0, pos), playbackRate: 1 });
+        posRate = r;
+        navigator.mediaSession.setPositionState({ duration: dur, position: Math.max(0, pos), playbackRate: r });
       }
     } catch {}
   });
@@ -1046,6 +1085,7 @@
             <p class="player__ep">{epLine}</p>
           </div>
           <div class="player__tools">
+            {#if !P.trailer}<button class="iconbtn pspeed" type="button" aria-label="Playback speed: {speedName(rate)}" onclick={openSpeed}>{speedText(rate)}</button>{/if}
             {#if airplayOk && !((P.trailer || P.pending) && video?.disableRemotePlayback)}<button class="iconbtn" type="button" aria-label="AirPlay" onclick={airplay}><Icon name="airplay" /></button>{/if}
             {#if !P.trailer}<button class="iconbtn" type="button" aria-label="Lock controls" onclick={lock}><Icon name="unlock" /></button>{/if}
           </div>
@@ -1081,6 +1121,7 @@
       <div class="pport__overlay vr-pport-ctl" class:player__controls--hidden={!ctl} data-component="PlayerControls">
         <button class="iconbtn pport__close" type="button" aria-label={P.trailer ? 'Close trailer' : 'Close player'} onclick={close}><Icon name="x" /></button>
         <div class="pport__tools vr-fadeable">
+          {#if !P.trailer}<button class="iconbtn pspeed" type="button" aria-label="Playback speed: {speedName(rate)}" onclick={openSpeed}>{speedText(rate)}</button>{/if}
           {#if airplayOk && !((P.trailer || P.pending) && video?.disableRemotePlayback)}<button class="iconbtn" type="button" aria-label="AirPlay" onclick={airplay}><Icon name="airplay" /></button>{/if}
           <!-- Lock sits where landscape has it: as a sixth chip it wrapped the row below to three lines -->
           {#if !P.trailer}<button class="iconbtn" type="button" aria-label="Lock controls" onclick={lock}><Icon name="unlock" /></button>{/if}
@@ -1241,5 +1282,7 @@
     <ChapterPanel {portrait} onclose={closePanels} />
   {:else if P.panel === 'episodes'}
     <EpisodePanel {portrait} onclose={closePanels} onpick={pickEpisode} />
+  {:else if P.panel === 'speed'}
+    <SpeedPanel {portrait} {rate} onpick={pickSpeed} onclose={closePanels} />
   {/if}
 </div>

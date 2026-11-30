@@ -2,7 +2,8 @@
  * Next holds ("Still watching?", docs/ios/ARCHITECTURE.md). Over AirPlay with
  * the iPhone locked the TV shows the last frame and the card is on the phone
  * only, so the lock screen's Now Playing says why it stopped and names the next
- * episode, and its Play goes on to that episode once the file has ended.
+ * episode, and its Play goes on to that episode once the file has ended. Its
+ * position runs at the speed picked in the player, from the moment it is picked.
  *
  * Mounted in the phone build with a fake navigator.mediaSession. Whether the
  * card holds is the engine's (player.phone-branches.test.js drives it through
@@ -15,7 +16,7 @@ import { mockFetch } from '../helpers/fetch.js';
 let m;
 /** @type {any} */
 let comp;
-/** @type {{ metadata: any, playbackState: string, handlers: Record<string, Function | null>, setActionHandler(a: string, f: Function | null): void, setPositionState(): void }} */
+/** @type {{ metadata: any, playbackState: string, handlers: Record<string, Function | null>, setActionHandler(a: string, f: Function | null): void, setPositionState: import('vitest').Mock }} */
 let ms;
 afterEach(() => {
   try {
@@ -38,7 +39,7 @@ async function play({ held, state = {} }) {
   ms = {
     metadata: null, playbackState: 'none', handlers: {},
     setActionHandler(a, f) { this.handlers[a] = f; },
-    setPositionState() {}
+    setPositionState: vi.fn()
   };
   Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: ms });
   vi.stubGlobal('MediaMetadata', class { constructor(/** @type {any} */ o) { Object.assign(this, o); } });
@@ -109,5 +110,37 @@ describe('phone player: the lock screen while Up Next holds', () => {
     /** @type {Function} */ (ms.handlers.play)({ action: 'play' });
     expect(b.resume).toHaveBeenCalledTimes(1);
     expect(b.P.loadingItem).toBeFalsy();
+  });
+});
+
+describe('phone player: the lock screen at the playback speed', () => {
+  it('a speed picked in the player goes to the lock screen at once, and the video plays at it', async () => {
+    // the sheet's WAAPI transitions end at once (happy-dom never ends one), as in player.episodes.test.js
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (/** @type {any[]} */ ...a) {
+      const an = animate.apply(/** @type {any} */ (this), /** @type {any} */ (a));
+      queueMicrotask(() => an.finish());
+      return an;
+    });
+    const { video } = await play({ held: false, state: { pos: 600, dur: 2700, paused: false } });
+    // the engine reads the clock from the element as the controls come up
+    Object.defineProperty(video, 'currentTime', { configurable: true, get: () => 600, set() {} });
+    Object.defineProperty(video, 'duration', { configurable: true, get: () => 2700 });
+    expect(ms.setPositionState).toHaveBeenLastCalledWith({ duration: 2700, position: 600, playbackRate: 1 });
+
+    /** @type {HTMLButtonElement} */ (document.querySelector('.pport__tools button[aria-label="Playback speed: Normal"]')).click();
+    m.svelte.flushSync();
+    await settle();
+    const rows = [.../** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('[role="radiogroup"][aria-label="Playback speed"] [role="radio"]'))];
+    expect(rows.map((r) => (r.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + r.textContent?.trim())).toEqual(['0.5×', '0.75×', '✓ Normal', '1.25×', '1.5×']);
+    const n = ms.setPositionState.mock.calls.length;
+    /** @type {HTMLButtonElement} */ (rows.find((r) => r.textContent?.trim() === '1.5×')).click();
+    m.svelte.flushSync();
+
+    // well inside the 1.5 s between two position updates: the new rate does not wait for the next one
+    expect(ms.setPositionState).toHaveBeenCalledTimes(n + 1);
+    expect(ms.setPositionState).toHaveBeenLastCalledWith({ duration: 2700, position: 600, playbackRate: 1.5 });
+    expect([video.playbackRate, video.defaultPlaybackRate]).toEqual([1.5, 1.5]);
+    expect(document.querySelector('.pport__tools .pspeed')?.textContent).toBe('1.5×');
   });
 });

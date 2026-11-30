@@ -200,10 +200,13 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
 - Portrait: the video box is `position: sticky` in the scrolling player. The bare buffering ring
   waits 450 ms; hidden controls are `visibility: hidden`. The `.rotatehint` card is rendered
   until `localStorage['reel.playerTurned']` is set (the open player was in landscape once).
-- Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes'`; TrackPanel, ChapterPanel,
-  EpisodePanel — the last takes `onpick(ep)` too and is offered only for an episode, never for a
-  trailer or with `P.pending`; on a show with several seasons its heading is the `.epseason`
-  button that lists them, styled in `styles/player-phone.css`): portrait = a real
+- Pickers (`P.panel` = `'tracks' | 'chapters' | 'episodes' | 'speed'`; TrackPanel, ChapterPanel,
+  EpisodePanel, SpeedPanel — EpisodePanel takes `onpick(ep)` too and is offered only for an
+  episode, never for a trailer or with `P.pending`; on a show with several seasons its heading is
+  the `.epseason` button that lists them, styled in `styles/player-phone.css`; SpeedPanel takes
+  `rate` and `onpick(rate)`, the speeds of the shared `src/lib/speed.js` (`SPEEDS`, `speedText`
+  "1.25×", `speedName` "Normal" / "1.25×", also the web player's), and is opened from the
+  `.pspeed` button first in the video's tools, never for a trailer): portrait = a real
   `<Sheet class="vr-sheet">` inside `.vr-picker` (fixed layer: `.scrim.vr-sheetscrim` +
   `.vr-sheethost`) — slides up on the smooth spring, drags/flicks down to dismiss, stops under the
   16:9 video (the track sheet at a fixed height, `.vr-sheet--fixed`, so segment taps don't resize

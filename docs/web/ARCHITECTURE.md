@@ -206,11 +206,12 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     bottom row; a keyboard-focus tooltip fades after ~2.4 s.
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left.
-  - Speed (web only): for a film or an episode, never a trailer, the bar has a text
+  - Speed: for a film or an episode, never a trailer, the bar has a text
     button with the current speed ("1×") before Episodes. It opens `P.panel = 'speed'`,
     a popover in the Chapters panel's shell with `SPEEDS` (0.5×, 0.75×, Normal, 1.25×,
-    1.5×) as a radiogroup; a pick applies and closes. `<` and `>` step through the
-    list (`stepSpeed`) and flash the new speed. The `rate` state is written to the
+    1.5×; `src/lib/speed.js` with `speedText` / `speedName`, the list the phone's player
+    offers too) as a radiogroup; a pick applies and closes. `<` and `>` step through the
+    list (`stepSpeed`, `player/shortcuts.js`) and flash the new speed. The `rate` state is written to the
     video's `playbackRate` and `defaultPlaybackRate` (loading a source, as the next
     episode or a quality switch does, puts the rate back to the default) and follows
     the element's `ratechange`. It is 1 again whenever the player closes: nothing is

@@ -17,3 +17,11 @@
 .epseason[aria-expanded="true"] .i { transform: rotate(180deg); }
 /* "Retry" under the line that says the list did not load */
 .epretry { margin: 0 var(--s-3) var(--s-3); }
+/* Playback speed (Player.svelte, first in the video's tools): a round glass
+   button that shows the speed as text ("1×", "0.75×"). It is .iconbtn at
+   44 pt, wider only where the text needs it (0.75× at +24 % Text Size);
+   the chips' type, numbers of one width. */
+.iconbtn.pspeed {
+  width: auto; min-width: var(--tap); padding: 0 var(--s-2);
+  font: 600 calc(13 * var(--tu))/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap;
+}

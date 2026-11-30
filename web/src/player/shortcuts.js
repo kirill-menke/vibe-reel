@@ -1,17 +1,16 @@
-/* The desktop player's keyboard map, playback speeds and volume memory, kept
+/* The desktop player's keyboard map, speed steps and volume memory, kept
  * free of Svelte and of the engine so test/web can pin them
- * (test/web/shortcuts.web.test.js).
+ * (test/web/shortcuts.web.test.js). The speeds themselves are src/lib/speed.js,
+ * shared with the phone's player.
  * WebPlayer.svelte decides what an action does in the current state (a seek
  * only while something plays, Shift+N only with a next episode, …); this file
  * only says which action a key means, and lists the keys for the "?" overlay.
  * Docs: docs/web/ARCHITECTURE.md → the shell → player/WebPlayer.svelte. */
+import { SPEEDS } from '$lib/speed.js';
 
 export const SEEK_STEP = 10;
 export const VOL_STEP = 0.05;
 export const VOL_KEY = 'reel.web.volume';
-
-/** The playback speeds, slowest first; 1 is listed as "Normal". */
-export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
 
 /** The next speed of SPEEDS above (dir > 0) or below `rate`; `rate` itself at
  * either end of the list.
@@ -26,14 +25,6 @@ export function stepSpeed(rate, dir) {
   }
   return to;
 }
-
-/** A speed as the bar's button and the flash write it: "1.25×".
- * @param {number} rate */
-export const speedText = (rate) => Math.round(rate * 100) / 100 + '×';
-
-/** A speed as the list and a screen reader name it: "Normal", else "1.25×".
- * @param {number} rate */
-export const speedName = (rate) => (rate === 1 ? 'Normal' : speedText(rate));
 
 /** @typedef {'close' | 'pause' | 'seek' | 'jump' | 'volume' | 'speed' | 'mute' | 'subs' | 'skip' | 'full' | 'pip' | 'episodes' | 'next' | 'help'} PlayerAct */
 
