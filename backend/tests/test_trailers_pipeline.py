@@ -147,14 +147,14 @@ async def test_resolve_download_remux_and_serve(api, yt, trailers, reel_env):
     # exactly the calls trailers.py documents: one extraction, two downloads
     resolve, *downloads = yt.calls()
     assert resolve["kind"] == f"resolve:{YT}"
-    assert resolve["argv"] == ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "-j",
+    assert resolve["argv"] == ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4", "-j",
                                "-f", "(bv*[protocol=https][height<=2160])+(ba[protocol=https])",
                                f"https://www.youtube.com/watch?v={YT}"]
     d = reel_env.cache / "trailers" / YT
     assert sorted(c["kind"] for c in downloads) == [f"download:{YT}:140", f"download:{YT}:337"]
     for c in downloads:
-        assert c["argv"][:4] == ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
-        assert c["argv"][4:] == ["--load-info-json", str(d / "info.json"), "-f",
+        assert c["argv"][:5] == ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
+        assert c["argv"][5:] == ["--load-info-json", str(d / "info.json"), "-f",
                                  c["kind"].rsplit(":", 1)[1], "-o", "-"]
 
     # the folder: playlist, init, segments, the done marker; the signed-URL info is gone
@@ -334,18 +334,19 @@ async def test_ytdlp_failure_is_the_last_stderr_line_and_retried_after_error_ttl
     assert st["state"] == "error"
     assert st["error"] == "yt-dlp: ERROR: [youtube] fakeTrailr1: Sign in to confirm you're not a bot"
     assert yt.calls("download") == []
+    assert len(yt.calls("resolve")) == 1 + tr.RETRIES  # the bot check is tried again before the job fails
 
     yt.heal(f"resolve:{YT}")
     clock.t += tr.ERROR_TTL
     r = await api.post(f"/api/trailers/{YT}")
     assert r.json()["state"] == "error"  # not before ERROR_TTL has passed
-    assert len(yt.calls("resolve")) == 1
+    assert len(yt.calls("resolve")) == 1 + tr.RETRIES
 
     clock.t += 1
     r = await api.post(f"/api/trailers/{YT}")
     assert r.json()["state"] == "resolving" and r.json()["error"] is None
     st = await finished(api, trailers, YT)
-    assert st["state"] == "ready" and len(yt.calls("resolve")) == 2
+    assert st["state"] == "ready" and len(yt.calls("resolve")) == 2 + tr.RETRIES
 
 
 @pytest.mark.parametrize("which, fid", [("video", "337"), ("audio", "140")])

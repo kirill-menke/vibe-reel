@@ -81,7 +81,7 @@ async def test_fetch_happy_path_command_lines_and_fields(t, yt, ffmpeg):
     job = tr.Job(YT, t.root)
     await t._fetch(job)
     (resolve,) = yt.calls("resolve")
-    base = ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
+    base = ["--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
     assert resolve["argv"] == base + ["-j", "-f", "(bv*[protocol=https][height<=2160])+(ba[protocol=https])",
                                       f"https://www.youtube.com/watch?v={YT}"]
     downloads = sorted(c["argv"] for c in yt.calls("download"))
@@ -179,7 +179,7 @@ async def test_fetch_starts_from_an_empty_dir(t, yt, ffmpeg):
 
 def test_ytdlp_command_and_missing(t, monkeypatch):
     monkeypatch.setattr(tr.shutil, "which", lambda n: "/opt/yt-dlp" if n == "yt-dlp" else None)
-    assert t._ytdlp() == ["/opt/yt-dlp", "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
+    assert t._ytdlp() == ["/opt/yt-dlp", "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
     monkeypatch.setattr(tr.shutil, "which", lambda n: None)
     with pytest.raises(RuntimeError, match="^yt-dlp not on PATH$"):
         t._ytdlp()
@@ -254,6 +254,65 @@ async def test_work_times_out(t, monkeypatch):
     job = tr.Job(YT, t.root)
     await t._work(job)
     assert (job.state, job.error) == ("error", "TimeoutError")
+
+
+async def test_work_tries_a_refused_download_again(t, monkeypatch, caplog):
+    """YouTube refusing a stream (403), its bot check or a network blip before
+    the first segment: the job starts over — fresh extraction, new URLs —
+    instead of ending in `error` (the client's fallback to the YouTube app)."""
+    monkeypatch.setattr(tr, "RETRY_PAUSE", (0, 0))
+    caplog.set_level(logging.INFO, logger="reel_api")
+    errors = ["video: ERROR: unable to download video data: HTTP Error 403: Forbidden",
+              "yt-dlp: ERROR: [youtube] x: Sign in to confirm you’re not a bot."]
+    calls = []
+
+    async def fetch(job):
+        calls.append(job.state)
+        job.dir.mkdir(parents=True, exist_ok=True)
+        if errors:
+            raise RuntimeError(errors.pop(0))
+
+    monkeypatch.setattr(t, "_fetch", fetch)
+    job = tr.Job(YT, t.root)
+    await t._work(job)
+    assert job.state == "ready" and len(calls) == 3
+    assert calls[1:] == ["resolving", "resolving"]   # the client keeps waiting meanwhile
+    assert msgs(caplog)[0] == f"trailer {YT}: video: ERROR: unable to download video data: HTTP Error 403: " \
+                              "Forbidden — trying again"
+
+
+@pytest.mark.parametrize("err", [
+    "yt-dlp: ERROR: [youtube] GnuQH_ASzu8: This video is not available",
+    "yt-dlp: ERROR: [youtube] x: Video unavailable. This video is private",
+    "yt-dlp: ERROR: [youtube] x: Sign in to confirm your age.",
+    "too long for a trailer (3600 s)",
+    "[Errno 13] Permission denied: '/nix/store/…/ffmpeg'",
+])
+async def test_work_does_not_retry_what_fails_the_same_way_again(t, monkeypatch, err):
+    calls = []
+
+    async def fetch(job):
+        calls.append(1)
+        raise RuntimeError(err)
+
+    monkeypatch.setattr(t, "_fetch", fetch)
+    job = tr.Job(YT, t.root)
+    await t._work(job)
+    assert (job.state, job.error, len(calls)) == ("error", err, 1)
+
+
+async def test_work_gives_up_after_the_retries(t, monkeypatch):
+    monkeypatch.setattr(tr, "RETRY_PAUSE", (0, 0))
+    calls = []
+
+    async def fetch(job):
+        calls.append(1)
+        raise RuntimeError("video: ERROR: unable to download video data: HTTP Error 403: Forbidden")
+
+    monkeypatch.setattr(t, "_fetch", fetch)
+    job = tr.Job(YT, t.root)
+    await t._work(job)
+    assert job.state == "error" and len(calls) == 1 + tr.RETRIES
 
 
 async def test_work_runs_at_most_max_running_at_once(t, monkeypatch):

@@ -635,7 +635,12 @@ as `subs.vtt` next to the segments; `subs_done`: true once the subtitle fetch ha
 finished or given up — a client that wants them from the first frame waits for it).
 Files: `GET /api/trailers/{id}/index.m3u8|init.mp4|sNNN.m4s|subs.vtt`.
 First segments ~3 s after the POST, a whole trailer ~1-2 s later; finished ones
-stay in `$CACHE_DIRECTORY/trailers` (LRU by last start or file read, 12 GB — a 4K trailer is ~150 MB). Needs `yt-dlp` and `ffmpeg` on
+stay in `$CACHE_DIRECTORY/trailers` (LRU by last start or file read, 12 GB — a 4K trailer is ~150 MB). A job
+that fails before its first segment on a transient error — HTTP 403/429/5xx from YouTube,
+its "not a bot" check, an unreachable or slow host — starts over up to twice (2 s, then 5 s
+later, with a fresh extraction; `state` stays `resolving` meanwhile); a video that is gone,
+private or age-gated fails at once. yt-dlp runs with `--force-ipv4`. A failed key may be
+started again after 120 s. Needs `yt-dlp` and `ffmpeg` on
 PATH (the NixOS module provides both; yt-dlp ages quickly against YouTube — a
 failing trailer usually wants a nixpkgs bump). `src/reel_api/trailers.py`.
 

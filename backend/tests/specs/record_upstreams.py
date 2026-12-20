@@ -274,7 +274,7 @@ def _picks(base: list[str], rec: dict, url: str) -> dict:
 def repick_ytdlp() -> None:
     """Recompute the picks of the committed recordings (offline; after a VARIANTS change)."""
     exe = _ytdlp()
-    base = [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
+    base = [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
     for p in sorted((ROOT / "ytdlp").glob("*.json")):
         rec = json.loads(p.read_text())
         rec["picks"] = _picks(base, rec, "https://www.youtube.com/watch?v=" + rec["id"])
@@ -287,7 +287,7 @@ def record_ytdlp(ids: list[str]) -> None:
     from reel_api import trailers as tr
 
     exe = _ytdlp()
-    base = [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
+    base = [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
     assert tr.Trailers._ytdlp(tr.Trailers.__new__(tr.Trailers))[1:] == base[1:], "trailers.py's argv changed"
     version = subprocess.run([exe, "--version"], capture_output=True, text=True, check=True).stdout.strip()
     d = ROOT / "ytdlp"

@@ -39,8 +39,15 @@ original-language audio (see VIDEO_FMT); a 4K VP9 trailer is ~13 Mbit/s, fine fo
 status carries `codecs`, the RFC 6381 string the client's MediaSource needs.
 
 Finished trailers stay in the cache directory (LRU, CACHE_MAX_BYTES), so a
-second play starts at once. yt-dlp breaks whenever YouTube changes things:
-then the job ends in `error` and the client falls back to the YouTube app.
+second play starts at once. YouTube refuses now and then — a 403 on the
+stream download, its "confirm you're not a bot" check, a network blip — so a
+job that fails before its first segment exists is started over (fresh
+extraction, new stream URLs) up to RETRIES times; a video that is itself
+unavailable (removed, private, age-gated) fails at once. Only a job that
+still fails ends in `error`, and the client then tries the title's next
+trailer before it falls back to the YouTube app. yt-dlp runs IPv4-only: the
+NAS has no IPv6 route, and a googlevideo host it resolved to IPv6 failed
+"Network is unreachable" for all ten of yt-dlp's retries (2026-12-20).
 """
 
 import asyncio
@@ -82,6 +89,20 @@ CACHE_MAX_BYTES = 12 << 30  # 4K trailers are ~150 MB each
 RESOLVE_TIMEOUT = 45
 JOB_TIMEOUT = 300
 ERROR_TTL = 120  # a failed trailer may be retried after this
+RETRIES = 2  # more attempts for a job that failed before its first segment
+RETRY_PAUSE = (2, 5)  # seconds before the 1st / 2nd retry
+# What YouTube or the network say when they refuse *for now* (all measured or
+# logged on the NAS): a stream download refused, the bot check, an unreachable
+# or slow host. Anything else — a video that's gone, private or age-gated, a
+# broken ffmpeg — fails the same way again, so it isn't retried.
+_TRANSIENT = ("http error 403", "http error 429", "http error 5", "not a bot", "network is unreachable",
+              "timed out", "connection reset", "temporary failure in name resolution", "giving up after")
+
+
+def _retryable(err: str) -> bool:
+    e = err.lower()
+    return any(p in e for p in _TRANSIENT)
+
 
 CTYPE = {
     ".m3u8": "application/vnd.apple.mpegurl",
@@ -240,7 +261,7 @@ class Trailers:
         exe = shutil.which("yt-dlp")
         if exe is None:
             raise RuntimeError("yt-dlp not on PATH")
-        return [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet"]
+        return [exe, "--no-cache-dir", "--no-warnings", "--no-playlist", "--quiet", "--force-ipv4"]
 
     def _from_disk(self, yt_id: str, max_height: int) -> Job | None:
         """A trailer finished by an earlier process (the cache outlives restarts)."""
@@ -291,7 +312,21 @@ class Trailers:
     async def _work(self, job: Job) -> None:
         try:
             async with self._sem:
-                await asyncio.wait_for(self._fetch(job), JOB_TIMEOUT)
+                for attempt in range(RETRIES + 1):
+                    try:
+                        await asyncio.wait_for(self._fetch(job), JOB_TIMEOUT)
+                        break
+                    except asyncio.TimeoutError:
+                        raise  # five minutes gone: a retry would come too late for anyone
+                    except Exception as e:  # noqa: BLE001
+                        why = str(e) or type(e).__name__
+                        # a client may already be playing the first segments: no restart under it
+                        started = any(job.dir.glob("s*.m4s"))
+                        if attempt == RETRIES or started or not _retryable(why):
+                            raise
+                        log.info("trailer %s: %s — trying again", job.key, why)
+                        job.state = "resolving"
+                        await asyncio.sleep(RETRY_PAUSE[attempt])
             job.state = "ready"
             (job.dir / "done").write_text(json.dumps({
                 "v": CACHE_VERSION,
