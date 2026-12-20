@@ -25,7 +25,7 @@ from tests.support.fetched import require
 
 REC = Path(__file__).resolve().parent.parent / "recorded" / "imdb"
 NAMES = ("trending-tv", "trending-movie", "chart-top-movie", "chart-top-tv", "genre-scifi-movie",
-         "genre-scifi-tv", "error-unknown-field", "error-no-client-name")
+         "genre-scifi-tv", "award-best-picture", "titles", "error-unknown-field", "error-no-client-name")
 
 MIN_AGE = dt.timedelta(weeks=4)
 MAX_AGE = dt.timedelta(days=183)

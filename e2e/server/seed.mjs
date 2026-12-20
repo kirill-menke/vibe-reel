@@ -21,7 +21,8 @@
  *            140 movies, 6 series, alice's Continue Watching (2 movies + NL
  *            S1E3) and Next Up (Paper Kingdom S2E1, Electric Orchard E5), an
  *            activity feed (a downloading movie, a queued new show, a
- *            downloading NL episode), 2 news items, 60-entry charts.
+ *            downloading NL episode), 2 news items, charts in every browse
+ *            row (a 60-entry Top 250 Movies; Best Picture Winners unranked).
  *   'empty'  a new account on the same library: no play state for anyone (no
  *            Continue Watching / Next Up), an empty activity feed, no news.
  *   'big'    400 movies (titles past the 360 two-word combinations get a
@@ -357,15 +358,23 @@ function createMl(world, { now, iso, date, bigCharts }) {
   const allMovies = [...catalog.values()].filter((e) => e.type === 'movie');
   const allShows = [...catalog.values()].filter((e) => e.type === 'tv');
   /* Charts, trending and collections hold catalog *entries*; the server shapes
-   * them per request, so `added` is re-derived every time (as reel-api does). */
+   * them per request, so `added` is re-derived every time (as reel-api does).
+   * The charts in reel-api's display order (charts.py), at least one per
+   * browse row (`group`), each with who publishes it (`source`): the lead
+   * row's Top 250s (IMDb's two, Letterboxd's), a critics' & awards' list (the
+   * Best Picture winners — chronological: `ranked: false` serves rank null),
+   * one more IMDb list, then the genres. */
   const charts = {
-    'top-movie': { key: 'top-movie', title: 'Top 250 Movies', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(0, bigCharts ? 250 : 60) }] },
-    'top-tv': { key: 'top-tv', title: 'Top 250 Shows', sections: [{ type: 'tv', title: 'Shows', entries: allShows }] }
+    'top-movie': { key: 'top-movie', title: 'Top 250 Movies', source: 'IMDb', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(0, bigCharts ? 250 : 60) }] },
+    'top-tv': { key: 'top-tv', title: 'Top 250 Shows', source: 'IMDb', group: 'top', sections: [{ type: 'tv', title: 'Shows', entries: allShows }] },
+    'letterboxd-top': { key: 'letterboxd-top', title: 'Top 250 Films', source: 'Letterboxd', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(30, 70) }] },
+    'oscars-best-picture': { key: 'oscars-best-picture', title: 'Best Picture Winners', source: 'Oscars', group: 'canon', ranked: false, sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(10, 22) }] },
+    'imdb-lowest': { key: 'imdb-lowest', title: 'Lowest Rated Movies', source: 'IMDb', group: 'more', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(90, 100) }] }
   };
   for (const g of ['Drama', 'Comedy', 'Thriller']) {
     const mv = allMovies.filter((e) => e.genres.includes(g)).slice(0, 20);
     const tv = allShows.filter((e) => e.genres.includes(g)).slice(0, 20);
-    charts['genre-' + g] = { key: 'genre-' + g, title: g, sections: [{ type: 'movie', title: 'Movies', entries: mv }, { type: 'tv', title: 'Shows', entries: tv }].filter((s) => s.entries.length) };
+    charts['genre-' + g] = { key: 'genre-' + g, title: g, source: 'IMDb', group: 'genre', sections: [{ type: 'movie', title: 'Movies', entries: mv }, { type: 'tv', title: 'Shows', entries: tv }].filter((s) => s.entries.length) };
   }
   const trending = {
     movie: [lk('movie', 900001), lk('movie', 900002), lk('movie', 900003), allMovies[1], lk('movie', 900004), lk('movie', 900005)],
@@ -422,6 +431,7 @@ function createMl(world, { now, iso, date, bigCharts }) {
     quota: { movie: 10, tv: 10 }, // REEL_API_QUOTA_MOVIES / _SERIES; admins have none
     deletes: [], // { type, id, user (name) } of every delete with files
     oldBackend: false, // true: a reel-api from before ownership (no /api/me, no activity flags, no checks)
+    oldCharts: false, // true: a reel-api from before the critics' lists (IMDb's top-* and genre-* charts only, no source/group)
     activity, news, charts, trending, collections, probes,
     segments: new Map(), // `${imdb}:${s}:${e}` → { intro, recap, outro }
     trailers: new Map(), // YouTube key → { subs?, title? }: a ready trailer job serving the fixture HLS (reelapi.mjs)

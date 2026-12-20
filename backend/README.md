@@ -56,8 +56,9 @@ grabs. **qBittorrent** is only read and steered: live progress for the activity 
 sequential download for the arrs' torrents, the watch-while-downloading streams (a
 torrent is addressed by its info-hash, whatever its category), and removing a cancelled
 grab with its partial data. **Jellyfin** checks every request's token. Trending, charts,
-collections and community segments read public metadata services (IMDb, Radarr's
-metadata service, IntroDB); a show's trailer is a YouTube search through `yt-dlp`.
+collections and community segments read public metadata services (IMDb, Letterboxd's
+list and film pages, Radarr's metadata service, IntroDB); a show's trailer is a YouTube
+search through `yt-dlp`.
 
 Removed in 2026-10, because no client called them (the apps only use the downloads'
 `/stream`, `/probe` and `/hls`): `GET /api/search`, `GET /api/torrents/{id}/magnet`,
@@ -553,21 +554,38 @@ the library; newest first within each.
 asked for, queued since they asked)
 and `can_cancel` (admin or mine) — what the apps' Cancel affordances obey.
 
-### `GET /api/charts` / `GET /api/charts/{key}` — browse categories (IMDb)
+### `GET /api/charts` / `GET /api/charts/{key}` — browse categories
 
-`GET /api/charts` → `{ categories: [{ key, title, types, count, posters[] }] }`:
-`top-movie`, `top-tv` (IMDb's Top 250 charts) and `genre-<Genre>` (the 20
-best-rated movies and 20 best-rated shows of a genre, vote floor 25k / 50k).
-`posters` are IMDb thumbnails for the category card.
+`GET /api/charts` → `{ categories: [{ key, title, source, group, types, count, posters[] }] }`,
+in display order. `source` is who publishes the list (the card's kicker), `group` the
+browse row:
 
-`GET /api/charts/{key}` → `{ key, title, sections: [{ type, title, results[] }] }`,
+| group | key | title · source |
+|---|---|---|
+| `top` | `top-movie`, `top-tv` | IMDb's Top 250 Movies / Shows charts |
+| `top` | `letterboxd-top` | Top 250 Films · Letterboxd (the first 250 of its Top 500) |
+| `canon` | `sight-and-sound` | Greatest Films of All Time · Sight and Sound (2022 critics' poll, 264) |
+| `canon` | `afi-100` | 100 Greatest American Films · AFI (100 Years…100 Movies, 2007) |
+| `canon` | `oscars-best-picture` | Best Picture Winners · Oscars (newest first, `rank` null) |
+| `more` | `imdb-english`, `imdb-indian`, `imdb-lowest` | IMDb's Top 250 English / Indian and 100 lowest-rated movies |
+| `genre` | `genre-<Genre>` | the 20 best-rated movies and 20 best-rated shows of a genre (IMDb, vote floor 25k / 50k) |
+
+`posters` are IMDb thumbnails for the category card. A category whose list failed, or is
+still loading after 8 s (a cold Letterboxd list), is left out of that answer.
+
+`GET /api/charts/{key}` → `{ key, title, source, group, sections: [{ type, title, results[] }] }`,
 results being `/api/lookup` results plus `imdb_id`, `rating`, `rating_votes`,
-`rank`, in chart order. IMDb lists are cached 24 h, IMDb→tvdb/tmdb resolutions
+`rank` (1-based position in the list; `null` in a chronological list), in list order. The
+Letterboxd lists come from their list pages (`letterboxd.com/<owner>/list/<name>/`); each
+film's IMDb id from its film page, once — kept in the state dir (`letterboxd.json`, with
+the last good copy of each list, served when Letterboxd refuses after a restart); rating
+and poster are IMDb's (`titles(ids:)`). IMDb only knows award categories for the Oscars,
+so there is no Emmy or Palme d'Or list. Lists are cached 24 h, IMDb→tvdb/tmdb resolutions
 7 days; `added` is re-derived from the arr library each request. Unknown key →
-404 `no_such_chart`; IMDb down with nothing cached → 503. IMDb ids that resolve
+404 `no_such_chart`; source down with nothing cached → 503. IMDb ids that resolve
 to the same tvdb/tmdb title appear once, at the first (best) rank; the same holds
-for `/api/trending`. Source:
-`src/reel_api/charts.py` (warms the index and both Top 250s at startup).
+for `/api/trending`. Source: `src/reel_api/charts.py` (warms every category at
+startup and every 2 h).
 
 ### `GET /api/collection/{tmdb_collection_id}` — a movie franchise
 

@@ -1,7 +1,8 @@
 """Record real upstream answers for the hand-written fakes to be checked against.
 
-    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] imdb   # usual way
+    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] imdb letterboxd   # usual way
     cd backend && uv run --frozen --group dev python tests/specs/record_upstreams.py imdb
+    cd backend && uv run --frozen --group dev python tests/specs/record_upstreams.py letterboxd
     cd backend && uv run --frozen --group dev python tests/specs/record_upstreams.py ytdlp [ID ...]
     cd backend && uv run --frozen --group dev python tests/specs/record_upstreams.py ytdlp-repick  # offline
     cd backend && uv run --frozen --group dev python tests/specs/record_upstreams.py ytsearch [NAME ...]
@@ -9,9 +10,9 @@
 Opt-in and networked (the tests never are): writes trimmed recordings into
 tests/recorded/, stripped of anything session- or person-bound (no stream
 URLs, no signatures, no client IP, no cookies; nothing here is ever sent with
-credentials). The yt-dlp ones are committed; the IMDb ones are not (IMDb's
-data: git-ignored, fetched like the Sonarr/Radarr specs — the replay tests
-fail without them, naming tests/fetch_fixtures.py).
+credentials). The yt-dlp ones are committed; the IMDb and Letterboxd ones are
+not (their data: git-ignored, fetched like the Sonarr/Radarr specs — the
+replay tests fail without them, naming tests/fetch_fixtures.py).
 
 imdb   Calls IMDb's GraphQL through reel-api's own clients (`Trending._imdb`,
        `Charts._fetch`, so the exact query text, variables and headers the
@@ -19,7 +20,13 @@ imdb   Calls IMDb's GraphQL through reel-api's own clients (`Trending._imdb`,
        (an unknown field; no `x-imdb-client-name` header). Lists are cut to a
        few entries (tests/recorded/imdb/*.json); a trending list also keeps the
        first entry of each case tests/support/imdb_recorded.py's COVERAGE
-       names, and recording fails when IMDb's answer has none of one.
+       names, and recording fails when IMDb's answer has none of one. Also the
+       Best Picture search and a titles(ids:) call (`Charts._titles`).
+
+letterboxd  Fetches page 1 of a paged and of a one-page list and one film
+       page through charts.py's own client (`Charts._lb_get`), unchanged
+       (tests/recorded/letterboxd/*.html + meta.json); test_charts_letterboxd.py
+       checks they parse like the fake's pages.
 
 ytdlp  Runs the real `yt-dlp -j` with trailers.py's own argv and format spec
        (no download) for a few trailers, keeps each format's selection-relevant
@@ -73,6 +80,10 @@ FORMAT_KEYS = (
     "preference", "has_drm", "container", "video_ext", "audio_ext",
 )
 INFO_KEYS = ("id", "title", "duration", "language", "_format_sort_fields", "extractor", "extractor_key")
+# titles(ids:) recording: Citizen Kane, Harakiri, Jeanne Dielman
+TITLES_IDS = ("tt0033467", "tt0056058", "tt0073198")
+# the recorded Letterboxd film page and its IMDb id (checked by hand, Dec 2026)
+LETTERBOXD_FILM = ("citizen-kane", "tt0033467")
 
 
 # ---------------------------------------------------------------- IMDb
@@ -98,12 +109,15 @@ def _trim_dates(title: dict) -> None:
 
 
 def _trim_imdb(body: dict, keep: int, kind: str | None = None, today: dt.date | None = None) -> dict:
-    """The first `keep` edges; with `kind` (a trending answer) also the first edge
-    of every COVERAGE case those lack, in IMDb's order."""
+    """The first `keep` edges (a titles(ids:) answer, a plain list, is kept
+    whole); with `kind` (a trending answer) also the first edge of every
+    COVERAGE case those lack, in IMDb's order."""
     from tests.support import imdb_recorded as ir
 
     out = json.loads(json.dumps(body))
     for root in (out.get("data") or {}).values():
+        if isinstance(root, list):
+            continue
         edges = root["edges"]
         for e in edges:
             _trim_dates(e["node"].get("title", e["node"]))
@@ -155,6 +169,10 @@ async def record_imdb(dest: Path | None = None) -> None:
         names.append((f"chart-top-{kind}", 12, None))
         await c._fetch(charts._BY_KEY["genre-Sci-Fi"], kind)
         names.append((f"genre-scifi-{kind}", 8, None))
+    await c._fetch(charts._BY_KEY["oscars-best-picture"], "movie")
+    names.append(("award-best-picture", 8, None))
+    await c._titles(list(TITLES_IDS))
+    names.append(("titles", len(TITLES_IDS), None))
     await t._client.aclose()
     d = dest or ROOT / "imdb"
     d.mkdir(parents=True, exist_ok=True)
@@ -178,6 +196,32 @@ async def record_imdb(dest: Path | None = None) -> None:
         {"recorded": today, "status": r.status_code, "content_type": r.headers.get("content-type"),
          "body": r.text}, indent=1) + "\n")
     print("imdb:", ", ".join(sorted(p.name for p in d.iterdir())))
+
+
+# ---------------------------------------------------------------- Letterboxd
+
+
+async def record_letterboxd(dest: Path | None = None) -> None:
+    """Page 1 of a paged list (Letterboxd's Top 500) and of a one-page list
+    (AFI's 100), and one film page, through charts.py's own client and URLs;
+    meta.json names their paths and the film's IMDb id (pinned here)."""
+    from reel_api import charts
+
+    c = charts.Charts({})
+    d = dest or ROOT / "letterboxd"
+    d.mkdir(parents=True, exist_ok=True)
+    meta = {"recorded": dt.date.today().isoformat()}
+    for name, key in (("list-paged.html", "letterboxd-top"), ("list-single.html", "afi-100")):
+        path = charts._BY_KEY[key]["letterboxd"]
+        (d / name).write_text(await c._lb_get(f"{charts.LETTERBOXD}/{path}/"), encoding="utf-8")
+        meta[name] = {"path": path}
+    slug, imdb = LETTERBOXD_FILM
+    (d / "film.html").write_text(await c._lb_get(f"{charts.LETTERBOXD}/film/{slug}/"), encoding="utf-8")
+    meta["film.html"] = {"slug": slug, "imdb": imdb}
+    (d / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    await c._lb_client.aclose()
+    await c._client.aclose()
+    print("letterboxd:", ", ".join(sorted(p.name for p in d.iterdir())))
 
 
 # ---------------------------------------------------------------- yt-dlp
@@ -317,6 +361,8 @@ if __name__ == "__main__":
     what, *rest = sys.argv[1:] or ["?"]
     if what == "imdb":
         asyncio.run(record_imdb())
+    elif what == "letterboxd":
+        asyncio.run(record_letterboxd())
     elif what == "ytdlp-repick":
         repick_ytdlp()
     elif what == "ytdlp":

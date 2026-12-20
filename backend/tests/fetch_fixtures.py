@@ -2,7 +2,7 @@
 repo is MIT; these are GPL specs, wiki pages and IMDb data), so a fresh clone
 runs this once; afterwards the tests are offline.
 
-    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] [specs] [jellyfin] [imdb]
+    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] [specs] [jellyfin] [imdb] [letterboxd]
 
 specs     Sonarr v4 / Radarr v5 OpenAPI + the qBittorrent WebUI API pages
           -> tests/.spec-cache/ (tests/specs/fetch_specs.py). Tests marked
@@ -15,8 +15,11 @@ jellyfin  Jellyfin 12.1's OpenAPI -> tests/.spec-cache/jellyfin-openapi-12.1.jso
 imdb      Today's IMDb GraphQL answers to the product's own requests
           -> tests/recorded/imdb/ (tests/specs/record_upstreams.py). Without
           them the IMDb replay tests FAIL.
+letterboxd  Today's Letterboxd pages charts.py reads (list pages, a film
+          page) -> tests/recorded/letterboxd/ (record_upstreams.py). Without
+          them the Letterboxd replay tests FAIL.
 
-No names = all three. Anything already in place is kept unless --refresh is
+No names = all four. Anything already in place is kept unless --refresh is
 given (the specs are re-checked against their manifest sha256 regardless).
 Read-only GETs/POSTs to public endpoints; no credentials are ever sent.
 """
@@ -34,6 +37,8 @@ sys.path.insert(0, str(BACKEND))
 
 from tests.specs import fetch_specs, record_upstreams, vendor_jellyfin  # noqa: E402
 from tests.support.imdb_recorded import NAMES, REC  # noqa: E402
+from tests.support.letterboxd import NAMES as LB_NAMES  # noqa: E402
+from tests.support.letterboxd import REC as LB_REC  # noqa: E402
 
 E2E_CACHE = BACKEND.parent / "e2e" / ".cache" / "jellyfin-openapi-12.1.json"  # e2e/scripts/fetch-spec.mjs
 
@@ -70,10 +75,17 @@ def imdb(refresh: bool) -> None:
     asyncio.run(record_upstreams.record_imdb(REC))
 
 
+def letterboxd(refresh: bool) -> None:
+    if not refresh and all((LB_REC / n).is_file() for n in LB_NAMES):
+        print(f"ok      {LB_REC.relative_to(BACKEND)}/ ({len(LB_NAMES)} files; --refresh re-records)")
+        return
+    asyncio.run(record_upstreams.record_letterboxd(LB_REC))
+
+
 def main(argv: list[str]) -> int:
     refresh = "--refresh" in argv
-    what = [a for a in argv if not a.startswith("-")] or ["specs", "jellyfin", "imdb"]
-    unknown = set(what) - {"specs", "jellyfin", "imdb"}
+    what = [a for a in argv if not a.startswith("-")] or ["specs", "jellyfin", "imdb", "letterboxd"]
+    unknown = set(what) - {"specs", "jellyfin", "imdb", "letterboxd"}
     if unknown:
         sys.exit(__doc__)
     if "specs" in what:
@@ -82,6 +94,8 @@ def main(argv: list[str]) -> int:
         jellyfin(refresh)
     if "imdb" in what:
         imdb(refresh)
+    if "letterboxd" in what:
+        letterboxd(refresh)
     return 0
 
 

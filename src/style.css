@@ -571,18 +571,20 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .techbadge.lk.err { color: var(--err); }
 
 /* ---------- browse categories under the Search bar (Browse.svelte) ----------
-   Cards, not posters: kicker + title on a solid left, a stack of the category's
-   leading IMDb posters on the right. The stack is deliberately flat — straight
-   posters, zero-blur shadows, no focus shadow: rotated posters with blurred
-   shadows cost this TV's GPU ~2.5 s of raster per few D-pad moves (measured
-   2026-09-28; 18 fps → ~55 fps without them). The two Top 250 cards (.lead) come first, two across and
-   taller; the genres follow four across. While a category loads, the cards dim
-   and the pressed one shows the gold bars. */
+   Cards, not posters: kicker (who publishes the list) + title on a solid left,
+   a stack of the category's leading IMDb posters on the right. The stack is
+   deliberately flat — straight posters, zero-blur shadows, no focus shadow:
+   rotated posters with blurred shadows cost this TV's GPU ~2.5 s of raster per
+   few D-pad moves (measured 2026-09-28; 18 fps → ~55 fps without them). The
+   lead row (.lead: the Top 250s of IMDb and Letterboxd) comes first, three
+   across and taller; the other rows (critics & awards, IMDb's other lists, the
+   genres) follow four across, each under its .bhead. While a category loads,
+   the cards dim and the pressed one shows the gold bars. */
 .browse { transition: opacity .15s ease; }
 .browse.dim .catcard:not(.busy) { opacity: .45; }
 .bhead { margin: 52px 0 22px; font-size: 26px; font-weight: 700; color: var(--t1); }
 .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px 20px; }
-.cats.lead { grid-template-columns: repeat(2, 1fr); }
+.cats.lead { grid-template-columns: repeat(3, 1fr); }
 /* Every card is its own compositor layer (will-change), and the focus ring is a
    second, pre-rastered layer inside it whose opacity flips — so a D-pad move is
    transform + opacity only and rasters nothing. Before, the scale transition
@@ -609,6 +611,12 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .catcard .cctxt { position: absolute; left: 26px; bottom: 22px; right: 45%; z-index: 5; }
 .catcard .cck { font-size: 17px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .catcard .cct { margin-top: 4px; font-size: 30px; font-weight: 700; line-height: 1.1; }
+/* A lead card is 584px wide (three across the 1792px row). Its text box stops
+   at 51% (298px), short of the fan's leftmost poster (302px: the third of three
+   at right 6% + 2 × 13% of .ccart), so no title runs under the posters; at
+   42px "Top 250 Movies" breaks after "Top 250" — two lines of ~160px and
+   ~145px in Helvetica's metrics, ~117px of the card's 250 with the kicker. */
+.cats.lead .catcard .cctxt { right: 49%; }
 .cats.lead .catcard .cct { font-size: 42px; }
 .catcard .mlbars { position: absolute; right: 26px; top: 22px; z-index: 5; height: 26px; }
 .catcard .mlbars i { height: 26px; }

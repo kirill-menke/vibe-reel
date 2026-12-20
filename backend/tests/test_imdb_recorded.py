@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 
 import httpx
 import pytest
@@ -46,6 +47,8 @@ CASES = {
     "chart-top-tv": ("charts", "tv", "top-tv"),
     "genre-scifi-movie": ("charts", "movie", "genre-Sci-Fi"),
     "genre-scifi-tv": ("charts", "tv", "genre-Sci-Fi"),
+    "award-best-picture": ("charts", "movie", "oscars-best-picture"),
+    "titles": ("titles", None, None),
 }
 
 
@@ -60,13 +63,16 @@ async def product_call(name: str):
             await t._client.aclose()
     c = charts_mod.Charts({})
     try:
+        if how == "titles":
+            return await c._titles(rec(name)["variables"]["ids"])
         return await c._fetch(charts_mod._BY_KEY[key], kind)
     finally:
         await c._client.aclose()
 
 
 def sim_from_recording(upstream, name: str) -> ImdbSim:
-    """An ImdbSim holding exactly the recorded titles (chart order, types, genre)."""
+    """An ImdbSim holding exactly the recorded titles (chart order, types,
+    genre, the award every one of them won)."""
     r = rec(name)
     sim = ImdbSim(upstream)
     v = r["variables"]
@@ -75,9 +81,12 @@ def sim_from_recording(upstream, name: str) -> ImdbSim:
         nodes = [e["node"] for e in root["edges"]]
         sim.add(*(ImdbTitle.from_node(n) for n in nodes))
         sim.set_chart(v["chart"], [n["id"] for n in nodes])
+    elif "ids" in v:
+        sim.add(*(ImdbTitle.from_node(n) for n in root if n and n.get("titleText")))
     else:
         genres = [v["genre"]] if "genre" in v else []
-        sim.add(*(ImdbTitle.from_node(e["node"]["title"], type=v["types"][0], genres=genres)
+        awards = [(v["event"], v["category"], True)] if "event" in v else []
+        sim.add(*(ImdbTitle.from_node(e["node"]["title"], type=v["types"][0], genres=genres, awards=awards)
                   for e in root["edges"]))
     return sim
 
@@ -145,8 +154,12 @@ async def test_fake_forbids_a_request_without_client_name_like_imdb(upstream):
     async with httpx.AsyncClient() as h:
         resp = await h.post(URL, json={"query": charts_mod._CHART_QUERY,
                                        "variables": {"chart": "TOP_RATED_MOVIES"}})
-    assert (resp.status_code, resp.headers["content-type"], resp.text) == \
-        (r["status"], r["content_type"], r["body"])
+
+    def masked(text: str) -> str:  # CloudFront's Request ID differs per request
+        return re.sub(r"Request ID: \S+", "Request ID: <id>", text)
+
+    assert (resp.status_code, resp.headers["content-type"], masked(resp.text)) == \
+        (r["status"], r["content_type"], masked(r["body"]))
 
 
 # ---------------------------------------------------------------- recorded answers through the real parsing
@@ -232,6 +245,35 @@ async def test_genre_parses_the_real_answer(replay, kind, votes):
     assert hits == chart_expected([e["node"]["title"] for e in edges], range(1, 9))
     assert all(h["rating_votes"] >= votes for h in hits)
     assert [h["rating"] for h in hits] == sorted((h["rating"] for h in hits), reverse=True)
+
+
+async def test_best_picture_parses_the_real_answer(replay):
+    edges = rec("award-best-picture")["body"]["data"]["advancedTitleSearch"]["edges"]
+    hits = await replay("award-best-picture")
+    assert len(hits) == 8 and all(h["rank"] is None for h in hits)  # chronological: no rank
+    assert hits == chart_expected([e["node"]["title"] for e in edges], [None] * 8)
+    years = [e["node"]["title"]["releaseYear"]["year"] for e in edges]
+    assert years == sorted(years, reverse=True)  # newest first
+
+
+async def test_titles_parses_the_real_answer(replay):
+    r = rec("titles")
+    got = await replay("titles")
+    assert list(got) == r["variables"]["ids"]  # every id known, keyed by itself
+    assert all(got[i]["titleText"]["text"] and got[i]["primaryImage"]["url"] for i in got)
+
+
+async def test_titles_refuses_more_than_250_ids_like_imdb(upstream):
+    sim = ImdbSim(upstream)
+    ids = [f"tt{n:07d}" for n in range(251)]
+    async with httpx.AsyncClient(headers={"x-imdb-client-name": "t"}) as h:
+        r = await h.post(URL, json={"query": charts_mod._TITLES_QUERY, "variables": {"ids": ids}})
+    # measured Dec 2026: HTTP 200, BAD_USER_INPUT, data null
+    assert r.status_code == 200 and r.json()["data"] is None
+    [err] = r.json()["errors"]
+    assert err["message"] == "Too many ids. Maximum: 250, was: 251."
+    assert (err["extensions"]["code"], err["extensions"]["symbol"], err["path"]) == ("BAD_USER_INPUT", "ids", ["titles"])
+    assert sim.errors == [err["message"]]
 
 
 # ---------------------------------------------------------------- GraphQL mechanics

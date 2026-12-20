@@ -309,11 +309,26 @@ declare namespace Reel {
     results: TrendingItem[];
   }
 
-  /** One browse card — models.py `ChartCategory` (charts.py). */
+  /** The browse row a chart category sits in — models.py ChartCategory `group` (charts.py lists
+   * the rows in this order): 'top' the ranked Top 250s (IMDb's movies and shows, Letterboxd's
+   * films), 'canon' critics' polls and awards (Sight and Sound, AFI, the Best Picture winners),
+   * 'more' IMDb's other lists (English, Indian, lowest rated), 'genre' the best rated per genre. */
+  type ChartGroup = 'top' | 'canon' | 'more' | 'genre';
+
+  /** One browse card — models.py `ChartCategory` (charts.py), in display order. A reel-api from
+   * before the critics' lists sends no `source`/`group` (it had IMDb's Top 250s and the genres
+   * only): the clients fill them in from the key with `chartMeta()` — Browse.svelte's (TV) and
+   * phone Chart.svelte's (phone + web). */
   interface ChartCategory {
-    /** 'top-movie' | 'top-tv' | 'genre-<Genre>'. */
+    /** 'top-movie' | 'top-tv' | 'letterboxd-top' | 'sight-and-sound' | 'afi-100' |
+     * 'oscars-best-picture' | 'imdb-english' | 'imdb-indian' | 'imdb-lowest' | 'genre-<Genre>'. */
     key: string;
     title: string;
+    /** Who publishes the list, a card's kicker: 'IMDb' | 'Letterboxd' | 'Sight and Sound' |
+     * 'AFI' | 'Oscars'. */
+    source: string;
+    /** The browse row it belongs to. */
+    group: ChartGroup;
     /** The kinds its titles come in. */
     types: MediaType[];
     count: number;
@@ -331,8 +346,9 @@ declare namespace Reel {
     imdb_id: string;
     rating: number | null;
     rating_votes: number;
-    /** Position in the chart, 1-based (the `#rank` badge). */
-    rank: number;
+    /** Position in the chart, 1-based (the `#rank` badge); null in a chronological list
+     * (`oscars-best-picture`, newest first), whose tiles have no badge. */
+    rank: number | null;
   }
 
   /** models.py `ChartSection` — one per kind. */
@@ -346,6 +362,9 @@ declare namespace Reel {
   interface Chart {
     key: string;
     title: string;
+    /** As its ChartCategory's (absent from an older reel-api, like there). */
+    source: string;
+    group: ChartGroup;
     sections: ChartSection[];
   }
 

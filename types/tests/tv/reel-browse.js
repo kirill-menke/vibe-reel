@@ -29,8 +29,9 @@ export const trending = {
 /** @type {Reel.ChartIndex} */
 export const charts = {
   categories: [
-    { key: 'top-movie', title: 'Top 250 Movies', types: ['movie'], count: 250, posters: ['https://m.example.invalid/1.jpg'] },
-    { key: 'genre-Drama', title: 'Drama', types: ['movie', 'tv'], count: 40, posters: [] }
+    { key: 'top-movie', title: 'Top 250 Movies', source: 'IMDb', group: 'top', types: ['movie'], count: 250, posters: ['https://m.example.invalid/1.jpg'] },
+    { key: 'sight-and-sound', title: 'Greatest Films of All Time', source: 'Sight and Sound', group: 'canon', types: ['movie'], count: 264, posters: [] },
+    { key: 'genre-Drama', title: 'Drama', source: 'IMDb', group: 'genre', types: ['movie', 'tv'], count: 40, posters: [] }
   ]
 };
 
@@ -38,7 +39,18 @@ export const charts = {
 export const chart = {
   key: 'top-tv',
   title: 'Top 250 Shows',
+  source: 'IMDb',
+  group: 'top',
   sections: [{ type: 'tv', title: 'Shows', results: [{ ...lookup, id: '7654321', type: 'tv', imdb_id: 'tt0000001', rating: 9.1, rating_votes: 250000, rank: 1 }] }]
+};
+
+/** A chronological list: its entries have no rank. @type {Reel.Chart} */
+export const unranked = {
+  key: 'oscars-best-picture',
+  title: 'Best Picture Winners',
+  source: 'Oscars',
+  group: 'canon',
+  sections: [{ type: 'movie', title: 'Movies', results: [{ ...lookup, imdb_id: 'tt0000002', rating: 7.9, rating_votes: 400000, rank: null }] }]
 };
 
 /** @type {Reel.CollectionResponse} */
@@ -96,6 +108,9 @@ export const trailer = {
 
 // @ts-expect-error trailer state 'playing' does not exist (resolving/downloading/ready/error).
 /** @type {Reel.TrailerStatus['state']} */ export const badState = 'playing';
+
+// @ts-expect-error a chart category's group is one of the four browse rows ('critics' is not one).
+/** @type {Reel.ChartCategory['group']} */ export const badGroup = 'critics';
 
 // @ts-expect-error IntroDB windows are in seconds as numbers, not 'mm:ss' strings.
 /** @type {Reel.CommunitySegment} */ export const strSeg = { start: '0:01', end: 35, submissions: 1 };

@@ -343,17 +343,27 @@ export function createReelApi(srv) {
     return { type, results: ML().trending[type].map((e, i) => ({ ...rated(e, i + 1), released: ML().date(srv.world.now - (40 + i * 9) * 86_400_000), ...(type === 'movie' ? { digital_release: i % 2 ? null : ML().date(srv.world.now - 10 * 86_400_000) } : {}) })) };
   });
 
+  /* The chart index in the seed's (reel-api's display) order: every category
+   * with who publishes it (`source`) and its browse row (`group`); a
+   * chronological list (`ranked: false`) serves rank null. world.ml.oldCharts
+   * = true answers like a reel-api from before the critics' lists: IMDb's
+   * top-* and genre-* charts only, neither field (the clients fill them in) —
+   * models.py now requires both, so a test that sets it allows those
+   * violations. */
+  const chartList = () => Object.values(ML().charts).filter((c) => !ML().oldCharts || /^(top|genre)-/.test(c.key));
+  const chartHead = (c) => (ML().oldCharts ? { key: c.key, title: c.title } : { key: c.key, title: c.title, source: c.source, group: c.group });
+
   r.add('GET', '/api/charts', () => ({
-    categories: Object.values(ML().charts).map((c) => ({
-      key: c.key, title: c.title, types: c.sections.map((s) => s.type), count: c.sections.reduce((n, s) => n + s.entries.length, 0),
+    categories: chartList().map((c) => ({
+      ...chartHead(c), types: c.sections.map((s) => s.type), count: c.sections.reduce((n, s) => n + s.entries.length, 0),
       posters: c.sections.flatMap((s) => s.entries.slice(0, 3)).slice(0, 4).map((e) => urls(e.poster))
     }))
   }));
 
   r.add('GET', '/api/charts/{key}', (ctx) => {
-    const c = ML().charts[ctx.params.key];
+    const c = chartList().find((x) => x.key === ctx.params.key);
     if (!c) return err(ctx, 404, 'no_such_chart');
-    return { key: c.key, title: c.title, sections: c.sections.map((s) => ({ type: s.type, title: s.title, results: s.entries.map((e, i) => rated(e, i + 1)) })) };
+    return { ...chartHead(c), sections: c.sections.map((s) => ({ type: s.type, title: s.title, results: s.entries.map((e, i) => rated(e, c.ranked === false ? null : i + 1)) })) };
   });
 
   r.add('GET', '/api/collection/{id}', (ctx) => {

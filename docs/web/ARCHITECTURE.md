@@ -128,7 +128,8 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   `/movies`, `/shows`, `/search?q=`, `/movie/<id>`, `/show/<id>`, `/item/<id>`,
   `/person/<id>`, `/lookup/<type>/<id>?t=<title>&y=<year>`, `/search/chart/<key>?t=`,
   `/settings`, `/my-library`. Back/Forward, reloads and deep links work (a genre chart
-  without `?t=` is titled by its key), and the player gets a history entry of its own, so
+  without `?t=` is titled by its key; a deep-linked chart's eyebrow, its source, shows once
+  the chart has loaded), and the player gets a history entry of its own, so
   the browser's Back closes it; Forward onto the entry of a player that has closed steps
   back over it. The tab title names the page from its h1 and follows it until it lands.
   A "Ready to watch" entry (`landed.items`) that was recorded while the tab was in the

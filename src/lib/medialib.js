@@ -164,18 +164,25 @@ function uniqResults(list) {
 }
 
 /* GET /api/charts — { categories[] }: the browse categories under the Search
- * bar, IMDb's own rankings. Each is { key, title, types, count, posters[] }:
- * `top-movie` / `top-tv` (the Top 250 charts) and `genre-<Genre>` (the 20
+ * bar, in display order. Each is { key, title, source, group, types, count,
+ * posters[] }: `source` is who publishes the list (a card's kicker: IMDb,
+ * Letterboxd, Sight and Sound, AFI, Oscars), `group` its browse row — 'top'
+ * (`top-movie` / `top-tv`, IMDb's Top 250s, and `letterboxd-top`), 'canon'
+ * (`sight-and-sound`, `afi-100`, `oscars-best-picture`), 'more' (`imdb-english`,
+ * `imdb-indian`, `imdb-lowest`) and 'genre' (`genre-<Genre>`, the 20
  * best-rated movies and shows of a genre); `posters` are a few IMDb thumbnail
- * URLs for the category card. */
+ * URLs for the category card. An older reel-api sends no source/group (IMDb's
+ * top-* and genre-* only): the screens fill them in (chartMeta). */
 /** @returns {Promise<Reel.ChartIndex>} */
 export function mlCharts() {
   return mlFetch('/api/charts');
 }
 
-/* GET /api/charts/{key} — { key, title, sections[] }, one section per kind
- * ({ type, title, results[] }). Results are /api/lookup results plus imdb_id,
- * rating, rating_votes and rank (1-based chart position), in chart order. */
+/* GET /api/charts/{key} — { key, title, source, group, sections[] }, one
+ * section per kind ({ type, title, results[] }). Results are /api/lookup
+ * results plus imdb_id, rating, rating_votes and rank (1-based chart position;
+ * null throughout a chronological list, the Best Picture winners), in chart
+ * order. */
 /** @param {string} key @returns {Promise<Reel.Chart>} */
 export function mlChart(key) {
   return /** @type {Promise<Reel.Chart>} */ (mlFetch('/api/charts/' + encodeURIComponent(key))).then((c) => {

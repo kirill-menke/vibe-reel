@@ -291,7 +291,8 @@ class TestReelApiThroughTheRealGuard:
                 return [{**hit, "type": kind}] * (2 if kind == "movie" else 3)
 
             async def index():
-                return [{"key": "top-movie", "title": "Top", "types": ["movie"], "count": 1, "posters": []}]
+                return [{"key": "top-movie", "title": "Top", "source": "IMDb", "group": "top", "types": ["movie"],
+                         "count": 1, "posters": []}]
 
             monkeypatch.setattr(m.trending, "get", trend)
             monkeypatch.setattr(m.charts, "index", index)

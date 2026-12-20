@@ -290,8 +290,10 @@ class MeResponse(BaseModel):
 
 
 class ChartCategory(BaseModel):
-    key: str  # "top-movie" | "top-tv" | "genre-<Genre>"
+    key: str  # "top-movie" | "letterboxd-top" | "sight-and-sound" | … | "genre-<Genre>" (charts.py)
     title: str
+    source: str  # who publishes the list: "IMDb" | "Letterboxd" | "Sight and Sound" | "AFI" | "Oscars"
+    group: str  # the browse row: "top" | "canon" | "more" | "genre", in that order
     types: list[str]  # the kinds its titles come in ("movie", "tv")
     count: int
     posters: list[str]  # a few IMDb poster thumbnails for the category tile
@@ -305,7 +307,7 @@ class ChartResult(LookupResult):
     imdb_id: str
     rating: float | None  # IMDb rating
     rating_votes: int  # IMDb vote count
-    rank: int  # position in the chart, 1-based
+    rank: int | None  # position in the list, 1-based; None in a chronological list (award winners)
 
 
 class ChartSection(BaseModel):
@@ -317,6 +319,8 @@ class ChartSection(BaseModel):
 class Chart(BaseModel):
     key: str
     title: str
+    source: str  # as ChartCategory
+    group: str  # as ChartCategory
     sections: list[ChartSection]
 
 

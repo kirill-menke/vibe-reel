@@ -1,13 +1,14 @@
 <script module>
-  /* The browse categories are IMDb rankings — fetched once per session. */
+  /* The browse categories are published rankings — fetched once per session. */
   /** @type {Reel.ChartCategory[] | null} */
   let catsCache = null;
 </script>
 
 <script>
   /* Search tab (design 07-search--*.html). With nothing typed: the browse
-   * categories (IMDb Top 250 Movies / Shows, then best rated per genre), each
-   * pushing a Chart page. Typing runs the TV's Sonarr/Radarr lookup (both
+   * categories in reel-api's rows — Charts (the Top 250s of IMDb and
+   * Letterboxd), Critics & awards, More from IMDb, then best rated per genre —
+   * each pushing a Chart page. Typing runs the TV's Sonarr/Radarr lookup (both
    * kinds + known aliases, ranked by searchrank.js), matched against the
    * Jellyfin library so titles you have show their real poster, progress and
    * watched tick and open their detail page directly. */
@@ -25,7 +26,7 @@
   import { seedAdds } from '$lib/lookup.svelte.js';
   import { R, push } from '../lib/router.svelte.js';
   import { DUR, SPRING, EASE, reducedMotion } from '../lib/safe.js';
-  import { libIndex, fold, ARTICLE, resultTile, kindWord, openResult, chartStats } from './Chart.svelte';
+  import { libIndex, fold, ARTICLE, resultTile, kindWord, openResult, chartStats, chartMeta, chartTitle, kindsWord } from './Chart.svelte';
   import { tilePlay } from '../../../web/src/lib/tileplay.js';
 
   let { params = {}, active = false } = $props();
@@ -378,7 +379,8 @@
     catsError = null;
     return mlCharts()
       .then((r) => {
-        if (!dead) cats = catsCache = r.categories || [];
+        // every category leaves here with its row and source (chartMeta)
+        if (!dead) cats = catsCache = (r.categories || []).map((c) => ({ ...c, ...chartMeta(c) }));
       })
       .catch((e) => {
         if (!dead) catsError = e;
@@ -387,21 +389,31 @@
   }
   if (!catsCache) loadCats();
 
-  const tops = $derived((cats || []).filter((c) => c.key.startsWith('top-')));
-  const genreCats = $derived((cats || []).filter((c) => !c.key.startsWith('top-')));
+  /* The rows, each in the index's order; a row this build doesn't know is
+   * left out. */
+  /** @type {{ group: Reel.ChartGroup, label: string }[]} */
+  const GROUPS = [
+    { group: 'top', label: 'Charts' },
+    { group: 'canon', label: 'Critics & awards' },
+    { group: 'more', label: 'More from IMDb' },
+    { group: 'genre', label: 'Best rated by genre' }
+  ];
+  const groups = $derived(GROUPS.map((g) => ({ ...g, cats: (cats || []).filter((c) => c.group === g.group) })).filter((g) => g.cats.length));
 
-  /* "Movies · 10 in library" / "Top 40 · 2 in library" — the group label
-   * already says "Best rated", so a genre card says how big it is instead */
+  /* "Movies · 10 in library" / "Sight and Sound · 3 in library" / "Top 40 · 2
+   * in library": a Top 250's title already names who ranks it, so its line
+   * says the kinds; a critics' or IMDb list says who publishes it; the genre
+   * group's label already says "Best rated", so a genre card says how big it is */
   /** @param {Reel.ChartCategory} c */
   function catSub(c) {
     const st = chartStats[c.key];
-    const head = c.key.startsWith('top-') ? (c.key === 'top-tv' ? 'Shows' : 'Movies') : c.count ? 'Top ' + c.count : 'Best rated';
+    const head = c.group === 'top' ? kindsWord(c.types) : c.group === 'genre' ? (c.count ? 'Top ' + c.count : 'Best rated') : c.source;
     return st ? head + ' · ' + st.inLib + ' in library' : head;
   }
 
   /** @param {Reel.ChartCategory} c */
   function openCat(c) {
-    push('chart', { key: c.key, title: c.title });
+    push('chart', { key: c.key, title: c.title, source: c.source, group: c.group });
   }
 
   /* Results on screen and showing (again): refresh their index — after the
@@ -543,22 +555,14 @@
     {/if}
   {:else}
     {#if cats}
-      {#if tops.length}
+      {#each groups as g (g.group)}
         <div class="group">
-          <p class="group__label">Charts</p>
+          <p class="group__label">{g.label}</p>
           <div class="catgrid">
-            {#each tops as c (c.key)}{@render card(c, 'IMDb Top ' + (c.count || 250))}{/each}
+            {#each g.cats as c (c.key)}{@render card(c)}{/each}
           </div>
         </div>
-      {/if}
-      {#if genreCats.length}
-        <div class="group">
-          <p class="group__label">Best rated by genre</p>
-          <div class="catgrid">
-            {#each genreCats as c (c.key)}{@render card(c, c.title)}{/each}
-          </div>
-        </div>
-      {/if}
+      {/each}
     {:else if catsError}
       <StateMessage icon="cloud-off" error title="Couldn’t load the charts" text={errText(catsError)} card>
         {#snippet actions()}<Button variant="surface" busy={catsBusy} onclick={loadCats}>Retry</Button>{/snippet}
@@ -574,14 +578,14 @@
   {/if}
 </main>
 
-{#snippet card(/** @type {Reel.ChartCategory} */ c, /** @type {string} */ title)}
+{#snippet card(/** @type {Reel.ChartCategory} */ c)}
   <button type="button" class="catcard" onclick={() => openCat(c)}>
     <div class="catcard__fan" aria-hidden="true">
       {#each (c.posters || []).slice(0, 3) as p, i (i)}
         <div class="catcard__poster"><Art src={p} /></div>
       {/each}
     </div>
-    <p class="catcard__title">{title}</p>
+    <p class="catcard__title">{chartTitle(c)}</p>
     <p class="catcard__sub">{catSub(c)}</p>
   </button>
 {/snippet}

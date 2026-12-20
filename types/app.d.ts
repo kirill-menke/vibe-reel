@@ -427,6 +427,10 @@ declare namespace VR {
     key?: string;
     /** chart: the category title. */
     title?: string;
+    /** chart: who publishes the list and its browse row — Search's card passes both, resolved by
+     * chartMeta(); a web link carries only key + title, so that page reads them off the chart. */
+    source?: string;
+    group?: Reel.ChartGroup;
     /** filter sheet: which library tab. */
     tab?: string;
   }
@@ -944,7 +948,8 @@ declare namespace VR {
     rating?: number | null;
     rating_votes?: number;
     digital_release?: string | null;
-    rank?: number;
+    /** a chart entry's position; null in a chronological list (LookupTile takes it as a prop) */
+    rank?: number | null;
   };
 
   /* ================= api.js / medialib.js options (T09) ================= */

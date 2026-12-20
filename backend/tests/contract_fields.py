@@ -113,6 +113,9 @@ READS: list[Read] = [
     Read("charts", "categories[].title", BROWSE, "cat.title"),
     Read("charts", "categories[].posters", BROWSE, "c.posters"),
     Read("charts", "categories[].count", P_SEARCH, "c.count"),
+    Read("charts", "categories[].source", BROWSE, "c.source"),
+    Read("charts", "categories[].group", BROWSE, "c.group"),
+    Read("charts", "categories[].types", P_SEARCH, "c.types"),
 
     # GET /api/charts/{key} — the category grid
     Read("chart", "sections", ML, "c.sections"),
@@ -123,6 +126,8 @@ READS: list[Read] = [
     Read("chart", "sections[].results[].rating", P_CHART, "it.rating"),
     Read("chart", "sections[].results[].id", ML, "it.id"),
     Read("chart", "sections[].results[].type", ML, "it.type"),
+    Read("chart", "source", BROWSE, "chart.source"),
+    Read("chart", "group", BROWSE, "chart.group"),
 
     # POST /api/library, POST /api/news/search — the toast's Undo token
     Read("library-add", "undo", LOOKUP, "r.undo"),

@@ -41,7 +41,15 @@ async def spin(n: int = 50) -> None:
 
 
 TOP_MOVIE = charts_mod.categories()[0]
-PAIRS = 2 + 2 * len(charts_mod.GENRES)  # (category, kind) lists
+IMDB_CATS = [c for c in charts_mod.categories() if "letterboxd" not in c]
+PAIRS = sum(len(c["kinds"]) for c in IMDB_CATS)  # (category, kind) lists
+
+
+@pytest.fixture(autouse=True)
+def imdb_lists_only(monkeypatch):
+    """These tests pin the mechanics of IMDb's lists (counts, log lines); the
+    Letterboxd lists have their own file (test_charts_letterboxd.py)."""
+    monkeypatch.setattr(charts_mod, "categories", lambda: [dict(c) for c in IMDB_CATS])
 
 
 # ================================================================ trending

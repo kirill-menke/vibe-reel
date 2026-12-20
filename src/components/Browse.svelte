@@ -1,21 +1,34 @@
 <script module>
   /* Session caches: Browse unmounts while a query is typed (Search shows the
    * results in its place) and must come back without a refetch. The category
-   * lists are IMDb rankings — they don't move within a session. */
+   * lists are published rankings — they don't move within a session. */
   /** @type {Reel.ChartCategory[] | null} */
   let catsCache = null;
   /** @type {Map<string, Reel.Chart>} */
   const chartCache = new Map();
+
+  /* A category's (or chart's) row on this page and who publishes it, the
+   * card's kicker. A reel-api from before the critics' lists sends neither —
+   * it had IMDb's Top 250s and the genres only — so both are filled in from
+   * the key, here and nowhere else (the TV may be deployed before the NAS). */
+  /** @param {{ key: string, group?: Reel.ChartGroup, source?: string }} c @returns {Pick<Reel.ChartCategory, 'group' | 'source'>} */
+  function chartMeta(c) {
+    return { group: c.group || (c.key.startsWith('genre-') ? 'genre' : 'top'), source: c.source || 'IMDb' };
+  }
 </script>
 
 <script>
   /* What the Search overlay shows under its bar before anything is typed:
-   * category cards — IMDb's Top 250 Movies / Top 250 Shows and the 20
-   * best-rated titles of each genre (reel-api /api/charts). OK on a card
-   * opens that category in place (S.searchChart) as an ordinary grid of
-   * LookupTiles, so a title opens and adds exactly like a search result — and
-   * Back from its detail screen lands here again, on the same tile. Back from
-   * an open category returns to the cards (Keys.svelte → closeSearchChart). */
+   * category cards in reel-api's rows (/api/charts, `group`): a lead row of
+   * Top 250s (IMDb's movies and shows, Letterboxd's films), then Critics &
+   * awards (Sight and Sound's poll, AFI's 100, the Best Picture winners), More
+   * from IMDb (its English, Indian and lowest-rated lists) and the 20
+   * best-rated titles of each genre. A card's kicker says who publishes the
+   * list. OK on a card opens that category in place (S.searchChart) as an
+   * ordinary grid of LookupTiles, so a title opens and adds exactly like a
+   * search result — and Back from its detail screen lands here again, on the
+   * same tile. Back from an open category returns to the cards (Keys.svelte →
+   * closeSearchChart). */
   import { onDestroy, tick, untrack } from 'svelte';
   import Loading from './Loading.svelte';
   import LookupTile from './LookupTile.svelte';
@@ -33,19 +46,33 @@
   let loadingCats = false;
 
   /* The cards are built ahead of the first ▲, a few per idle period while the
-   * overlay is still hidden: building all 21 at once was the whole cost of
-   * opening Search the first time (~120 ms of script, measured on the TV). Most
-   * of it is the posters — assigning the src of an image that is already in the
-   * memory cache runs its load synchronously, ~1 ms per poster here, 63 of them.
-   * `nCards` counts the cards mounted so far; raising Search mounts the rest at
+   * overlay is still hidden: building all 21 at once (2026-09-28; the critics'
+   * and IMDb's other lists made it 28) was the whole cost of opening Search the
+   * first time (~120 ms of script, measured on the TV). Most of it is the
+   * posters — assigning the src of an image that is already in the memory cache
+   * runs its load synchronously, ~1 ms per poster here, 63 of them then.
+   * `nCards` counts the cards mounted so far (the index's order is the rows'
+   * order, so they fill in top to bottom); raising Search mounts the rest at
    * once. */
   let nCards = $state(catsCache ? catsCache.length : 0);
   let prewarm = $state(false);
   const CARDS_PER_IDLE = 3;
   const PREWARM_AFTER = 3000;   // after the splash is gone, once Home has settled
   const shownCats = $derived((cats || []).slice(0, S.search ? Infinity : nCards));
-  const tops = $derived(shownCats.filter((c) => c.key.startsWith('top-')));
-  const genres = $derived(shownCats.filter((c) => c.key.startsWith('genre-')));
+  /* The rows, each in the index's order; a row this build doesn't know is
+   * left out. The lead row has no heading, the others one each. */
+  const rows = $derived.by(() => {
+    /** @type {Record<Reel.ChartGroup, Reel.ChartCategory[]>} */
+    const r = { top: [], canon: [], more: [], genre: [] };
+    for (const c of shownCats) r[c.group]?.push(c);
+    return r;
+  });
+  /** @type {{ group: Reel.ChartGroup, head: string }[]} */
+  const HEADED = [
+    { group: 'canon', head: 'Critics & awards' },
+    { group: 'more', head: 'More from IMDb' },
+    { group: 'genre', head: 'Top 20 by genre' }
+  ];
 
   let idleId = 0;
   let prewarmTimer = 0;
@@ -93,13 +120,14 @@
   });
 
   /* Fetched once Search is first up, or ahead of that shortly after boot
-   * (`prewarm`), and again on the next raise if that failed. */
+   * (`prewarm`), and again on the next raise if that failed. Every category
+   * leaves here with its row and source (chartMeta). */
   $effect(() => {
     if (!(S.search || prewarm) || cats || loadingCats) return;
     loadingCats = true;
     catsError = '';
     mlCharts()
-      .then((r) => (cats = catsCache = r.categories || []))
+      .then((r) => (cats = catsCache = (r.categories || []).map((c) => ({ ...c, ...chartMeta(c) }))))
       .catch((e) => {
         catsError = e.retriable ? 'Charts temporarily unavailable.' : 'Charts failed: ' + e.message;
       })
@@ -108,10 +136,11 @@
 
   const chart = $derived(S.searchChart ? chartCache.get(S.searchChart) || null : null);
 
-  /* A Top 250 is windowed. With every tile laid out, each D-pad move cost a
-   * ~60 ms task on the TV — the geometric scan, style, pre-paint and paint all
-   * walk every tile box (measured 2026-09-28: 250 tiles → 55–70 ms a move,
-   * 84 → none over 50 ms). So:
+  /* A single-section list (a Top 250, the critics' 264) is windowed. With
+   * every tile laid out, each D-pad move cost a ~60 ms task on the TV — the
+   * geometric scan, style, pre-paint and paint all walk every tile box
+   * (measured 2026-09-28: 250 tiles → 55–70 ms a move, 84 → none over 50 ms).
+   * So:
    *   · tiles mount a row at a time in idle time between presses (`shown`),
    *     not on the press: mounting a row on the key path cost ~50 ms a move
    *     on the first pass down, and 42 at once a 150 ms hitch;
@@ -244,6 +273,7 @@
       } finally {
         if (mine === gen) opening = null;
       }
+      c = { ...c, ...chartMeta(c) };
       chartCache.set(cat.key, c);
     }
     // Back, a keystroke or closing Search while it loaded: stay where we are.
@@ -274,7 +304,7 @@
 {#if chart}
   <div class="chart">
     <div class="chhead">
-      <div class="chk">{chart.key.startsWith('top-') ? 'IMDb' : 'Top rated'}</div>
+      <div class="chk">{chart.group === 'genre' ? 'Top rated' : chart.source}</div>
       <div class="cht">{chart.title}</div>
     </div>
     {#each chart.sections as sec, si (sec.type)}
@@ -283,7 +313,7 @@
       {/if}
       <div class="grid" style:padding-top={pad ? pad + 'px' : null}>
         {#each chart.sections.length === 1 ? sec.results.slice(0, shown) : sec.results as item, i (item.type + ':' + item.id)}
-          <LookupTile {item} rank={item.rank} eager={i < EAGER} hidden={i < win * COLS || i >= (win + WIN) * COLS} {onopen} />
+          <LookupTile {item} rank={item.rank ?? 0} eager={i < EAGER} hidden={i < win * COLS || i >= (win + WIN) * COLS} {onopen} />
         {/each}
       </div>
     {/each}
@@ -293,17 +323,19 @@
      them on Back cost ~90 ms of script plus a full re-raster of every card. -->
 {#if cats}
   <div class="browse" class:dim={opening} hidden={!!chart}>
-    {#if tops.length}
+    {#if rows.top.length}
       <div class="cats lead">
-        {#each tops as c (c.key)}{@render card(c, 'IMDb')}{/each}
+        {#each rows.top as c (c.key)}{@render card(c, c.source)}{/each}
       </div>
     {/if}
-    {#if genres.length}
-      <div class="bhead">Top 20 by genre</div>
-      <div class="cats">
-        {#each genres as c (c.key)}{@render card(c, 'Top 20')}{/each}
-      </div>
-    {/if}
+    {#each HEADED as h (h.group)}
+      {#if rows[h.group].length}
+        <div class="bhead">{h.head}</div>
+        <div class="cats">
+          {#each rows[h.group] as c (c.key)}{@render card(c, h.group === 'genre' ? 'Top 20' : c.source)}{/each}
+        </div>
+      {/if}
+    {/each}
   </div>
 {:else if catsError}
   <div class="shint">{catsError}</div>

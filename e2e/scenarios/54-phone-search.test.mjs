@@ -4,8 +4,9 @@
  *  - typing queries /ml/api/lookup for tv + movie; a title not in the library
  *    opens LookupDetail; Add → POST /ml/api/library, the toast's Undo →
  *    DELETE /ml/api/library/{type}/{id}?undo=<the add's token> (phone-only);
- *  - with nothing typed the chart cards show; one opens the Chart screen with
- *    rank badges in the server's order;
+ *  - with nothing typed the chart cards show, one group per reel-api row (a
+ *    Top 250 named by who ranks it); one opens the Chart screen with rank
+ *    badges in the server's order;
  *  - a downloading title opens PendingDetail with the live % / speed, and a
  *    poll moves it. */
 import { test, assert } from '../lib/runner.mjs';
@@ -204,6 +205,14 @@ test('phone search: chart cards open the Chart screen with ranks; a downloading 
     return c.length >= 3 && c;
   }, { what: 'chart cards', timeout: 10000 });
   assert(cards.some((c) => /^IMDb Top \d+$/.test(c)), 'a Top card: ' + JSON.stringify(cards));
+  // one group per reel-api row; a Top 250 card is named by who ranks it, the others say their source under the title
+  const labels = await page.eval(() => [...document.querySelectorAll('.screen.srch .group__label')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()));
+  assert.deepEqual(labels, ['Charts', 'Critics & awards', 'More from IMDb', 'Best rated by genre'], 'the rows');
+  const lb = 'Letterboxd Top ' + srv.world.ml.charts['letterboxd-top'].sections[0].entries.length;   // the count, like "IMDb Top N"
+  assert(cards.includes(lb), `a card titled "${lb}": ` + JSON.stringify(cards));
+  const subOf = (title) => page.eval((t) => [...document.querySelectorAll('.catcard')].find((e) => e.querySelector('.catcard__title')?.textContent.trim() === t)?.querySelector('.catcard__sub')?.textContent.trim(), title);
+  assert.match(await subOf(lb), /^Movies\b/, 'the Letterboxd card says its kinds');
+  assert.match(await subOf('Best Picture Winners'), /^Oscars\b/, 'a critics\' & awards\' card says its source');
   const r = await (await fetch(srv.urls.ml + '/api/charts/top-movie', { headers: srv.mlAuth() })).json();
   const want = r.sections[0].results.map((i) => [i.rank, i.title]);
   await tapIn(page, '.catcard', /^IMDb Top \d+\s*Movies/);
@@ -222,6 +231,23 @@ test('phone search: chart cards open the Chart screen with ranks; a downloading 
   // the tab bar hides on a pushed page: Back (the nav bar's button) returns to Search
   await tapIn(page, '.iconbtn', /^Back/);
   await page.waitFor(() => document.querySelector('.tabbarhost:not([hidden])') && [...document.querySelectorAll('.catcard')].some((e) => e.checkVisibility()), { what: 'back on Search with the tab bar', timeout: 8000 });
+
+  // a chronological list: the page's eyebrow says who publishes it, its tiles carry no rank
+  await topHas(page, '.catcard');
+  await tapIn(page, '.catcard', /^Best Picture Winners/);
+  await topHas(page, '.chart__grid .tile');
+  const oscars = await page.waitFor(() => {
+    const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+    const tiles = [...top.querySelectorAll('.chart__grid .tile[role="button"]')];
+    return tiles.length > 0 && {
+      eyebrow: top.querySelector('.pagehead__eyebrow')?.textContent.trim(),
+      title: top.querySelector('.pagehead__title')?.textContent.trim(),
+      ranked: tiles.filter((e) => e.querySelector('.badge--rank')).length
+    };
+  }, { what: 'Best Picture Winners tiles', timeout: 10000 });
+  assert.deepEqual(oscars, { eyebrow: 'Oscars', title: 'Best Picture Winners', ranked: 0 }, 'the Oscars list');
+  await tapIn(page, '.iconbtn', /^Back/);
+  await page.waitFor(() => document.querySelector('.tabbarhost:not([hidden])') && [...document.querySelectorAll('.catcard')].some((e) => e.checkVisibility()), { what: 'back on Search again', timeout: 8000 });
 
   // PendingDetail: the downloading movie (43 %, 7.4 MB/s) from the Movies grid
   await openTab(page, 'Movies');

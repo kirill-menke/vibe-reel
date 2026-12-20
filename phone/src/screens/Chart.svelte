@@ -161,7 +161,32 @@
   /** @type {Record<string, { total: number, inLib: number }>} */
   export const chartStats = $state({});
   /** @type {Map<string, Reel.Chart>} */
-  const chartCache = new Map(); // key -> chart (IMDb rankings don't move within a session)
+  const chartCache = new Map(); // key -> chart (published rankings don't move within a session)
+
+  /* A category's (or chart's) browse row and who publishes the list. A
+   * reel-api from before the critics' lists sends neither — it had IMDb's Top
+   * 250s and the genres only — so both are filled in from the key, here and
+   * nowhere else. */
+  /** @param {{ key: string, group?: Reel.ChartGroup, source?: string }} c @returns {Pick<Reel.ChartCategory, 'group' | 'source'>} */
+  export function chartMeta(c) {
+    return { group: c.group || (c.key.startsWith('genre-') ? 'genre' : 'top'), source: c.source || 'IMDb' };
+  }
+
+  /* What a list is called on its Search card and its page: a Top 250 by who
+   * ranks it ("IMDb Top 250", "Letterboxd Top 250" — the card's line under it
+   * says Movies or Shows), every other list by its own title. `count`: the
+   * titles the server matched — the card has it, the page says 250. */
+  /** @param {{ group: Reel.ChartGroup, source: string, title: string, count?: number }} c @returns {string} */
+  export function chartTitle(c) {
+    return c.group === 'top' ? c.source + ' Top ' + (c.count || 250) : c.title;
+  }
+
+  /* the kinds a list holds, as a card or page head says them */
+  /** @param {Iterable<Reel.MediaType>} types @returns {string} */
+  export function kindsWord(types) {
+    const t = new Set(types);
+    return t.size > 1 ? 'Movies & shows' : t.has('tv') ? 'Shows' : 'Movies';
+  }
 </script>
 
 <script>
@@ -181,12 +206,16 @@
   let { params = {}, active = false } = $props();
 
   const key = untrack(() => params.key || '');
-  const isTop = key.startsWith('top-');
-  const title = untrack(() => (isTop ? 'IMDb Top 250' : params.title || 'Best rated'));
 
   /** @type {Reel.Chart | null} */
   let chart = $state.raw(chartCache.get(key) || null);
   const skelSeen = !chartCache.get(key); // the skeleton shows first: the chart dissolves in over it
+  /* Row and publisher: the Search card that pushed this page passes them,
+   * resolved; a web link carries only key + title (urlsync), so there they
+   * come with the chart — until it loads, no eyebrow and the link's title. */
+  const meta = $derived(params.group ? chartMeta({ key, group: params.group, source: params.source }) : chart && chartMeta(chart));
+  const title = $derived(meta ? chartTitle({ ...meta, title: params.title || chart?.title || '' }) : params.title || '');
+  const eyebrow = $derived(!meta ? '' : meta.group === 'top' ? 'Chart' : meta.group === 'genre' ? 'Best rated' : meta.source);
   let error = $state(null);
   /** @type {{ tv: VR.LibIndex | null, movie: VR.LibIndex | null }} */
   let maps = $state.raw({ tv: null, movie: null });
@@ -272,9 +301,9 @@
   const totalCount = $derived((chart?.sections || []).reduce((n, s) => n + s.results.length, 0));
   const inCount = $derived((chart?.sections || []).reduce((n, s) => n + s.results.filter(inLib).length, 0));
   const kinds = $derived.by(() => {
-    const t = new Set((chart?.sections || []).map((s) => s.type));
-    if (!t.size) t.add(key === 'top-tv' ? 'tv' : 'movie');
-    return t.size > 1 ? 'Movies & shows' : t.has('tv') ? 'Shows' : 'Movies';
+    const t = (chart?.sections || []).map((s) => s.type);
+    // until the chart is in: IMDb's Top 250 Shows is the one list of shows alone
+    return kindsWord(t.length ? t : [key === 'top-tv' ? 'tv' : 'movie']);
   });
   const indexed = $derived(!!(maps.tv && maps.movie));
   const subHead = $derived(
@@ -314,7 +343,7 @@
 <main class="screen chart" bind:this={el} use:scrollPast={{ y: 64, onchange: (v) => (solid = v) }}>
   <div class="spacer-navbar"></div>
   <header class="pagehead">
-    <p class="pagehead__eyebrow">{isTop ? 'Chart' : 'Best rated'}</p>
+    <p class="pagehead__eyebrow">{eyebrow}</p>
     <h1 class="pagehead__title">{title}</h1>
     <p class="pagehead__sub">{subHead}</p>
   </header>
@@ -338,7 +367,7 @@
         <div class="grid chart__grid">
           {#each sec.shown as item, i (item.type + ':' + item.id)}
             {@const jf = jfOf(item)}
-            <Tile {...resultTile(item, jf, subLine(item), true)} rank={item.rank} eager={i < EAGER} onclick={() => openResult(item, jf)} />
+            <Tile {...resultTile(item, jf, subLine(item), item.rank != null)} rank={item.rank} eager={i < EAGER} onclick={() => openResult(item, jf)} />
           {/each}
         </div>
       {/if}

@@ -1,10 +1,14 @@
 """GET /api/charts and /api/charts/{key} (charts.py): IMDb chartTitles /
-advancedTitleSearch -> Sonarr/Radarr `imdb:` resolution -> dedupe, with
-`added` re-derived from the arr library on every request.
+advancedTitleSearch / titles(ids:) and Letterboxd lists -> Sonarr/Radarr
+`imdb:` resolution -> dedupe, with `added` re-derived from the arr library on
+every request.
 
 IMDb is ImdbSim (tests/support/imdb.py): the genre query's own variables
 (types, genre, vote floor, n) decide what it answers, so a wrong variable
-shows up as a wrong result. Caches run on a FakeClock installed on charts.py.
+shows up as a wrong result. Letterboxd is LetterboxdSim
+(tests/support/letterboxd.py), empty unless a test adds a list: its
+categories then fail like an unreachable source (test_charts_letterboxd.py
+covers them). Caches run on a FakeClock installed on charts.py.
 """
 
 from __future__ import annotations
@@ -19,6 +23,14 @@ from reel_api import charts as charts_mod
 from reel_api.models import Chart, ChartIndex
 from tests.support.arr import movie_obj, series_obj
 from tests.support.imdb import IMG, ImdbSim, ImdbTitle
+from tests.support.letterboxd import LbFilm, LetterboxdSim
+
+CATS = charts_mod.categories()
+# (category, kind) lists — also the IMDb requests of a full index: one each, a
+# Letterboxd list's being its titles(ids:) call
+PAIRS = sum(len(c["kinds"]) for c in CATS)
+LB_CATS = [c for c in CATS if "letterboxd" in c]
+IMDB_PAIRS = PAIRS - len(LB_CATS)  # … the IMDb requests when every Letterboxd list fails
 
 
 @pytest.fixture
@@ -26,10 +38,16 @@ def imdb(upstream):
     return ImdbSim(upstream)
 
 
+@pytest.fixture(autouse=True)
+def letterboxd(upstream):
+    return LetterboxdSim(upstream)
+
+
 def movie(imdb, radarr, n, *, rating=8.0, votes=100_000, genres=("Drama",), resolve=True, library=False,
-          tmdb=None, image="default", **kw):
+          tmdb=None, image="default", year=None, awards=(), **kw):
     tid = f"tt{9_300_000 + n}"
-    imdb.add(ImdbTitle(tid, f"Film {n}", "movie", rating=rating, votes=votes, genres=list(genres), image=image))
+    imdb.add(ImdbTitle(tid, f"Film {n}", "movie", rating=rating, votes=votes, genres=list(genres), image=image,
+                       year=year, awards=list(awards)))
     if resolve:
         obj = movie_obj(tmdb or 6000 + n, f"Film {n}", imdb=tid, **kw)
         radarr.add_movie(obj) if library else radarr.add_catalog(obj)
@@ -85,17 +103,34 @@ def fail_when(imdb, pred, status=500):
 # ---------------------------------------------------------------- categories
 
 
-def test_categories_keys_and_kinds():
-    cats = charts_mod.categories()
-    keys = [c["key"] for c in cats]
-    assert keys[:2] == ["top-movie", "top-tv"]
-    assert keys[2:] == ["genre-" + g for g in charts_mod.GENRES]
+def test_categories_keys_groups_and_sources():
+    keys = [c["key"] for c in CATS]
+    assert keys[:9] == ["top-movie", "top-tv", "letterboxd-top", "sight-and-sound", "afi-100",
+                        "oscars-best-picture", "imdb-english", "imdb-indian", "imdb-lowest"]
+    assert keys[9:] == ["genre-" + g for g in charts_mod.GENRES]
     assert len(set(keys)) == len(keys)
-    by = {c["key"]: c for c in cats}
-    assert by["top-movie"] == {"key": "top-movie", "title": "Top 250 Movies", "kinds": ["movie"]}
-    assert by["top-tv"] == {"key": "top-tv", "title": "Top 250 Shows", "kinds": ["tv"]}
-    assert by["genre-Sci-Fi"] == {"key": "genre-Sci-Fi", "title": "Sci-Fi", "genre": "Sci-Fi",
-                                  "kinds": ["movie", "tv"]}
+    # the groups come in display order, each in one run
+    groups = [c["group"] for c in CATS]
+    assert list(dict.fromkeys(groups)) == ["top", "canon", "more", "genre"]
+    assert groups == sorted(groups, key=["top", "canon", "more", "genre"].index)
+    by = {c["key"]: c for c in CATS}
+    assert by["top-movie"] == {"key": "top-movie", "title": "Top 250 Movies", "source": "IMDb", "group": "top",
+                               "kinds": ["movie"], "chart": "TOP_RATED_MOVIES"}
+    assert by["top-tv"] == {"key": "top-tv", "title": "Top 250 Shows", "source": "IMDb", "group": "top",
+                            "kinds": ["tv"], "chart": "TOP_RATED_TV_SHOWS"}
+    assert by["letterboxd-top"] == {"key": "letterboxd-top", "title": "Top 250 Films", "source": "Letterboxd",
+                                    "group": "top", "kinds": ["movie"],
+                                    "letterboxd": "official/list/letterboxds-top-500-films", "limit": 250}
+    assert {k: by[k]["source"] for k in ("sight-and-sound", "afi-100", "oscars-best-picture")} == {
+        "sight-and-sound": "Sight and Sound", "afi-100": "AFI", "oscars-best-picture": "Oscars"}
+    assert by["oscars-best-picture"]["award"] == {"event": "ev0000003", "category": "bestPicture"}
+    assert {k: by[k]["chart"] for k in ("imdb-english", "imdb-indian", "imdb-lowest")} == {
+        "imdb-english": "TOP_RATED_ENGLISH_MOVIES", "imdb-indian": "TOP_RATED_INDIAN_MOVIES",
+        "imdb-lowest": "LOWEST_RATED_MOVIES"}
+    assert by["genre-Sci-Fi"] == {"key": "genre-Sci-Fi", "title": "Sci-Fi", "source": "IMDb", "group": "genre",
+                                  "genre": "Sci-Fi", "kinds": ["movie", "tv"]}
+    # every non-genre list is films only
+    assert all(c["kinds"] == ["movie"] for c in CATS if c["group"] in ("canon", "more"))
 
 
 @pytest.mark.parametrize("url,want", [
@@ -118,27 +153,37 @@ def test_thumb_width():
 # ---------------------------------------------------------------- index
 
 
-async def test_index_lists_every_category_with_preview_posters(api, imdb, sonarr, radarr):
+async def test_index_lists_every_category_with_preview_posters(api, imdb, sonarr, radarr, letterboxd):
     films = [movie(imdb, radarr, n, rating=9 - n / 10, genres=("Crime",)) for n in range(1, 6)]
     shows = [show(imdb, sonarr, n, rating=9 - n / 10, genres=("Crime",)) for n in range(1, 3)]
     imdb.set_chart("TOP_RATED_MOVIES", films)
     imdb.set_chart("TOP_RATED_TV_SHOWS", shows)
+    lb = {c["key"]: movie(imdb, radarr, 10 + i) for i, c in enumerate(LB_CATS)}
+    for c in LB_CATS:
+        letterboxd.add_list(c["letterboxd"], [LbFilm("film-" + c["key"], "X", imdb=lb[c["key"]])])
+    oscar = movie(imdb, radarr, 20, year=1999, awards=[("ev0000003", "bestPicture", True)])
     idx = await get_index(api)
-    assert set(idx) == {c["key"] for c in charts_mod.categories()}
+    # every category, in display order, with its source and group
+    assert list(idx) == [c["key"] for c in CATS]
+    assert all((idx[c["key"]]["source"], idx[c["key"]]["group"]) == (c["source"], c["group"]) for c in CATS)
     top = idx["top-movie"]
-    assert top == {"key": "top-movie", "title": "Top 250 Movies", "types": ["movie"], "count": 5,
-                   "posters": [thumb(t) for t in films[:charts_mod.PREVIEW]]}
+    assert top == {"key": "top-movie", "title": "Top 250 Movies", "source": "IMDb", "group": "top",
+                   "types": ["movie"], "count": 5, "posters": [thumb(t) for t in films[:charts_mod.PREVIEW]]}
     assert idx["top-tv"]["count"] == 2 and idx["top-tv"]["types"] == ["tv"]
+    # a Letterboxd list's posters are IMDb's, like every other card's
+    assert all(idx[k]["count"] == 1 and idx[k]["posters"] == [thumb(t)] for k, t in lb.items())
+    assert idx["oscars-best-picture"]["posters"] == [thumb(oscar)]
     # a genre interleaves its kinds: movie, show, movie
     crime = idx["genre-Crime"]
     assert crime["types"] == ["movie", "tv"] and crime["count"] == 7
     assert crime["posters"] == [thumb(films[0]), thumb(shows[0]), thumb(films[1])]
-    # an empty genre is still listed (count 0, no posters)
+    # an empty list is still listed (count 0, no posters)
     assert idx["genre-Western"]["count"] == 0 and idx["genre-Western"]["posters"] == []
+    assert idx["imdb-lowest"]["count"] == 0
     # the index costs no arr lookups at all
     assert radarr.count("/api/v3/movie/lookup") == 0 and sonarr.count("/api/v3/series/lookup") == 0
     # one IMDb call per (category, kind)
-    assert len(imdb.requests) == 2 + 2 * len(charts_mod.GENRES)
+    assert len(imdb.requests) == PAIRS
 
 
 async def test_index_skips_titles_without_an_image(api, imdb, radarr, sonarr):
@@ -178,6 +223,33 @@ async def test_index_without_radarr_has_only_tv(make_api, imdb, sonarr):
         assert all(c["types"] == ["tv"] for c in idx.values())
         assert all(v.get("types") != ["movie"] for v, _ in imdb.requests if "types" in v)
         await get_chart(api, "top-movie", status=404)
+
+
+async def test_index_does_not_wait_for_a_slow_list(api, imdb, radarr, caplog, monkeypatch):
+    """A list still loading after `wait` (a cold Letterboxd list resolves
+    hundreds of film pages) is left out of that answer instead of holding up
+    every card; its fetch carries on and the next index has it."""
+    a = movie(imdb, radarr, 1)
+    imdb.set_chart("TOP_RATED_MOVIES", [a])
+    ch = api.app_module.charts
+    gate = asyncio.Event()
+    real = ch._fetch
+
+    async def slow(cat, kind):
+        if cat["key"] == "afi-100":
+            await gate.wait()
+            return [charts_mod._hit({"id": a}, 1)]
+        return await real(cat, kind)
+
+    monkeypatch.setattr(ch, "_fetch", slow)
+    idx = {c["key"]: c for c in await ch.index(wait=0.05)}
+    assert "afi-100" not in idx and "top-movie" in idx
+    assert "charts: afi-100 unavailable: still loading" in caplog.text
+    gate.set()
+    for _ in range(20):
+        await asyncio.sleep(0)
+    idx = {c["key"]: c for c in await ch.index(wait=0.05)}
+    assert idx["afi-100"]["count"] == 1
 
 
 # ---------------------------------------------------------------- one chart
@@ -279,6 +351,47 @@ async def test_library_failure_is_503_retry_after_30(api, imdb, radarr):
     radarr.fail("/api/v3/movie", status=500)
     r = await get_chart(api, "top-movie", status=503)
     assert r.headers["Retry-After"] == "30"
+
+
+async def test_a_chart_says_its_source_and_group(api, imdb, radarr, sonarr):
+    imdb.set_chart("TOP_RATED_MOVIES", [movie(imdb, radarr, 1)])
+    body = await get_chart(api, "top-movie")
+    assert (body["source"], body["group"]) == ("IMDb", "top")
+    body = await get_chart(api, "genre-Drama")
+    assert (body["title"], body["source"], body["group"]) == ("Drama", "IMDb", "genre")
+
+
+@pytest.mark.parametrize("key,chart_type", [
+    ("imdb-english", "TOP_RATED_ENGLISH_MOVIES"),
+    ("imdb-indian", "TOP_RATED_INDIAN_MOVIES"),
+    ("imdb-lowest", "LOWEST_RATED_MOVIES"),
+])
+async def test_more_imdb_charts_use_their_chart(api, imdb, radarr, key, chart_type):
+    ids = [movie(imdb, radarr, n) for n in range(1, 4)]
+    imdb.set_chart(chart_type, ids[::-1])
+    body = await get_chart(api, key)
+    assert (body["source"], body["group"]) == ("IMDb", "more")
+    [sec] = body["sections"]
+    assert [(r["imdb_id"], r["rank"]) for r in sec["results"]] == [(ids[2], 1), (ids[1], 2), (ids[0], 3)]
+    assert [v for v, _ in imdb.requests] == [{"chart": chart_type}]
+
+
+async def test_best_picture_winners_newest_first_without_a_rank(api, imdb, radarr):
+    won = ("ev0000003", "bestPicture", True)
+    old = movie(imdb, radarr, 1, year=1972, awards=[won])
+    new = movie(imdb, radarr, 2, year=2024, awards=[won, ("ev0000003", "bestDirector", True)])
+    mid = movie(imdb, radarr, 3, year=1999, awards=[won])
+    movie(imdb, radarr, 4, year=2023, awards=[("ev0000003", "bestPicture", False)])  # nominated only
+    movie(imdb, radarr, 5, year=2022, awards=[("ev0000003", "bestDirector", True)])  # another category
+    movie(imdb, radarr, 6, year=2021, awards=[("ev0000292", "bestPicture", True)])  # another event
+    body = await get_chart(api, "oscars-best-picture")
+    assert (body["title"], body["source"], body["group"]) == ("Best Picture Winners", "Oscars", "canon")
+    [sec] = body["sections"]
+    # chronological, newest first: no rank, so the clients draw no #badge
+    assert [(r["imdb_id"], r["rank"]) for r in sec["results"]] == [(new, None), (mid, None), (old, None)]
+    assert [v for v, _ in imdb.requests] == [
+        {"types": ["movie"], "event": "ev0000003", "category": "bestPicture", "n": 250}]
+    assert imdb.errors == []
 
 
 # ---------------------------------------------------------------- added
@@ -410,15 +523,14 @@ async def test_warm_builds_every_category_gently(api, imdb, sonarr, radarr, cloc
     imdb.set_chart("TOP_RATED_TV_SHOWS", [s])
     ch = api.app_module.charts
     await ch.warm(pause=0.25)
-    # one pause per (category, kind), after each
-    pairs = 2 + 2 * len(charts_mod.GENRES)
-    assert clock.sleeps == [0.25] * pairs
-    # the index filled every list once; the per-category pass reused them
-    assert len(imdb.requests) == pairs
+    # one pause per (category, kind), after each — the failing Letterboxd lists' too
+    assert clock.sleeps == [0.25] * PAIRS
+    # the index filled every IMDb list once; the per-category pass reused them
+    assert len(imdb.requests) == IMDB_PAIRS
     assert radarr.count("/api/v3/movie/lookup") == 1 and sonarr.count("/api/v3/series/lookup") == 1
     # a request afterwards costs nothing upstream but the library ids
     await get_chart(api, "genre-Drama")
-    assert len(imdb.requests) == pairs
+    assert len(imdb.requests) == IMDB_PAIRS
     assert radarr.count("/api/v3/movie/lookup") == 1
 
 
@@ -428,16 +540,15 @@ async def test_warm_margin_refreshes_only_what_expires_soon(api, imdb, radarr, s
     imdb.set_chart("TOP_RATED_MOVIES", [a])
     ch = api.app_module.charts
     await ch.warm(pause=0)
-    pairs = 2 + 2 * len(charts_mod.GENRES)
-    assert len(imdb.requests) == pairs
+    assert len(imdb.requests) == IMDB_PAIRS
     # fresh entries, small margin: nothing refetched
     clock.t += 3600
     await ch.warm(margin=3600, pause=0)
-    assert len(imdb.requests) == pairs and radarr.count("/api/v3/movie/lookup") == 1
+    assert len(imdb.requests) == IMDB_PAIRS and radarr.count("/api/v3/movie/lookup") == 1
     # the lists expire within the margin, the resolutions don't
     clock.t += charts_mod.LIST_TTL - 2 * 3600
     await ch.warm(margin=3600 + 1, pause=0)
-    assert len(imdb.requests) == 2 * pairs
+    assert len(imdb.requests) == 2 * IMDB_PAIRS
     assert radarr.count("/api/v3/movie/lookup") == 1
     # resolutions within the margin are re-looked-up too
     await ch.warm(margin=charts_mod.RESOLVE_TTL, pause=0)
@@ -455,8 +566,7 @@ async def test_warm_survives_failures(api, imdb, radarr, sonarr, clock, monkeypa
     assert "warm-up of top-movie/movie failed" in caplog.text
     assert "warm-up of genre-Western/tv failed" in caplog.text
     # every category was still attempted (index + one per pair)
-    pairs = 2 + 2 * len(charts_mod.GENRES)
-    assert len(imdb.requests) == 2 * pairs
+    assert len(imdb.requests) == 2 * IMDB_PAIRS
     # a lookup failing mid-pass costs that title only
     imdb.route.side_effect = imdb._handle
     radarr.set_lookup("imdb:" + a, httpx.Response(500))

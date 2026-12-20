@@ -14,7 +14,7 @@ this is the overview.
   `setDivert(fn)` (web build only: `fn(name, params)` is asked before every push and
   returns true when it opened the page in another tab; the phone bundle has no such branch).
   `window.__router` exposes it for CDP tests.
-- Route names: `home, movies, shows, search, chart, detail {id,type}, person {id,name},
+- Route names: `home, movies, shows, search, chart {key,title,source,group}, detail {id,type}, person {id,name},
   lookup {item}, pending {key}, settings, downloads, mylibrary`. Sheets: `accounts, notifications, filter {tab},
   offline {item} or {items}` (the Download quality sheet: one movie or episode, or the episodes
   of one season saved together, from `lib/seasonsave.js`).
