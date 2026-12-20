@@ -141,6 +141,35 @@ async def test_single_file_content_path_is_the_file_itself(qbit, tmp_path):
     assert info["path"] == str(elsewhere) and info["offset"] == 0
 
 
+async def test_one_file_in_a_folder_is_served_from_content_path(api, qbit, tmp_path):
+    """One file inside a folder ("Release/Movie.mkv": one-file packs, the
+    "Create subfolder" layout): qBittorrent's content_path is the file itself
+    (5.3.0, Dec 2026). Joining the name onto it again pointed at
+    ".../Movie.mkv/Movie.mkv" — every probe 409, every stream an empty 206."""
+    data = blob_of(2 * CHUNK, 11)
+    g = GrowingFile(tmp_path / "incomplete" / "Release" / "Movie.mkv", data, piece_size=PIECE)
+    g.complete()
+    h = make_hash("one-in-folder")
+    qbit.add_torrent(SimTorrent(hash=h, name="Release", save_path=str(tmp_path / "complete"), piece_size=PIECE,
+                                content_path=str(g.path), files=[SimFile("Release/Movie.mkv", len(data), g)]))
+    r = await api.get(f"/api/downloads/{h}/stream", headers={"Range": "bytes=0-99"})
+    assert r.status_code == 206 and r.content == data[:100]
+
+
+async def test_multi_file_without_a_root_folder_is_served_from_the_storage_folder(api, qbit, tmp_path):
+    """The "Don't create subfolder" layout: the files share no root folder, so
+    content_path is the storage folder and the file is that folder + its name."""
+    data = blob_of(2 * CHUNK, 12)
+    g = GrowingFile(tmp_path / "dl" / "Movie.mkv", data, piece_size=PIECE, offset=NFO, torrent_size=NFO + len(data))
+    g.complete()
+    h = make_hash("no-root")
+    qbit.add_torrent(SimTorrent(hash=h, name="Movie", save_path=str(tmp_path / "dl"), piece_size=PIECE,
+                                content_path=str(tmp_path / "dl"),
+                                files=[SimFile("Movie.nfo", NFO), SimFile("Movie.mkv", len(data), g)]))
+    r = await api.get(f"/api/downloads/{h}/stream", headers={"Range": "bytes=0-99"})
+    assert r.status_code == 206 and r.content == data[:100]
+
+
 # ---------------------------------------------------------------- Range parsing
 
 SMALL = 200_000

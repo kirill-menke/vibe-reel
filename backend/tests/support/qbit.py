@@ -113,13 +113,18 @@ class SimTorrent:
     def row(self) -> dict:
         total = self.total_size
         done = int(total * self.progress)
+        # qBittorrent's contentPath(): the file itself for a one-file torrent
+        # (its name may sit in a folder), else the files' common root folder,
+        # else the storage folder ("Don't create subfolder" layout).
         if self.content_path is not None:
             content = self.content_path
-        elif len(self.files) == 1 and "/" not in self.files[0].name:
+        elif len(self.files) == 1:
             g = self.files[0].growing
             content = str(g.path) if g else f"{self.save_path}/{self.files[0].name}"
         else:
-            content = f"{self.save_path}/{self.name}"
+            roots = {f.name.split("/", 1)[0] if "/" in f.name else None for f in self.files}
+            root = roots.pop() if len(roots) == 1 else None
+            content = f"{self.save_path}/{root}" if root else self.save_path
         return {
             "hash": self.hash,
             "infohash_v1": self.hash,

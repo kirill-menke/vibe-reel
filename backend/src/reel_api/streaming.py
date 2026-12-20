@@ -101,20 +101,32 @@ async def _main_file(qb, gid: str) -> dict | None:
     piece_size = int(props.get("piece_size") or 0)
     if piece_size <= 0:
         raise NotReady("torrent metadata not resolved yet")
-    # content_path is the file itself for a single-file torrent, the root
-    # folder for a multi-file one (the file name then embeds that root).
-    rel = main["name"].split("/", 1)
     content = row.get("content_path") or ""
     if not content:
         raise NotReady("download has not started yet")
-    path = content if len(rel) == 1 else os.path.join(content, rel[1])
     return {
-        "path": path,
+        "path": _file_path(content, [f["name"] for f in files], main["name"]),
         "size": int(main["size"]),
         "offset": offset,
         "piece_size": piece_size,
         "state": row.get("state") or "",
     }
+
+
+def _file_path(content: str, names: list[str], name: str) -> str:
+    """Where the file `name` (torrent-relative, as /torrents/files lists it) is
+    on disk, given the row's content_path. That is qBittorrent's contentPath():
+    the file itself when the torrent has one file — even when its name sits in
+    a folder ("Release/Movie.mkv": one-file packs, or the "Create subfolder"
+    layout) —, else the files' common root folder, else (no common root, the
+    "Don't create subfolder" layout) the storage folder itself. content_path
+    follows the live location (incomplete/ while downloading)."""
+    if len(names) == 1:
+        return content
+    roots = {n.split("/", 1)[0] if "/" in n else None for n in names}
+    if len(roots) == 1 and None not in roots:
+        return os.path.join(os.path.dirname(content), name)
+    return os.path.join(content, name)
 
 
 def _pieces_ready(states: list, p0: int, p1: int) -> bool:
