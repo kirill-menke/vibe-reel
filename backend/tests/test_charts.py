@@ -242,13 +242,15 @@ async def test_index_does_not_wait_for_a_slow_list(api, imdb, radarr, caplog, mo
         return await real(cat, kind)
 
     monkeypatch.setattr(ch, "_fetch", slow)
-    idx = {c["key"]: c for c in await ch.index(wait=0.05)}
+    # 1.5 s, not a hair: the other lists come from in-process fakes but share
+    # the loop with ~30 others, and 0.05 s let all of them miss it on a busy box
+    idx = {c["key"]: c for c in await ch.index(wait=1.5)}
     assert "afi-100" not in idx and "top-movie" in idx
     assert "charts: afi-100 unavailable: still loading" in caplog.text
     gate.set()
     for _ in range(20):
         await asyncio.sleep(0)
-    idx = {c["key"]: c for c in await ch.index(wait=0.05)}
+    idx = {c["key"]: c for c in await ch.index(wait=1.5)}  # a finished fetch answers at once
     assert idx["afi-100"]["count"] == 1
 
 
