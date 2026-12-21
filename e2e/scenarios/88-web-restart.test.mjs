@@ -16,7 +16,9 @@ const playerUp = (page) => page.waitFor((sel) => document.querySelector(sel)?.ch
 const playerGone = (page) => page.waitFor((sel) => !document.querySelector(sel)?.checkVisibility(), { what: 'the player closed', timeout: 8000 }, PLAYER);
 const starts = (srv, id) => srv.events.filter((e) => e.kind === 'playbackinfo' && e.itemId === id);
 
-/* the show's page with S1E3 in progress (20 min in), its rows up → the episode */
+/* the show's page with S1E3 in progress (20 min in), its rows up → the episode.
+ * Waits for the episode's own row: the hero's Resume line names the episode
+ * first, and on a busy machine the rows came later (a Shift+F10 run found none). */
 async function openShow(t) {
   const { page, srv } = t;
   const w = srv.world;
@@ -25,7 +27,7 @@ async function openShow(t) {
   assert(userData(w, 'alice', e3).PlaybackPositionTicks > 0, 'S1E3 is in progress');
   await bootWeb(t, { path: '/show/' + nl.Id });
   await waitRoute(page, 'detail', { h1: nl.Name });
-  await page.waitFor((name) => [...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility())?.innerText.includes(name), { what: 'the episode rows', timeout: 8000 }, e3.Name);
+  await page.waitFor((name) => [...([...document.querySelectorAll('[data-route][data-key]')].find((e) => e.checkVisibility())?.querySelectorAll('.episode__title') || [])].some((e) => e.textContent.trim() === name), { what: 'the episode rows', timeout: 8000 }, e3.Name);
   return e3;
 }
 
