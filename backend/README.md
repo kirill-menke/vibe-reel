@@ -568,7 +568,7 @@ browse row:
 | `canon` | `afi-100` | 100 Greatest American Films · AFI (100 Years…100 Movies, 2007) |
 | `canon` | `oscars-best-picture` | Best Picture Winners · Oscars (newest first, `rank` null) |
 | `more` | `imdb-english`, `imdb-indian`, `imdb-lowest` | IMDb's Top 250 English / Indian and 100 lowest-rated movies |
-| `genre` | `genre-<Genre>` | the 20 best-rated movies and 20 best-rated shows of a genre (IMDb, vote floor 25k / 50k) |
+| `genre` | `genre-<Genre>` | the 50 best-rated movies and 50 best-rated shows of a genre (IMDb, vote floor 25k / 50k: a few genres have fewer shows above it — Western 9, Music 9, Sport 16, War 16 in Dec 2026) |
 
 `posters` are IMDb thumbnails for the category card. A category whose list failed, or is
 still loading after 8 s (a cold Letterboxd list), is left out of that answer.

@@ -51,7 +51,7 @@ from .trending import IMDB_GRAPHQL, dedupe
 
 log = logging.getLogger("reel_api")
 
-TOP_N = 20
+TOP_N = 50  # per kind: a genre is its 50 best-rated movies + its 50 best-rated shows (20 until 2026-12-21)
 LIST_TTL = 24 * 3600
 RESOLVE_TTL = 7 * 24 * 3600
 LIBRARY_TTL = 60

@@ -400,7 +400,7 @@
   ];
   const groups = $derived(GROUPS.map((g) => ({ ...g, cats: (cats || []).filter((c) => c.group === g.group) })).filter((g) => g.cats.length));
 
-  /* "Movies · 10 in library" / "Sight and Sound · 3 in library" / "Top 40 · 2
+  /* "Movies · 10 in library" / "Sight and Sound · 3 in library" / "Top 100 · 2
    * in library": a Top 250's title already names who ranks it, so its line
    * says the kinds; a critics' or IMDb list says who publishes it; the genre
    * group's label already says "Best rated", so a genre card says how big it is */

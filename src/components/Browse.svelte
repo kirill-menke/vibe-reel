@@ -71,7 +71,7 @@
   const HEADED = [
     { group: 'canon', head: 'Critics & awards' },
     { group: 'more', head: 'More from IMDb' },
-    { group: 'genre', head: 'Top 20 by genre' }
+    { group: 'genre', head: 'Top 50 by genre' }
   ];
 
   let idleId = 0;
@@ -332,7 +332,7 @@
       {#if rows[h.group].length}
         <div class="bhead">{h.head}</div>
         <div class="cats">
-          {#each rows[h.group] as c (c.key)}{@render card(c, h.group === 'genre' ? 'Top 20' : c.source)}{/each}
+          {#each rows[h.group] as c (c.key)}{@render card(c, h.group === 'genre' ? 'Top 50' : c.source)}{/each}
         </div>
       {/if}
     {/each}

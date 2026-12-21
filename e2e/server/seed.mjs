@@ -372,8 +372,8 @@ function createMl(world, { now, iso, date, bigCharts }) {
     'imdb-lowest': { key: 'imdb-lowest', title: 'Lowest Rated Movies', source: 'IMDb', group: 'more', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(90, 100) }] }
   };
   for (const g of ['Drama', 'Comedy', 'Thriller']) {
-    const mv = allMovies.filter((e) => e.genres.includes(g)).slice(0, 20);
-    const tv = allShows.filter((e) => e.genres.includes(g)).slice(0, 20);
+    const mv = allMovies.filter((e) => e.genres.includes(g)).slice(0, 50);
+    const tv = allShows.filter((e) => e.genres.includes(g)).slice(0, 50);
     charts['genre-' + g] = { key: 'genre-' + g, title: g, source: 'IMDb', group: 'genre', sections: [{ type: 'movie', title: 'Movies', entries: mv }, { type: 'tv', title: 'Shows', entries: tv }].filter((s) => s.entries.length) };
   }
   const trending = {

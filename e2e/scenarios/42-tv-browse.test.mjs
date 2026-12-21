@@ -1,7 +1,7 @@
 /* TV Browse categories (Browse.svelte, medialib.js mlCharts/mlChart): with
  * nothing typed, Search shows reel-api's chart index as category cards in its
  * rows — the lead row of Top 250s, then Critics & awards, More from IMDb and
- * Top 20 by genre under their headings, each card's kicker who publishes the
+ * Top 50 by genre under their headings, each card's kicker who publishes the
  * list; OK on one swaps in an ordinary LookupTile grid with #rank badges (none
  * on a chronological list); a Top 250 is windowed (≤ 12 rows laid out, rows
  * above [hidden] + padding-top) and mounted a row per idle period; Back
@@ -75,11 +75,11 @@ test('tv browse: chart index → Top 250 Movies grid with rank badges; held ▼ 
     for (const w of want) assert.equal(got.find((x) => x.k === w.k).title, w.title, 'card title of ' + w.k);
     // the lead row: the three Top 250s, each card's kicker who ranks it
     assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-top-movie', 'IMDb'], ['cat-top-tv', 'IMDb'], ['cat-letterboxd-top', 'Letterboxd']], 'lead row');
-    // then one heading per row over its own cards: a list's kicker is its source, a genre's "Top 20"
+    // then one heading per row over its own cards: a list's kicker is its source, a genre's "Top 50"
     assert.deepEqual(await page.eval(headedRows), [
       { head: 'Critics & awards', cards: [['cat-oscars-best-picture', 'Oscars']] },
       { head: 'More from IMDb', cards: [['cat-imdb-lowest', 'IMDb']] },
-      { head: 'Top 20 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 20']) }
+      { head: 'Top 50 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 50']) }
     ], 'headed rows');
   });
 
@@ -227,7 +227,7 @@ test('tv browse: an older reel-api (no source/group, IMDb\'s lists only) still l
   await t.step('the lead row is IMDb\'s two Top 250s; only the genres get a heading', async () => {
     assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-top-movie', 'IMDb'], ['cat-top-tv', 'IMDb']], 'lead row');
     assert.deepEqual(await page.eval(headedRows), [
-      { head: 'Top 20 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 20']) }
+      { head: 'Top 50 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 50']) }
     ], 'headed rows');
   });
 
