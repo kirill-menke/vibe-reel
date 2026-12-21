@@ -537,8 +537,16 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 #search .sq .caret { display: inline-block; width: 2px; height: 30px; margin-left: 3px; background: var(--accent); flex: none; }
 #search .skhint { flex: none; font-size: 20px; color: var(--t3); opacity: 0; }
 #search .sbar:focus .skhint { opacity: 1; }
-/* Search's own keyboard (Keyboard.svelte), under the bar */
-#search .skb { display: flex; flex-direction: column; gap: 12px; margin: -48px 0 44px; }
+/* Search's own keyboard (Keyboard.svelte), docked at the bottom of the screen
+   like the webOS keyboard, the results live above it (the page under it gets
+   the panel's height as bottom padding, so the wheel can still bring every
+   result up). Solid like the tab-row dropdowns: a translucent panel lets
+   bright posters through on this TV's graphics plane. */
+#search .skb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column;
+  align-items: center; gap: 12px; padding: 28px 0 40px; background: #0e0e11;
+  border-top: 1px solid rgba(255,255,255,.08); box-shadow: 0 -20px 40px rgba(0,0,0,.5); animation: skb-in .18s ease-out; }
+@keyframes skb-in { from { transform: translateY(48px); opacity: 0; } }
+#search.kb .grid-wrap { padding-bottom: 432px; }
 #search .skrow { display: flex; gap: 12px; }
 #search .skey { width: 126px; height: 66px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09);
   background: rgba(255,255,255,.07); color: var(--t1); font-family: inherit; font-size: 28px; font-weight: 500;
@@ -548,7 +556,6 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 #search .skey svg { width: 32px; height: 32px; }
 #search .skey.done { color: var(--accent); }
 #search .skey.focus:focus { outline: none; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-#search .skb + .recents { margin-top: 0; }
 #search .shint { color: var(--t3); font-size: 24px; }
 /* --- browse: Search's empty state (Search.svelte) ---
    Recent queries as chips, then the Trending rails (full-bleed like Home's:

@@ -21,7 +21,7 @@ export const S = $state(/** @satisfies {VR.NavState} */ ({
   search: false,    // the Search overlay is up over S.base (see openSearch)
   searchFocus: null, // one-shot: the result card to focus when Search comes back up
   searchChart: null, // the browse category open under the Search bar (Browse.svelte)
-  searchKb: false,   // Search's own keyboard is open under the bar (Keyboard.svelte)
+  searchKb: false,   // Search's own keyboard is open, docked at the bottom (Keyboard.svelte)
   lookup: null,     // the /api/lookup result LookupDetail shows
   addingAccount: false, // Login is up over a signed-in session (openLogin(true))
   ready: false,

@@ -26,8 +26,11 @@ function scopeRoot() {
   // subtitle button used to be reachable only with the pointer).
   if (S.search && S.screen !== 'player') {
     // The Search overlay covers the (faded-out) browse screen — only its bar
-    // and result cards are reachable.
-    return document.getElementById('search') || document;
+    // and result cards are reachable. Its keyboard, docked over the bottom of
+    // the results, is modal like a dropdown: only its keys (▲ from the top
+    // row to the bar is Keyboard.svelte's), so no move lands on a card it covers.
+    const s = document.getElementById('search');
+    return (S.searchKb && s && s.querySelector('.skb')) || s || document;
   }
   if (S.screen === 'player') {
     // The playback error card and the chapter list (VideoLayer/Osd) are modal

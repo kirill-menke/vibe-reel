@@ -120,6 +120,23 @@ describe('focusables(): scoped to what is on top', () => {
     expect(keys(F.focusables())).toEqual(['q2']);
   });
 
+  it("Search's keyboard open: only its keys — it is docked over the result cards, which are out of reach until it closes", () => {
+    const scr = screen();
+    mk(scr, { key: 'tile-1' });
+    const { search } = overlays();
+    mk(search, { key: 'lk-movie-1' });
+    S.search = true;
+    S.searchKb = true;
+    // flagged, the panel not mounted yet (before Svelte's flush): the whole overlay, never <body>'s
+    expect(keys(F.focusables())).toEqual(['q2', 'lk-movie-1']);
+    const kb = mk(search, { cls: 'skb' });
+    mk(kb, { key: 'kb-a' });
+    mk(kb, { key: 'kb-done' });
+    expect(keys(F.focusables())).toEqual(['kb-a', 'kb-done']);
+    S.searchKb = false;
+    expect(keys(F.focusables())).toEqual(['q2', 'lk-movie-1', 'kb-a', 'kb-done']);
+  });
+
   it('during playback: the video layer, even with Search flagged — the player wins', () => {
     const scr = screen();
     mk(scr, { key: 'd-play' });

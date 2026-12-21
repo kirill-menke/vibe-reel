@@ -111,8 +111,8 @@
   /* ---- our own keyboard (Keyboard.svelte) ----
    * The bar is not a text field: focusing one opens the webOS system keyboard
    * at once, so ▼ from the bar to the categories below was impossible without
-   * typing. OK on the bar opens our panel instead; it reopens on the key that
-   * was pressed last. */
+   * typing. OK on the bar opens our panel instead, docked at the bottom of the
+   * screen like the system one; it reopens on the key that was pressed last. */
   let lastKey = 'kb-a';
   function openKb() {
     S.searchKb = true;
@@ -264,7 +264,7 @@
      browse screen underneath fades out (body.search-on in style.css). `inert`
      while closed keeps it out of Tab/pointer focus; focusables() only looks in
      here while S.search is on. -->
-<div id="search" class:on={S.search} inert={!S.search}>
+<div id="search" class:on={S.search} class:kb={S.searchKb} inert={!S.search}>
   <div class="page">
     <div class="top">
       <!-- A button, not an <input>: a focused text field opens the system
@@ -277,9 +277,6 @@
       <Wordmark size={30} />
     </div>
     <div class="grid-wrap">
-      {#if S.searchKb}
-        <Keyboard ontype={typeKey} ondelete={deleteKey} onclear={clearKey} ondone={doneKey} />
-      {/if}
       {#if !term.trim()}
         {#if !S.searchChart}
           {@render recents()}
@@ -312,6 +309,11 @@
       {/if}
     </div>
   </div>
+  <!-- Docked at the bottom, outside the scrolling page: the page's
+       ensureVisible() would scroll for a key in its lower 150px. -->
+  {#if S.searchKb}
+    <Keyboard ontype={typeKey} ondelete={deleteKey} onclear={clearKey} ondone={doneKey} />
+  {/if}
 </div>
 
 <!-- No results / a failed lookup: Library's empty-state card, not a bare line.

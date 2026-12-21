@@ -2,13 +2,17 @@
   /* Search's own on-screen keyboard. The webOS system keyboard pops up the
    * moment a text field takes focus — which made walking past the search bar
    * to the IMDb categories impossible without it — so Search has no text field
-   * any more: the bar is a plain focusable, OK on it opens this panel under
-   * it, and every key is an ordinary D-pad target (`.focus` + `data-focus`).
-   * ▼ from the last row walks on into the results; Back closes the panel
-   * (Keys.svelte, S.searchKb). A plugged-in USB keyboard types too. */
+   * any more: the bar is a plain focusable, and OK on it opens this panel,
+   * docked at the bottom of the screen like the system keyboard, the results
+   * live above it. Every key is an ordinary D-pad target (`.focus` +
+   * `data-focus`), and the panel is modal for the D-pad like an open dropdown
+   * (focus.js scopeRoot): ▲ from the top row goes to the bar, Done folds it
+   * onto the first result, Back closes it onto the bar (Keys.svelte,
+   * S.searchKb). A plugged-in USB keyboard types too. */
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import { S } from '../lib/nav.svelte.js';
+  import { focusKey } from '../lib/focus.js';
 
   /** @type {{ ontype: (ch: string) => void, ondelete: () => void, onclear: () => void, ondone: () => void }} */
   let { ontype, ondelete, onclear, ondone } = $props();
@@ -32,9 +36,22 @@
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  /* ▲ from the top row: the bar — the only thing above the panel the D-pad
+   * may reach while it is open. Stopped here, before Keys.svelte's window
+   * handler, whose geometry sees only the keys. */
+  /** @param {KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement }} e */
+  function upToBar(e) {
+    const a = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (e.keyCode !== 38 || !a || a.parentElement !== e.currentTarget.firstElementChild) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusKey('q2');
+  }
 </script>
 
-<div class="skb">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="skb" onkeydown={upToBar}>
   {#each ROWS as row, r (r)}
     <div class="skrow">
       {#each row.split('') as ch (ch)}
