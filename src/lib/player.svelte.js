@@ -658,10 +658,11 @@ let trailerSrc = null;
 let trailerRun = null;   // { id, item, onFail, back, saved } of the trailer playing
 
 /** @param {VR.TrailerStreamArgs} args */
-export function playTrailerStream({ id, title, art, onFail }) {
+export function playTrailerStream({ id, title, art, more, onFail }) {
   const a = /** @type {HTMLElement | null} */ (document.activeElement);
   trailerRun = {
     id,
+    more: more ? more.slice() : [],
     onFail,
     back: (a && a.dataset && a.dataset.focus) || null,
     // the detail page seeded these for its tech grid and Play button
@@ -726,13 +727,22 @@ function startTrailer(pos) {
     },
     onFail: (e) => {
       if (trailerRun !== run || !P.trailer) return;
+      if (__PHONE__ && __WEB__ && e && e.name === 'TrailerStall') return trailerStalled(60);   // a request hung (trailerstream's deadline)
+      /* Not started yet and the title has another trailer: that one, under the
+       * same loading card. A removed or blocked video fails for good, and
+       * TMDB usually lists another trailer of the same film that plays. */
+      const r = /** @type {NonNullable<typeof run>} */ (run);
+      if (P.loading && r.more && r.more.length) {
+        r.id = /** @type {string} */ (r.more.shift());
+        startTrailer(0);
+        return;
+      }
       if (__PHONE__ && __WEB__) {
         // The desktop keeps the player up with the error card: Retry, Close and
         // an "Open on YouTube" link (WebPlayer, trailerId()) — no tab opened
         // out of the blue, never the app navigated away, and the raw yt-dlp
         // message goes to the console, not into the card.
         console.warn('Trailer failed:', e);
-        if (e && e.name === 'TrailerStall') return trailerStalled(60);   // a request hung (trailerstream's deadline)
         const m = String((e && e.message) || '');
         showPlayError(
           'This trailer can’t play here',
@@ -743,9 +753,9 @@ function startTrailer(pos) {
         );
         return;
       }
-      const f = /** @type {NonNullable<typeof run>} */ (run).onFail;
+      const f = r.onFail;
       exitPlayer();
-      if (f) f(e);
+      if (f) f(e, r.id);   // the last one tried: the first may be gone from YouTube too
     }
   });
   trailerSrc = src;

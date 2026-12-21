@@ -100,6 +100,14 @@ describe('pickTrailer', () => {
     expect(m.tr.pickTrailer({})).toBeNull();
     expect(m.tr.pickTrailer(null)).toBeNull();
   });
+
+  it('trailerIds: every YouTube trailer best first (the fallbacks after the pick), each once', () => {
+    const item = {
+      RemoteTrailers: [yt('clip0000001', 'Clip'), yt('trailer0001', 'Trailer'), yt('teaser00001', 'Teaser'), yt('official001', 'Official Trailer'), yt('trailer0001', 'Trailer (again)')]
+    };
+    expect(m.tr.trailerIds(item)).toEqual(['official001', 'trailer0001', 'teaser00001', 'clip0000001']);
+    expect(m.tr.trailerIds(null)).toEqual([]);
+  });
 });
 
 describe('openTrailer', () => {
@@ -113,6 +121,19 @@ describe('openTrailer', () => {
     m.tr.openTrailer(null);
     m.tr.openTrailer('');
     expect(stub.playTrailerStream).not.toHaveBeenCalled();
+  });
+
+  it("hands the player the title's other trailers to try first — its own id left out, two at most", () => {
+    m.tr.openTrailer(ID, { more: [ID, 'second00001', 'third000001', 'fourth00001'] });
+    expect(stub.playTrailerStream.mock.calls[0][0].more).toEqual(['second00001', 'third000001']);
+  });
+
+  it('the YouTube fallback opens the trailer tried last (the first may be gone from YouTube)', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({});
+    m.tr.openTrailer(ID, { more: ['second00001'] });
+    stub.playTrailerStream.mock.calls[0][0].onFail(new Error('not available'), 'second00001');
+    await flushPromises();
+    expect(open).toHaveBeenCalledWith('https://www.youtube.com/watch?v=second00001', '_blank');
   });
 
   it('a failure toasts the reason and opens YouTube instead', async () => {

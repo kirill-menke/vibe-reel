@@ -241,8 +241,10 @@ declare namespace VR {
     title?: string | null;
     /** Backdrop URL for the loading card. */
     art?: string | null;
-    /** The trailer can't be had: trailer.js falls back to the YouTube app. */
-    onFail?: ((e: Error) => void) | null;
+    /** The title's other trailers, best first: tried in turn when one fails before it starts. */
+    more?: string[] | null;
+    /** None of them can be had: trailer.js falls back to the YouTube app (`last`: the id tried last). */
+    onFail?: ((e: Error, last?: string) => void) | null;
   }
 
   /** The P fields a detail page had seeded before a trailer started, restored by endTrailer(). */
@@ -252,6 +254,8 @@ declare namespace VR {
   /** player.svelte.js `trailerRun`: the trailer playing. */
   interface TrailerRun {
     id: string;
+    /** The fallbacks still untried (TrailerStreamArgs.more). */
+    more: string[];
     onFail?: TrailerStreamArgs['onFail'];
     /** data-focus of the button it was started from (focus goes back there). */
     back: string | null;

@@ -28,7 +28,7 @@
   import { openItem } from '$lib/nav.svelte.js';
   import { P, playItem } from '$lib/player.svelte.js';
   import { setPlayed } from '$lib/played.js';
-  import { pickTrailer, openTrailer } from '$lib/trailer.js';
+  import { pickTrailer, trailerIds, openTrailer } from '$lib/trailer.js';
   import { toast } from '$lib/toast.svelte.js';
   import { OFF, offlineSupported } from '../lib/offline.svelte.js';
   import { openSheet, push as pushRoute } from '../lib/router.svelte.js';
@@ -170,7 +170,7 @@
   );
 
   const actions = $derived([
-    trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: item.Name, art: bg }) },
+    trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: item.Name, art: bg, more: trailerIds(item) }) },
     { id: 'watched', icon: 'check-circle', label: !watchedOn ? 'Mark as watched' : 'Watched', on: watchedOn, onclick: toggleWatched },
     canResume && !wantWatched && { id: 'restart', icon: 'restart', label: 'From start', onclick: () => playItem(item, 0) },
     isEp && item.SeriesId && { id: 'show', icon: 'shows', label: 'Show', onclick: () => openItem(item.SeriesId, 'Series') },

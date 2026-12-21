@@ -29,27 +29,32 @@ import { mlTrailer } from './medialib.js';
 
 const YT_APP = 'youtube.leanback.v4';
 
+const MORE_TRIED = 2;   // each failed try is a few seconds under the loading card
 /* The Trailer button: `title` and `art` (a backdrop URL) dress the loading card
- * and the OSD. */
-/** @param {string | null | undefined} id YouTube video id (none: a no-op) @param {{ title?: string | null, art?: string | null }} [dress] */
-export function openTrailer(id, { title, art } = {}) {
+ * and the OSD. `more`: the title's other trailers, best first — tried in turn
+ * when one can't be had (a removed or region-blocked video: "This video is not
+ * available", 2026-12-20) before the YouTube app is the answer. */
+/** @param {string | null | undefined} id YouTube video id (none: a no-op) @param {{ title?: string | null, art?: string | null, more?: string[] }} [dress] */
+export function openTrailer(id, { title, art, more = [] } = {}) {
   if (!id) return;
   playTrailerStream({
     id,
     title,
     art,
-    onFail: (/** @type {Error} */ e) => {
+    more: more.filter((m) => m !== id).slice(0, MORE_TRIED),
+    onFail: (/** @type {Error} */ e, /** @type {string | undefined} */ last) => {
+      const yt = last || id;
       if (__PHONE__ && __WEB__) {
         // (the desktop player shows its own error card and never gets here —
         // playTrailerStream — but should it: one sentence, the raw yt-dlp
         // error in the console, not an 8-line toast over the page)
         console.warn('Trailer failed:', e);
         toast('This trailer can’t play here — opening it on YouTube');
-        playTrailer(id).then((ok) => ok || toast('Your browser blocked the YouTube tab'));
+        playTrailer(yt).then((ok) => ok || toast('Your browser blocked the YouTube tab'));
         return;
       }
       toast('Couldn’t load the trailer here (' + ((e && e.message) || 'error') + ') — opening YouTube');
-      playTrailer(id).then((ok) => ok || toast('Couldn’t open YouTube either'));
+      playTrailer(yt).then((ok) => ok || toast('Couldn’t open YouTube either'));
     }
   });
 }
@@ -61,31 +66,35 @@ export function youtubeId(url) {
   return m ? m[1] : null;
 }
 
-/* The best trailer of a Jellyfin item's RemoteTrailers, or null. TMDB's list
- * mixes in teasers, clips and featurettes, sometimes ahead of the trailer: an
- * "Official Trailer" wins, then any trailer, then a teaser; ties keep TMDB's
- * order. A dub is only taken when no undubbed trailer or teaser is listed:
- * every dubbed trailer stays between a teaser (2) and a clip (0) — 'Official
- * Trailer' dub 1.5, plain 'Trailer' dub 0.5. */
-/** @param {Jf.BaseItemDto | null | undefined} item @returns {string | null} a YouTube id */
-export function pickTrailer(item) {
-  let best = null;
-  let bestScore = -Infinity;
+/* Every YouTube trailer of a Jellyfin item's RemoteTrailers, best first. TMDB's
+ * list mixes in teasers, clips and featurettes, sometimes ahead of the trailer:
+ * an "Official Trailer" wins, then any trailer, then a teaser; ties keep TMDB's
+ * order. A dub only comes before what's left when no undubbed trailer or teaser
+ * is listed: every dubbed trailer stays between a teaser (2) and a clip (0) —
+ * 'Official Trailer' dub 1.5, plain 'Trailer' dub 0.5. */
+/** @param {Jf.BaseItemDto | null | undefined} item @returns {string[]} YouTube ids */
+export function trailerIds(item) {
+  /** @type {{ id: string, score: number }[]} */
+  const all = [];
   for (const t of (item && item.RemoteTrailers) || []) {
     const id = youtubeId(t.Url);
-    if (!id) continue;
+    if (!id || all.some((x) => x.id === id)) continue;
     const n = (t.Name || '').toLowerCase();
     let score = 0;
     if (/trailer/.test(n)) score += 4;
     if (/official/.test(n)) score += 1;
     if (/teaser/.test(n)) score += 2;
     if (/\bdub/.test(n)) score -= 3.5;
-    if (score > bestScore) {
-      best = id;
-      bestScore = score;
-    }
+    all.push({ id, score });
   }
-  return best;
+  // Array.prototype.sort is stable: ties keep TMDB's order
+  return all.sort((a, b) => b.score - a.score).map((x) => x.id);
+}
+
+/* The best of them (the Trailer button), or null. */
+/** @param {Jf.BaseItemDto | null | undefined} item @returns {string | null} a YouTube id */
+export function pickTrailer(item) {
+  return trailerIds(item)[0] || null;
 }
 
 /* A show's trailer where Jellyfin's TMDB list has none: a show not in the

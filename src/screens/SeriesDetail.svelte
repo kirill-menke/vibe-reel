@@ -4,7 +4,7 @@
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
   import Icon from '../components/Icon.svelte';
-  import { pickTrailer, findShowTrailer, openTrailer as playInApp } from '../lib/trailer.js';
+  import { pickTrailer, trailerIds, findShowTrailer, openTrailer as playInApp } from '../lib/trailer.js';
   import { cfg } from '../lib/config.js';
   import { episodesPaths, startSeason, api, qs, imgUrl, errText, seasonsPath, prefetch, itemPath } from '../lib/api.js';
   import { fmtDate, fmtRuntime, fmtTime, ticksToSec, timeLeft, yearOf } from '../lib/format.js';
@@ -33,7 +33,7 @@
   const trailer = $derived(pickTrailer(series) || foundTrailer);
   onMount(() => (pickTrailer(series) ? undefined : findShowTrailer(series.ProviderIds?.Tvdb, (t) => (foundTrailer = t))));
   function openTrailer() {
-    playInApp(trailer, { title: series.Name, art: bg });
+    playInApp(trailer, { title: series.Name, art: bg, more: trailerIds(series) });
   }
 
   /** @type {Jf.BaseItemDto[]} */

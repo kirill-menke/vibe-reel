@@ -5,7 +5,7 @@
   import Tile from '../components/Tile.svelte';
   import Icon from '../components/Icon.svelte';
   import CollectionRail from '../components/CollectionRail.svelte';
-  import { pickTrailer, openTrailer as playInApp } from '../lib/trailer.js';
+  import { pickTrailer, trailerIds, openTrailer as playInApp } from '../lib/trailer.js';
   import { cfg } from '../lib/config.js';
   import { api, qs, errText, imgUrl, personImg, GRID_FIELDS } from '../lib/api.js';
   import { fmtDate, fmtRuntime, fmtTime, ticksToSec, yearOf } from '../lib/format.js';
@@ -49,10 +49,11 @@
       .catch((err) => toast('Couldn’t update: ' + errText(err)));
   }
 
-  /* Trailer: TMDB's YouTube list from Jellyfin, opened in the YouTube app. */
+  /* Trailer: TMDB's YouTube list from Jellyfin, played in our own player — the
+   * best one, the next ones if it can't be had, the YouTube app last. */
   const trailer = $derived(pickTrailer(item));
   function openTrailer() {
-    playInApp(trailer, { title: item.Name, art: bg });
+    playInApp(trailer, { title: item.Name, art: bg, more: trailerIds(item) });
   }
   /* The film's TMDB collection, if it has one (see CollectionRail). */
   const collId = $derived(item.Type === 'Movie' ? item.ProviderIds?.TmdbCollection || '' : '');

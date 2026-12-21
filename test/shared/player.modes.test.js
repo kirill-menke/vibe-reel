@@ -442,8 +442,39 @@ describe('playTrailerStream: a trailer over the page it was started from', () =>
     h.player.playTrailerStream({ id: 'yt12345678x', title: 'T', onFail });
     const err = new Error('yt-dlp failed');
     runs[0].cb.onFail(err);
-    expect(onFail).toHaveBeenCalledWith(err);
+    expect(onFail).toHaveBeenCalledWith(err, 'yt12345678x');
     expect(h.P.audioIndex).toBe(seeded.audioIndex);
+  });
+
+  it("a failure before the first frame tries the title's next trailer under the same loading card, then the fallback", async () => {
+    const { h } = await detailPage();
+    const onFail = vi.fn();
+    h.player.playTrailerStream({ id: 'aaaaaaaaaaa', title: 'T', more: ['bbbbbbbbbbb', 'ccccccccccc'], onFail });
+    runs[0].cb.onFail(new Error('This video is not available'));
+    expect(runs.map((r) => r.id)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+    expect(runs[0].stop).toHaveBeenCalled();
+    expect(h.S.screen).toBe('player');
+    expect(h.P.loading).toBe(true);
+    expect(h.video.src).toBe('blob:trailer-2');
+    runs[1].cb.onFail(new Error('HTTP Error 403: Forbidden'));
+    expect(runs[2].id).toBe('ccccccccccc');
+    expect(onFail).not.toHaveBeenCalled();
+    const err = new Error('still 403');
+    runs[2].cb.onFail(err);
+    expect(onFail).toHaveBeenCalledWith(err, 'ccccccccccc');
+    expect(h.S.screen).toBe('detail');
+    expect(runs).toHaveLength(3);
+  });
+
+  it('a failure once the trailer plays exits as before — no other trailer mid-way', async () => {
+    const { h } = await detailPage();
+    const onFail = vi.fn();
+    h.player.playTrailerStream({ id: 'aaaaaaaaaaa', title: 'T', more: ['bbbbbbbbbbb'], onFail });
+    await firstFrame(h, 120);
+    const err = new Error('network');
+    runs[0].cb.onFail(err);
+    expect(runs).toHaveLength(1);
+    expect(onFail).toHaveBeenCalledWith(err, 'aaaaaaaaaaa');
   });
 
   it('a late failure of an earlier trailer is ignored', async () => {

@@ -46,7 +46,7 @@
   import { P, playEpisode, playItem } from '$lib/player.svelte.js';
   import { S, openItem } from '$lib/nav.svelte.js';
   import { setPlayed } from '$lib/played.js';
-  import { pickTrailer, findShowTrailer, openTrailer } from '$lib/trailer.js';
+  import { pickTrailer, trailerIds, findShowTrailer, openTrailer } from '$lib/trailer.js';
   import { toast } from '$lib/toast.svelte.js';
   import { act, pendingGroups, matchGroup } from '$lib/activity.svelte.js';
   import { news, getSeason, newsLine, searchState } from '$lib/news.svelte.js';
@@ -454,7 +454,7 @@
    * on the Resume button above). Phone: then Download, what is left to watch
    * of the shown season, saved in one go (lib/seasonsave.js) */
   const actions = $derived([
-    trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: series.Name, art: bg }) },
+    trailer && { id: 'trailer', icon: 'trailer', label: 'Trailer', onclick: () => openTrailer(trailer, { title: series.Name, art: bg, more: trailerIds(series) }) },
     { id: 'watched', icon: 'check-circle', label: !seriesWatched ? 'Mark as watched' : 'Watched', on: seriesWatched, onclick: seriesMenu },
     ...(__WEB__
       ? [nextResume && { id: 'restart', icon: 'restart', label: 'Restart ' + seLabel(next), onclick: () => startOver(next) }]
