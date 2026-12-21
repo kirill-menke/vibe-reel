@@ -608,9 +608,17 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .catcard::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: 11px;
   background: linear-gradient(90deg, #131316 34%, rgba(19,19,22,.75) 55%, rgba(19,19,22,0) 80%); }
 .cats.lead .catcard::after { background: linear-gradient(90deg, #1b1712 34%, rgba(27,23,18,.7) 58%, rgba(27,23,18,0) 82%); }
-.catcard .cctxt { position: absolute; left: 26px; bottom: 22px; right: 45%; z-index: 5; }
+/* A card is 433px wide (four across the 1792px row); the fan's leftmost poster
+   starts at 200px (the third at right 8% + 2 × 19% of .ccart). The text box
+   ends at 195px (right: 55%), so no title runs into the stack; a title of more
+   than 18 characters is set at 25px (.long), where every list's title breaks
+   into two lines that fit: "100 Greatest American Films" is 133 + 161px wide
+   in the TV's Helvetica Neue (measured 2026-12-20; at 30px "American Films"
+   alone is 193px, and the box used to end at 238px — over the posters). */
+.catcard .cctxt { position: absolute; left: 26px; bottom: 22px; right: 55%; z-index: 5; }
 .catcard .cck { font-size: 17px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .catcard .cct { margin-top: 4px; font-size: 30px; font-weight: 700; line-height: 1.1; }
+.catcard .cct.long { font-size: 25px; }
 /* A lead card is 584px wide (three across the 1792px row). Its text box stops
    at 51% (298px), short of the fan's leftmost poster (302px: the third of three
    at right 6% + 2 × 13% of .ccart), so no title runs under the posters; at

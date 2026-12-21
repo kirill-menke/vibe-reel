@@ -354,7 +354,7 @@
     </div>
     <div class="cctxt">
       <div class="cck">{kicker}</div>
-      <div class="cct">{c.title}</div>
+      <div class="cct" class:long={c.title.length > 18}>{c.title}</div>
     </div>
     {#if opening === c.key}<span class="mlbars"><i></i><i></i><i></i></span>{/if}
   </button>
