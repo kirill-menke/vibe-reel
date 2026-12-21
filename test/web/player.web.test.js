@@ -95,6 +95,10 @@ describe('a remux plays through a MediaSource feed', () => {
     await h.settle();
     expect(h.video.currentTime).toBe(600);
     expect(position()).toBe(600);
+    await h.clock.tick(900);
+    h.video.setTime(600.4);   // the resume has landed and plays on
+    h.video.emit('timeupdate');
+    expect(position()).toBe(600.4);
     h.video.setTime(650);
     expect(position()).toBe(650);   // the start point is forgotten
     h.player.seekTo(1200);

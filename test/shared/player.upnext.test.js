@@ -166,6 +166,7 @@ describe('Up Next: derived from the playhead', () => {
     expect(h.player.upNextVisible()).toBe(false);
     await h.clock.tick(1000);
     at(h, 2000);
+    at(h, 2000.5);   // playing on from the landing
     expect(h.P.upNextOff).toBe(false);
     at(h, 2500);
     expect(h.player.upNextVisible()).toBe(true);

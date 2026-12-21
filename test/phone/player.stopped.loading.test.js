@@ -43,6 +43,7 @@ describe('Stopped for a playback closed before its first frame', () => {
 
   it('once it plays, the playhead is what counts', async () => {
     const h = await startPlayer({ resumeSec: 2400 });
+    await h.clock.tick(900);   // past the resume seek's garbage window
     h.video.advance(5);
     const at = h.video.currentTime;
     expect(at).toBeGreaterThan(0);

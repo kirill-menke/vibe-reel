@@ -8,9 +8,10 @@
  * 900 ms of rest, on OK, or on ▼ off the scrubber; Back abandons it. Without
  * trickplay, ◀▶ keep seeking 30 s per press. ⚠️ Sheet URLs need ApiKey= —
  * 12.1 answers api_key= with 401 on the Trickplay endpoint.
- * "Seeking keeps a private seekTarget for ~900ms after a seek because
- * video.currentTime transiently reads garbage on this TV, which used to make
- * the scrubber jump to 0." */
+ * A seek holds its target (effectivePos) until the video plays near it: this
+ * TV's currentTime reads garbage after a seek, and it can drop a seek
+ * altogether (a 4K Dolby Vision resume reported 'seeked' at 1:20:44, then
+ * played from 0:00 — 2026-12-20), which the hold sends again. */
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { startPlayer, warmPlayer } from '../helpers/player.js';
 import { movie } from '../helpers/media.js';
@@ -312,10 +313,10 @@ describe('the one real seek', () => {
   });
 });
 
-describe('effectivePos: the seek target outlives a garbage currentTime', () => {
+describe('effectivePos: a seek is held until the video plays near its target', () => {
   beforeAll(warmPlayer, 120000);
 
-  it('for 900 ms after a seek the target is the position, then currentTime again', async () => {
+  it('the target is the position through garbage reads; a landing near it ends the hold', async () => {
     const h = await startPlayer({ item: movie() });
     await h.settle();
     at(h, 100);
@@ -326,23 +327,97 @@ describe('effectivePos: the seek target outlives a garbage currentTime', () => {
     expect(h.P.pos).toBe(1500);   // the scrubber does not jump to 0
     await h.clock.tick(899);
     expect(h.player.effectivePos()).toBe(1500);
+    h.video.setTime(1497.6);   // on the keyframe before the target, playing on
     await h.clock.tick(1);
-    expect(h.player.effectivePos()).toBe(0);
-    h.video.setTime(1501);
-    expect(h.player.effectivePos()).toBe(1501);
+    expect(h.player.effectivePos()).toBe(1497.6);
   });
 
-  it('a second seek restarts the 900 ms', async () => {
+  it('a read far off once the seek has settled is a dropped seek: sent again, at most twice', async () => {
+    const h = await startPlayer({ item: movie() });
+    await h.settle();
+    at(h, 100);
+    h.player.seekTo(1500);
+    const sent = h.video.seeks.length;
+    h.video.setTime(0);   // dropped: it plays from the start
+    await h.clock.tick(900);
+    expect(h.video.seeks.slice(sent)).toEqual([1500]);
+    expect(h.player.effectivePos()).toBe(1500);
+    h.video.setTime(100);   // dropped again: back at the old spot
+    await h.clock.tick(1000);   // the re-sent seek's own garbage window, then a poll
+    expect(h.video.seeks.slice(sent)).toEqual([1500, 1500]);
+    h.video.setTime(100);
+    await h.clock.tick(1000);
+    expect(h.video.seeks.slice(sent)).toEqual([1500, 1500]);   // not a third time
+    expect(h.player.effectivePos()).toBe(100);   // let go: the playhead is the position again
+  });
+
+  it('sitting still at the target is no landing yet; the grace ends that hold', async () => {
+    const h = await startPlayer({ item: movie() });
+    await h.settle();
+    h.player.seekTo(800);   // the fake reads 800 from now on: still
+    await h.clock.tick(900 + 2000);
+    h.video.setTime(0.5);   // dropped within the grace: caught
+    await h.clock.tick(250);
+    expect(h.video.seeks.slice(-2)).toEqual([800, 800]);
+    await h.clock.tick(900 + 2500 + 500);   // still at 800 for the whole grace (polls every 250 ms): landed — a stall is the watchdog's
+    h.video.setTime(0.5);
+    expect(h.player.effectivePos()).toBe(0.5);
+  });
+
+  it('a second seek replaces the target and starts its own settle', async () => {
     const h = await startPlayer({ item: movie() });
     await h.settle();
     h.player.seekTo(500);
     await h.clock.tick(600);
     h.player.seekTo(700);
     h.video.setTime(0);
-    await h.clock.tick(600);
+    await h.clock.tick(600);   // 1200 ms after the first seek, 600 after this one
     expect(h.player.effectivePos()).toBe(700);
+    h.video.setTime(698);
     await h.clock.tick(300);
-    expect(h.player.effectivePos()).toBe(0);
+    expect(h.player.effectivePos()).toBe(698);
+  });
+
+  it('a seek still seeking after 20 s is waited for, never re-sent, then let go', async () => {
+    const h = await startPlayer({ item: movie() });
+    await h.settle();
+    h.player.seekTo(1500);
+    Object.defineProperty(h.video, 'seeking', { configurable: true, get: () => true });
+    h.video.setTime(1200);
+    await h.clock.tick(19900);
+    expect(h.player.effectivePos()).toBe(1500);
+    expect(h.video.seeks.filter((s) => s === 1500)).toHaveLength(1);
+    await h.clock.tick(300);
+    expect(h.player.effectivePos()).toBe(1200);   // the playhead is the position again
+  });
+
+  it('a resume the TV drops after its seeked goes out again under the loading card', async () => {
+    // 2026-12-20, a 4K Dolby Vision MKV: 'seeked' at 1:20:44, ~1 s still, then 0:00 onwards
+    const h = await startPlayer({ item: movie(), resumeSec: 2000 });
+    await h.settle();
+    expect(h.video.seeks).toEqual([2000]);
+    expect(h.P.loading).toBe(true);   // the card stays until the resume has landed
+    await h.clock.tick(900);
+    h.video.setTime(0.5);
+    h.video.emit('timeupdate');
+    expect(h.video.seeks).toEqual([2000, 2000]);
+    expect(h.player.effectivePos()).toBe(2000);
+    expect(h.P.loading).toBe(true);
+    await h.clock.tick(900);
+    h.video.setTime(1997.2);   // the keyframe before it, playing
+    h.video.emit('timeupdate');
+    expect(h.P.loading).toBe(false);
+    expect(h.player.effectivePos()).toBe(1997.2);
+  });
+
+  it('closed while a dropped resume is held, the Stopped keeps the resume point', async () => {
+    const h = await startPlayer({ item: movie(), resumeSec: 2000 });
+    await h.settle();
+    await h.clock.tick(900);
+    h.video.setTime(8.7);   // what the TV read when Back was pressed, 2026-12-20
+    h.player.exitPlayer();
+    await h.settle();
+    expect(h.net.callsTo('/Sessions/Playing/Stopped', 'POST').map((c) => c.body.PositionTicks)).toEqual([2000 * 10000000]);
   });
 
   it('seekTo clamps to [0, duration − 1]; seekBy is relative to the effective position', async () => {

@@ -35,7 +35,8 @@ async function play(o = {}) {
   return h;
 }
 
-/** past the 900 ms post-seek window, where effectivePos() reads the target */
+/** past the 900 ms garbage window after a seek: from here a reading that moves
+ * near the target ends the hold (effectivePos() reads the playhead again) */
 async function settleSeek(h) {
   await h.clock.tick(901);
 }
@@ -203,6 +204,7 @@ describe('auto-skip: once per kind per item', () => {
     expect(b.P.skipped).toBe('recap:0');
     expect(b.video.seeks.at(-1)).toBe(40);
     await settleSeek(b);
+    at(b, 40.5);   // it plays on from the skip's landing
     at(b, 2610);
     expect(b.P.skipped).toBe('preview:2600');
     expect(b.video.seeks.at(-1)).toBe(2650);

@@ -250,6 +250,7 @@ describe('Up Next: "Still watching?" after two untouched roll-ons', () => {
     h.player.seekTo(2000);
     await h.clock.tick(1000);
     at(h, 2000);
+    at(h, 2000.5);   // playing on from the landing
     expect(h.player.upNextHeld()).toBe(false);
     await rollUntouched(h, h.eps[3]);
   });

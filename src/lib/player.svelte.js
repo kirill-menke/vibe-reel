@@ -177,7 +177,7 @@ let pgsRenderer = null;
 let reportTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let osdTimer = null;
-/** Seconds; set for ~900 ms after a seek (see effectivePos). @type {number | null} */
+/** Seconds; the target of a seek until the video plays near it (see holdSeek). @type {number | null} */
 let seekTarget = null;
 let introReq = 0;       // generation counter — a late marker/next-episode lookup must not land on the next item
 let advancing = false;  // playNext() is tearing down one episode and starting the next
@@ -196,6 +196,8 @@ export function startSettled() {
 }
 /** @type {ReturnType<typeof setTimeout> | null} */
 let seekClearT = null;
+/** Callbacks for the end of the pending seek's hold (landed or given up). @type {(() => void)[]} */
+let seekWaiters = [];
 /* Transport bookkeeping for the error card's Retry: what was last started
  * (a Jellyfin id, or the pending stream's URL), and the last good position. */
 /** @type {string | null} */
@@ -796,6 +798,7 @@ function startPlayback(url, method, resumeSec) {
   lastUrl = url;
   lastPos = resumeSec || 0;
   cancelScrub();
+  dropSeekHold();   // a hold from the last playback must not answer for this one
   if (P.pending) {
     P.skips = [];
     P.credits = null;
@@ -841,10 +844,10 @@ function startPlayback(url, method, resumeSec) {
     () => {
       if (sg !== startGen) return;
       P.spinner = false;
+      // Held like any seek (holdSeek): this TV can drop a resume seek and play
+      // from 0:00, and the hold sends it again.
       if (!resumed && resumeSec > 1) {
-        try {
-          /** @type {NonNullable<typeof video>} */ (video).currentTime = resumeSec;
-        } catch {}
+        seekTo(resumeSec, true);
         resumed = true;
       }
       if (method === 'DirectPlay') applyAudioSelection();
@@ -865,14 +868,22 @@ function startPlayback(url, method, resumeSec) {
     () => {
       if (sg !== startGen) return;
       P.spinner = false;
-      P.loading = false;   // the first frame is up: fade the backdrop card out
       if (__PHONE__ && method === 'Feed' && feedRun) feedRun.started = true;
       reportStart();
-      showOsd();
-      // A recap/intro starting at 0:00 means the Skip chip has already claimed
-      // focus by now (it wins whenever its lookup beat the first frame) — taking
-      // it back here would leave OK on play/pause with the chip sitting focusless.
-      if (!skipVisible()) focusKey('c-play');
+      /* The first frame is up: fade the backdrop card out — once a resume seek
+       * has landed, so a dropped one is sent again under the card instead of
+       * showing the opening of the film. (A new start or an exit drops the
+       * waiters with the hold: dropSeekHold().) */
+      const shown = () => {
+        P.loading = false;
+        showOsd();
+        // A recap/intro starting at 0:00 means the Skip chip has already claimed
+        // focus by now (it wins whenever its lookup beat the first frame) — taking
+        // it back here would leave OK on play/pause with the chip sitting focusless.
+        if (!skipVisible()) focusKey('c-play');
+      };
+      if (seekTarget != null) seekWaiters.push(shown);
+      else shown();
     },
     { once: true }
   );
@@ -974,6 +985,7 @@ function bindVideoEvents() {
   };
   let hiddenMirrorAt = 0;
   video.ontimeupdate = () => {
+    if (hold) checkSeek();   // a held seek may have landed (or been dropped) since the last poll
     const t = effectivePos();
     if (t > 0 && seekTarget == null) lastPos = t;   // where Retry resumes after an error
     // Settings → skip intros / recaps automatically: once per kind per item, so
@@ -1123,7 +1135,7 @@ function bindVideoEvents() {
  * last good position (a dead connection rarely recovers by itself here) —
  * except for pending streams, which legitimately wait at the download frontier
  * (reel-api ends those after ~2 min, and onended above reports that).
- * The seek window (seekTarget set, currentTime unreliable) resets the clock. */
+ * The first SEEK_SETTLE after a seek (currentTime unreliable) resets the clock. */
 const STALL_SPIN_MS = 2000;
 const STALL_FAIL_MS = 30000;
 const START_FAIL_MS = 60000;   // loading card up this long with no first frame
@@ -1214,7 +1226,9 @@ function startStallWatch() {
     }
     loadSince = 0;
     const t = video.currentTime;
-    if (seekTarget != null || video.paused || video.ended || document.hidden) {
+    // The garbage window right after a seek (or a re-sent one), not the whole
+    // hold: a slow seek still raises the ring once the playhead sits still.
+    if (now - seekAt < SEEK_SETTLE || video.paused || video.ended || document.hidden) {
       lastT = t;
       movedAt = now;
       bufMovedAt = now;
@@ -1348,7 +1362,10 @@ function baseReport() {
     ItemId: /** @type {Jf.BaseItemDto} a Jellyfin item here, never a stub */ (P.item).Id,
     MediaSourceId: /** @type {NonNullable<typeof P.source>} */ (P.source).Id,
     PlaySessionId: P.sessionId,
-    PositionTicks: Math.floor(/** @type {NonNullable<typeof video>} */ (video).currentTime * TICKS),
+    // effectivePos(): during a seek that hasn't landed the target, not what
+    // the TV reads then (0, or the old spot) — a Stopped there saved 0:08 over
+    // a 1:20:44 resume point (2026-12-20).
+    PositionTicks: Math.floor(effectivePos() * TICKS),
     IsPaused: /** @type {NonNullable<typeof video>} */ (video).paused,
     PlayMethod: P.playMethod || 'DirectPlay',
     CanSeek: true,
@@ -1418,8 +1435,9 @@ function reportStop(finished) {
   // Closed under the loading card or an error card, the element can read 0
   // (nothing loaded yet, or the stream gone): a Stopped at 0 would erase the
   // resume point the start came from. lastPos is that point, or the last
-  // position that played.
-  if (__PHONE__ && (P.loading || P.error)) b.PositionTicks = Math.floor(lastPos * TICKS);
+  // position that played. (The phone only, until a TV exit under the card
+  // saved 0:08 over a resume point, 2026-12-20.)
+  if (P.loading || P.error) b.PositionTicks = Math.floor(lastPos * TICKS);
   const end = seekDur();
   // holdReads: the screen exitPlayer() opens next re-reads this item's
   // UserData; it must not be answered before the new resume point is saved.
@@ -1646,13 +1664,108 @@ export function seekDur() {
     : ticksToSec(P.source && P.source.RunTimeTicks) || 0;
 }
 
-/* While a seek is pending, webOS can report video.currentTime as 0 transiently
- * — so trust the last intended target during that window. */
+/* While a seek is pending, webOS can report video.currentTime as 0 or the old
+ * position — so trust the last intended target until the seek has landed. */
 export function effectivePos() {
   if (seekTarget != null) return seekTarget;
   if (!video) return 0;
   const t = video.currentTime;
   return isFinite(t) && t >= 0 ? t : 0;
+}
+
+/* A seek is held — effectivePos() answers its target, so the scrubber, the
+ * next ◀▶ step and every progress/Stopped report use it — until the video is
+ * at the target. A fixed 900 ms used to end the hold, but this TV's pipeline
+ * can take longer, and it can drop a seek altogether: measured 2026-12-20 on
+ * a 4K Dolby Vision MKV, the resume seek reported 'seeked' at 1:20:44, read
+ * 1:20:44 for ~1 s and then played from 0:00 (and the next ◀▶ step or the
+ * scrubber jumped back to the start or the old spot with it). So, from
+ * SEEK_SETTLE on (currentTime reads garbage before that), every poll and
+ * timeupdate looks:
+ *   seeking                     → wait (a slow seek; up to SEEK_HOLD_MAX)
+ *   far from the target         → dropped: sent again, up to SEEK_RESENDS
+ *   near (LANDED_SLACK: it lands on the keyframe before the target, 2–3 s
+ *   back measured) and moving, or paused there, or still there after
+ *   NEAR_GRACE                  → landed: the hold ends
+ * NEAR_GRACE is what catches the drop above before the hold ends; past it, a
+ * video sitting at the target is a stall for the watchdog to call. */
+const SEEK_SETTLE = 900;
+const SEEK_POLL = 250;
+const SEEK_HOLD_MAX = 20000;
+const SEEK_RESENDS = 2;
+const LANDED_SLACK = 12;
+const NEAR_GRACE = 2500;
+/** @type {{ t: number, since: number, resends: number, prev: number, nearAt: number } | null} */
+let hold = null;
+let seekAt = 0;   // when the last seek was sent (the watchdog's garbage window)
+
+/** @param {number} t seconds */
+function holdSeek(t) {
+  seekTarget = t;
+  // prev: what currentTime reads right after the seek — the target itself
+  hold = { t, since: Date.now(), resends: 0, prev: t, nearAt: 0 };
+  clearTimeout(seekClearT);
+  seekClearT = setTimeout(pollSeek, SEEK_SETTLE);
+}
+
+function pollSeek() {
+  if (hold && !checkSeek()) seekClearT = setTimeout(pollSeek, SEEK_POLL);
+}
+
+/* One look at the held seek (callers check there is one, and a hold only
+ * exists with a video); true once it has ended. */
+function checkSeek() {
+  const h = /** @type {NonNullable<typeof hold>} */ (hold);
+  const v = /** @type {HTMLVideoElement} */ (video);
+  const now = Date.now();
+  if (now - h.since >= SEEK_HOLD_MAX) {
+    endSeekHold();
+    return true;
+  }
+  if (now - seekAt < SEEK_SETTLE || v.seeking) return false;   // garbage window after each send
+  const cur = v.currentTime;
+  if (!(Math.abs(cur - h.t) <= LANDED_SLACK)) {
+    if (h.resends >= SEEK_RESENDS) {
+      endSeekHold();
+      return true;
+    }
+    h.resends++;
+    h.prev = h.t;
+    h.nearAt = 0;
+    seekAt = now;
+    try {
+      v.currentTime = h.t;
+    } catch {}
+    return false;
+  }
+  // Moving = any other reading near it: the TV lands on the keyframe *before*
+  // the target and plays on from there. The dropped seek above sat still at
+  // the target first, reading exactly 1:20:44.
+  if (v.paused || cur !== h.prev || (h.nearAt && now - h.nearAt >= NEAR_GRACE)) {
+    endSeekHold();
+    return true;
+  }
+  if (!h.nearAt) h.nearAt = now;
+  h.prev = cur;
+  return false;
+}
+
+function endSeekHold() {
+  clearTimeout(seekClearT);
+  hold = null;
+  seekTarget = null;
+  const w = seekWaiters;
+  seekWaiters = [];
+  for (const f of w) f();
+}
+
+/* A new playback, or none: the old hold must neither answer effectivePos()
+ * nor run its waiters. */
+function dropSeekHold() {
+  clearTimeout(seekClearT);
+  hold = null;
+  seekTarget = null;
+  seekWaiters = [];
 }
 
 /* `quiet` seeks without raising the OSD — for a Skip Intro press, which is a
@@ -1661,18 +1774,15 @@ export function effectivePos() {
 export function seekTo(t, quiet) {
   const dur = seekDur();
   t = Math.max(0, dur ? Math.min(dur - 1, t) : t);
-  seekTarget = t;
   // Any seek but a skip's own re-arms the chip of the window last skipped.
   if (!quiet) P.skipped = null;
   // A seek into the credits restarts the Up Next countdown from where it lands.
   upNextFrom = P.credits && t >= P.credits.start ? t : null;
+  seekAt = Date.now();
   try {
     /** @type {NonNullable<typeof video>} */ (video).currentTime = t;
   } catch {}
-  clearTimeout(seekClearT);
-  seekClearT = setTimeout(() => {
-    seekTarget = null;
-  }, 900);
+  holdSeek(t);
   P.pos = t;
   P.dur = dur;
   if (!quiet) showOsd();
@@ -2146,6 +2256,7 @@ export function exitPlayer() {
   P.trick = null;
   P.chapters = [];
   cancelScrub();
+  dropSeekHold();   // after reportStop(), which reads the held target
   P.spinner = false;
   P.loading = false;
   P.loadingItem = null;

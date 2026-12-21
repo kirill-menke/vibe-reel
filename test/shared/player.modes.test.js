@@ -523,6 +523,8 @@ describe('playFeedStream / checkpointFeed — ' + (__PHONE__ ? 'phone: MediaSour
     expect(o.checkpoint).not.toHaveBeenCalled();   // no frame yet: 300 is only where the start was asked for
     if (!__PHONE__) return;
     await firstFrame(h, 3600);
+    await h.clock.tick(900);
+    at(h, 300.5);   // the start seek has landed and plays on
     at(h, 1234);
     h.player.checkpointFeed();
     expect(o.checkpoint).toHaveBeenLastCalledWith(1234, 3600);
