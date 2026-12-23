@@ -25,7 +25,9 @@
    * a 1920-wide backdrop (~275 KB, ~110 ms cold) before the detail page paints.
    * Both are derivable from the tile itself, so warm them once the D-pad has
    * settled here — the dwell timer is what stops remote auto-repeat from firing
-   * a request per tile as the user sweeps along a row. */
+   * a request per tile as the user sweeps along a row. Not for a tile whose OK
+   * plays (onplay): the player takes the item as it is, and Home's hero already
+   * loads that backdrop. */
   const DWELL = 350;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let dwell = null;
@@ -93,8 +95,8 @@
 <button
   class="tile focus {landscape ? 'w' : 'v'}"
   data-focus="tile-{item.Id}"
-  onfocus={onFocus}
-  onblur={onBlur}
+  onfocus={onplay ? undefined : onFocus}
+  onblur={onplay ? undefined : onBlur}
   onclick={() => (onplay ? onplay(item) : openItem(item.Id, item.Type))}
   data-hold={onremove ? '' : undefined}
   onokhold={onremove ? () => onremove(item) : undefined}
