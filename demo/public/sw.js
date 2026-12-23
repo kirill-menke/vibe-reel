@@ -2,7 +2,7 @@
  * because the browser loads it by itself — artwork in <img> and the video in
  * <video> — mapped onto the static files next to it.
  *
- *   <base>jf/Items/<id>/Images/<Primary|Backdrop|Thumb>[/<n>]?…  → img/<id>-<Type>.webp
+ *   <base>jf/Items/<id>/Images/<Primary|Backdrop|Thumb|Logo>[/<n>]?…  → img/<id>-<Type>.webp
  *   <base>jf/Videos/<id>/stream[.<ext>]?mediaSourceId=<trailer>    → media/<trailer>.mp4
  *
  * Any size the app asks for gets the one stored. A Range request goes through
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (u.origin !== self.location.origin || !u.pathname.startsWith(JF)) return;
   const p = u.pathname.slice(JF.length - 1);
-  let m = /^\/Items\/([0-9a-f]{32})\/Images\/(Primary|Backdrop|Thumb)(?:\/\d+)?$/i.exec(p);
+  let m = /^\/Items\/([0-9a-f]{32})\/Images\/(Primary|Backdrop|Thumb|Logo)(?:\/\d+)?$/i.exec(p);
   if (m) {
     e.respondWith(fetch(BASE + 'img/' + m[1].toLowerCase() + '-' + m[2] + '.webp'));
     return;

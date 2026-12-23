@@ -85,7 +85,7 @@ const gid = (...p) => createHash('md5').update(p.join(':')).digest('hex');
 const DROP = new Set([
   'Path', 'UserData', 'PlayAccess', 'CanDelete', 'CanDownload', 'LocalTrailerCount', 'SpecialFeatureCount',
   'DisplayPreferencesId', 'Trickplay', 'Chapters', 'LockedFields', 'LockData', 'EnableMediaSourceDisplay',
-  'ChannelId', 'ChildCount', 'RecursiveItemCount', 'ParentLogoItemId', 'ParentLogoImageTag', 'ParentArtItemId',
+  'ChannelId', 'ChildCount', 'RecursiveItemCount', 'ParentArtItemId',
   'ParentArtImageTag', 'ImageTags', 'BackdropImageTags', 'ImageBlurHashes', 'ExtraIds', 'DateLastSaved',
   'DateLastRefreshed', 'Etag', 'LocationType', 'MediaStreams', 'PartCount', 'MediaSourceCount', 'HasSubtitles',
   // nothing in the apps reads these
@@ -98,7 +98,8 @@ const DROP = new Set([
 const SIZE = {
   Primary: { Movie: 'maxWidth=500', Series: 'maxWidth=500', Season: 'maxWidth=500', Episode: 'maxWidth=800', BoxSet: 'maxWidth=500' },
   Backdrop: 'maxWidth=1280',
-  Thumb: 'maxWidth=800'
+  Thumb: 'maxWidth=800',
+  Logo: 'maxWidth=800'
 };
 
 /* A stream title can be anything the file's author typed, release-group tags included
@@ -140,10 +141,10 @@ function cleanSource(ms, it) {
   return o;
 }
 
-/* the images an item keeps: those we download (Primary, Backdrop 0, Thumb) */
+/* the images an item keeps: those we download (Primary, Backdrop 0, Thumb, Logo) */
 function imageFields(it, raw) {
   const tags = {};
-  for (const t of ['Primary', 'Thumb']) if (raw.ImageTags?.[t]) tags[t] = raw.ImageTags[t];
+  for (const t of ['Primary', 'Thumb', 'Logo']) if (raw.ImageTags?.[t]) tags[t] = raw.ImageTags[t];
   const backdrops = raw.BackdropImageTags?.length ? [raw.BackdropImageTags[0]] : [];
   const hashes = {};
   for (const t of ['Primary', 'Thumb', 'Backdrop']) {
@@ -273,13 +274,14 @@ const people = (await pool([...personIds], 8, async (id) => {
 });
 for (const p of people) byId.set(p.Id, p);
 
-/* Images: Primary, Backdrop 0 and Thumb of every item, the Primary of every person */
+/* Images: Primary, Backdrop 0, Thumb and Logo of every item, the Primary of every person */
 const jobs = [];
 for (const it of items) {
   const prim = SIZE.Primary[it.Type] || 'maxWidth=500';
   if (it.ImageTags.Primary) jobs.push([it, 'Primary', `/Items/${it.Id}/Images/Primary?${prim}&quality=82&format=Webp`]);
   if (it.BackdropImageTags[0]) jobs.push([it, 'Backdrop', `/Items/${it.Id}/Images/Backdrop/0?${SIZE.Backdrop}&quality=78&format=Webp`]);
   if (it.ImageTags.Thumb) jobs.push([it, 'Thumb', `/Items/${it.Id}/Images/Thumb?${SIZE.Thumb}&quality=80&format=Webp`]);
+  if (it.ImageTags.Logo) jobs.push([it, 'Logo', `/Items/${it.Id}/Images/Logo?${SIZE.Logo}&quality=90&format=Webp`]);
 }
 for (const p of people) if (p.ImageTags.Primary) jobs.push([p, 'Primary', `/Items/${p.Id}/Images/Primary?maxHeight=280&quality=76&format=Webp`]);
 const missing = [];

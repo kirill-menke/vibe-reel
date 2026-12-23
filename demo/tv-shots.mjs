@@ -11,9 +11,9 @@
  * player's OSD shows its real resolution, HDR and audio, and its chapters
  * (fetched for the PLAY title, read-only, like the still). The video is one
  * frame of that file at PLAY_AT, tone-mapped to SDR and held for the whole
- * runtime, so the OSD reads the film's own timeline. The artwork only the TV
- * asks for (title logos, full-size backdrops) comes from the real server too,
- * once. Nothing there changes: GET requests only. */
+ * runtime, so the OSD reads the film's own timeline. Backdrops at the TV's
+ * full size come from the real server too, once. Nothing there changes: GET
+ * requests only. */
 import { readFileSync, existsSync, mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -48,7 +48,7 @@ const movie = (name) => {
 const detail = movie(DETAIL);
 const play = movie(PLAY);
 
-/* ---- the real server, read-only: logos, backdrops, the still and the chapters of PLAY ---- */
+/* ---- the real server, read-only: backdrops, the still and the chapters of PLAY ---- */
 function env() {
   const out = {};
   for (const l of readFileSync(path.join(repo, '.env.local'), 'utf8').split('\n')) {
@@ -60,24 +60,15 @@ function env() {
 const E = env();
 const creds = JSON.parse(readFileSync(path.join(repo, 'phone/.devcreds.json'), 'utf8'));
 const auth = `MediaBrowser Client="VibeReel Demo Snapshot", Device="snapshot", DeviceId="${creds.deviceId || 'reel-chrome-dev'}", Version="1.0", Token="${creds.token}"`;
-const jfGet = async (p) => {
-  const r = await fetch(E.VITE_JELLYFIN_URL + p, { headers: { Authorization: auth } });
-  if (!r.ok) throw new Error(`GET ${p} → ${r.status}`);
-  return r;
-};
+const jfGet = (p) => fetch(E.VITE_JELLYFIN_URL + p, { headers: { Authorization: auth } });
 
-const real = (await (await jfGet(`/Users/${creds.userId}/Items?Recursive=true&IncludeItemTypes=Movie,Series&EnableImageTypes=Logo`)).json()).Items;
-const logos = new Map(real.filter((i) => i.ImageTags?.Logo).map((i) => [i.Id, i.ImageTags.Logo]));
-for (const it of lib.items) {
-  if (logos.has(it.Id)) it.ImageTags.Logo = logos.get(it.Id);
-  else if (logos.has(it.SeriesId)) Object.assign(it, { ParentLogoItemId: it.SeriesId, ParentLogoImageTag: logos.get(it.SeriesId) });
-}
-const TV_ART = { Logo: 'maxWidth=800&quality=90&format=Webp', Backdrop: 'maxWidth=1920&quality=90&format=Webp' };
-/* an image of the TV's own, fetched on first use; else the snapshot's */
+/* the snapshot's image; a backdrop at the TV's size, fetched on first use (a
+ * title Jellyfin doesn't have any more keeps the snapshot's) */
 async function artwork(id, type) {
   const own = path.join(WORK, 'img', `${id}-${type}.webp`);
-  if (TV_ART[type] && !existsSync(own) && real.some((i) => i.Id === id)) {
-    writeFileSync(own, Buffer.from(await (await jfGet(`/Items/${id}/Images/${type}?${TV_ART[type]}`)).arrayBuffer()));
+  if (type === 'Backdrop' && !existsSync(own)) {
+    const r = await jfGet(`/Items/${id}/Images/Backdrop?maxWidth=1920&quality=90&format=Webp`);
+    if (r.ok) writeFileSync(own, Buffer.from(await r.arrayBuffer()));
   }
   return [own, path.join(DATA, 'img', `${id}-${type}.webp`)].find((f) => existsSync(f));
 }

@@ -45,7 +45,7 @@ cd ../kirill.es && node scripts/bleed-shots.mjs                                 
 
 It builds the TV app, signs it in to the fakes, walks to each screen with the remote's keys at
 1920×1080 and writes 1280×720 WebPs (the PNGs stay in `$DEMO_DATA/tv-shots`). Needs
-`google-chrome`, `ffmpeg`, ImageMagick, `.env.local` and `phone/.devcreds.json`: title logos,
+`google-chrome`, `ffmpeg`, ImageMagick, `.env.local` and `phone/.devcreds.json`: full-size
 backdrops, the still and its chapters come from Jellyfin (GET only).
 
 | Shot | What |
