@@ -284,8 +284,6 @@ button { font: inherit; color: inherit; background: none; border: none; text-ali
 .lvmenu .opt.mydanger, .lvmenu .opt.mydanger svg { color: var(--err); }
 .lvmenu .opt.mydanger.focus:focus, .lvmenu .opt.mydanger.focus:focus svg { color: #fff; }
 
-/* Under the bar: what the grid is showing right now ("3 movies · Drama · Unwatched"). */
-.libhead { margin: -22px 0 44px; font-size: 22px; color: var(--t3); font-variant-numeric: tabular-nums; }
 /* a re-sort in flight: the old grid stays, dimmed, until the new order lands */
 .grid.dim, .libempty.dim { opacity: .4; transition: opacity .15s ease; }
 .gridmore { display: flex; justify-content: center; padding: 48px 0 16px; }
@@ -665,8 +663,8 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .chart .chhead { margin: 0 0 40px; }
 .chart .chk { font-size: 18px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .chart .cht { margin-top: 6px; font-size: 48px; font-weight: 700; }
-.chart .libhead { margin: 0 0 24px; font-size: 26px; font-weight: 700; color: var(--t1); }
-.chart .libhead.after { margin-top: 56px; }
+/* a genre's Movies / Shows switch, season pills in look */
+.chart .chkinds { display: flex; gap: 16px; margin-top: 26px; }
 
 /* the dimming overlay on a tile while its add is in flight */
 .mlover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -772,7 +770,7 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 /* refresh60.js: the 1 s clip that puts the TV back to 60 Hz after a 50/48 Hz
    video. It must be on screen to count, so it plays under all page content. */
 video.rate60 { position: fixed; left: 0; top: 0; width: 128px; height: 72px; z-index: -1; pointer-events: none; }
-/* Search's charts lay out at most 12 rows of a list, a genre's 16 (Browse.svelte), so
+/* Search's charts lay out at most 12 rows (Browse.svelte), so
    content-visibility buys nothing there, while its per-element visibility
    tracking ran on every frame of a scroll glide. Constant `visible` (so the leak
    above, which needs a *switch*, doesn't apply). A/B on the TV, Top 250, 40

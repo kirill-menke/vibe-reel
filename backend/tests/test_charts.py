@@ -295,6 +295,7 @@ async def test_genre_query_vote_floors_and_order(api, imdb, sonarr, radarr):
     movie(imdb, radarr, 4, rating=9.5, genres=("Drama",))  # other genre
     s_ok = show(imdb, sonarr, 1, rating=9.0, votes=50_000, genres=("Sci-Fi",), kind="tvMiniSeries")
     show(imdb, sonarr, 2, rating=9.8, votes=49_999, genres=("Sci-Fi",))
+    show(imdb, sonarr, 3, rating=5.9, votes=90_000, genres=("Sci-Fi",))  # enough votes, but no top list's title
     body = await get_chart(api, "genre-Sci-Fi")
     assert body["title"] == "Sci-Fi"
     secs = {s["type"]: s for s in body["sections"]}
@@ -304,14 +305,14 @@ async def test_genre_query_vote_floors_and_order(api, imdb, sonarr, radarr):
     assert m_low not in {r["imdb_id"] for r in secs["movie"]["results"]}
     sent = sorted((v for v, _ in imdb.requests), key=lambda v: v["types"][0])
     assert sent == [
-        {"types": ["movie"], "genre": "Sci-Fi", "votes": 25_000, "n": charts_mod.TOP_N},
-        {"types": ["tvSeries", "tvMiniSeries"], "genre": "Sci-Fi", "votes": 50_000, "n": charts_mod.TOP_N},
+        {"types": ["movie"], "genre": "Sci-Fi", "votes": 25_000, "rating": 6.0, "n": 100},
+        {"types": ["tvSeries", "tvMiniSeries"], "genre": "Sci-Fi", "votes": 50_000, "rating": 6.0, "n": 100},
     ]
 
 
 async def test_genre_takes_top_n(api, imdb, radarr, sonarr):
     for n in range(1, charts_mod.TOP_N + 6):
-        movie(imdb, radarr, n, rating=9.0 - n / 100, genres=("War",))
+        movie(imdb, radarr, n, rating=9.5 - n / 100, genres=("War",))
     body = await get_chart(api, "genre-War")
     res = body["sections"][0]["results"]
     assert len(res) == charts_mod.TOP_N

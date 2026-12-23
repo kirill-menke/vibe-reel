@@ -26,7 +26,9 @@ row of the browse page it belongs to (`group`: "top", "canon", "more",
     (`advancedTitleSearch` sorted by rating), with a vote floor so a title
     rated 9.6 by 800 people doesn't lead the list. Movies use IMDb's own 25k
     floor for its genre charts; shows need a higher one — at 25k the lists
-    fill up with fan-voted anime and web series (measured Sep 2026).
+    fill up with fan-voted anime and web series (measured Sep 2026). Some
+    genres have fewer than TOP_N titles above it, so their lists would end on
+    the worst of them (1.2 "Queen Cleopatra"): MIN_RATING keeps those out.
 
 A category's list is cached for LIST_TTL (a failed refresh serves the old
 one). Its titles are resolved through Sonarr/Radarr (`imdb:` lookup) like
@@ -51,7 +53,8 @@ from .trending import IMDB_GRAPHQL, dedupe
 
 log = logging.getLogger("reel_api")
 
-TOP_N = 50  # per kind: a genre is its 50 best-rated movies + its 50 best-rated shows (20 until 2026-12-21)
+TOP_N = 100  # per kind: a genre is its 100 best-rated movies + its 100 best-rated shows
+MIN_RATING = 6.0  # of a genre list's titles
 LIST_TTL = 24 * 3600
 RESOLVE_TTL = 7 * 24 * 3600
 LIBRARY_TTL = 60
@@ -95,13 +98,13 @@ query Chart($chart: ChartTitleType!) {
 """ % _FIELDS
 
 _GENRE_QUERY = """
-query Genre($types: [String!]!, $genre: String!, $votes: Int!, $n: Int!) {
+query Genre($types: [String!]!, $genre: String!, $votes: Int!, $rating: Float!, $n: Int!) {
   advancedTitleSearch(
     first: $n
     constraints: {
       titleTypeConstraint: { anyTitleTypeIds: $types }
       genreConstraint: { allGenreIds: [$genre] }
-      userRatingsConstraint: { ratingsCountRange: { min: $votes } }
+      userRatingsConstraint: { aggregateRatingRange: { min: $rating }, ratingsCountRange: { min: $votes } }
     }
     sort: { sortBy: USER_RATING, sortOrder: DESC }
   ) {
@@ -282,6 +285,7 @@ class Charts:
             "types": _TITLE_TYPES[kind],
             "genre": cat["genre"],
             "votes": _MIN_VOTES[kind],
+            "rating": MIN_RATING,
             "n": TOP_N,
         })
         edges = data["advancedTitleSearch"]["edges"]

@@ -403,11 +403,12 @@
   /* "Movies · 10 in library" / "Sight and Sound · 3 in library" / "Top 100 · 2
    * in library": a Top 250's title already names who ranks it, so its line
    * says the kinds; a critics' or IMDb list says who publishes it; the genre
-   * group's label already says "Best rated", so a genre card says how big it is */
+   * group's label already says "Best rated", so a genre card says how deep it
+   * goes: 100 movies and 100 shows (`count` is the two together) */
   /** @param {Reel.ChartCategory} c */
   function catSub(c) {
     const st = chartStats[c.key];
-    const head = c.group === 'top' ? kindsWord(c.types) : c.group === 'genre' ? (c.count ? 'Top ' + c.count : 'Best rated') : c.source;
+    const head = c.group === 'top' ? kindsWord(c.types) : c.group === 'genre' ? 'Top 100' : c.source;
     return st ? head + ' · ' + st.inLib + ' in library' : head;
   }
 

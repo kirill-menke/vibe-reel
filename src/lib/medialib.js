@@ -169,7 +169,7 @@ function uniqResults(list) {
  * Letterboxd, Sight and Sound, AFI, Oscars), `group` its browse row — 'top'
  * (`top-movie` / `top-tv`, IMDb's Top 250s, and `letterboxd-top`), 'canon'
  * (`sight-and-sound`, `afi-100`, `oscars-best-picture`), 'more' (`imdb-english`,
- * `imdb-indian`, `imdb-lowest`) and 'genre' (`genre-<Genre>`, the 20
+ * `imdb-indian`, `imdb-lowest`) and 'genre' (`genre-<Genre>`, the 100
  * best-rated movies and shows of a genre); `posters` are a few IMDb thumbnail
  * URLs for the category card. An older reel-api sends no source/group (IMDb's
  * top-* and genre-* only): the screens fill them in (chartMeta). */
