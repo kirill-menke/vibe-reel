@@ -451,6 +451,9 @@ is not wired on the web): a click of any length stays a click.
   Resume/Play and Details are its controls;
   the other titles are the rails below. `pagesa11y.js` drops the shared markup's
   `aria-roledescription="carousel"`: the hero is a plain "Featured" region.
+- The heading is the title's logo where Jellyfin has one, here and on the title pages (the phone's
+  `TitleArt.svelte`; the `h1` keeps the name). Its size grows with the window: `--logo-side/-w/-h` in
+  `styles/home.css` and `styles/pages.css`.
 - The hero's title is not repeated below it: Home.svelte's `rail` (shared with the phone) is
   `resume` without the item of the hero's `cw` or `next` slide, so that title has no cell,
   and the rail is not there at all when it was the only one. The tile's menu

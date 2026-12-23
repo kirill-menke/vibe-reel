@@ -119,7 +119,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
   .detail__hero { height: min(var(--backdrop-h), 66dvh); }
   .detail__body { max-width: calc(560px + var(--gutter) * 2); }
-  .detail__title { font-size: calc(32 * var(--tu)); }
+  .detail__title { font-size: calc(32 * var(--tu)); --logo-side: 96px; --logo-h: 60px; --logo-line: calc(32 * 1.02 * var(--tu)); }
 }
 
 /* No artwork at all: a short tonal band instead of 440 pt of empty gradient

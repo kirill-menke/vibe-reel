@@ -1,0 +1,106 @@
+/* Phone: a title's logo stands in for its name where Jellyfin has one
+ * (phone/src/components/TitleArt.svelte) — on Home's hero and the title pages.
+ * The name stays in the heading, and nothing under the heading moves, whenever
+ * the logo comes and whether it comes at all. Search's genre cards show their
+ * own picture (phone/src/lib/genreart.js), the other lists the posters. */
+import { test, assert } from '../lib/runner.mjs';
+import { movie, setPosition } from '../lib/world.mjs';
+import { bootPhone, openTab, tapIn, topHas } from '../lib/phone.mjs';
+
+const withLogo = (it) => ((it.ImageTags = { ...it.ImageTags, Logo: 'logo-' + it.Id.slice(0, 6) }), it);
+const LOGO = /\/Images\/Logo$/;
+
+/* the shown page's heading and where what follows it stands */
+const heading = (page) => page.eval(() => {
+  const route = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+  const h = [...route.querySelectorAll('h1')].find((e) => !e.closest('[inert]'));
+  const img = h.querySelector('img');
+  const box = img?.parentElement.getBoundingClientRect();
+  const top = (sel) => Math.round((route.querySelector(sel)?.getBoundingClientRect().top ?? NaN) * 10) / 10;
+  return {
+    text: h.textContent,
+    logo: img?.complete && img.naturalWidth ? { w: Math.round(box.width), h: Math.round(box.height), left: Math.round(box.left) } : null,
+    nameShown: [...h.querySelectorAll('span')].at(-1).getBoundingClientRect().width > 20 && getComputedStyle([...h.querySelectorAll('span')].at(-1)).visibility === 'visible',
+    meta: top('.detail__head .meta'),
+    play: top('.detail__body > .btn--primary')
+  };
+});
+
+async function open(page, name) {
+  await tapIn(page, '.lib__grid .tile[role="button"]', new RegExp('^' + name));
+  await topHas(page, '.detail__body > .btn--primary');
+}
+async function back(page) {
+  await tapIn(page, '.iconbtn', /^Back/);
+  await topHas(page, '.lib__grid');
+}
+
+test('phone title logo: a movie page shows it in place of the name; a slow or missing one leaves the name, and Play stays where it is throughout', { app: 'phone', timeout: 60000, allowErrors: [/status of 404 .*\/Images\/Logo/] }, async (t) => {
+  const { page, srv } = t;
+  const [plain, slow, none] = [0, 1, 2].map((i) => movie(srv.world, i));
+  withLogo(slow);
+  withLogo(none);
+  await bootPhone(t);
+  await openTab(page, 'Movies');
+
+  await open(page, plain.Name);
+  const p = await heading(page);
+  assert.deepEqual([p.text, p.logo, p.nameShown], [plain.Name, null, true]);
+  assert.equal(srv.requests({ origin: 'jf', path: LOGO }).length, 0, 'no logo, none asked for');
+  await back(page);
+
+  const late = srv.fault({ origin: 'jf', path: LOGO }, { delay: 3000 });
+  await open(page, slow.Name);
+  await page.waitFor(() => { const s = [...document.querySelectorAll('.route')].at(-1).querySelector('h1 > .titleart__text'); return s && getComputedStyle(s).visibility === 'visible'; }, { what: 'the name while the logo is on its way' });
+  const before = await heading(page);
+  assert.deepEqual([before.text, before.logo, before.nameShown], [slow.Name, null, true]);
+  await page.waitFor(() => [...document.querySelectorAll('.route')].at(-1).querySelector('h1 img')?.naturalWidth, { what: 'the logo', timeout: 8000 });
+  const after = await heading(page);
+  assert.deepEqual([after.text, after.nameShown], [slow.Name, false], 'the logo stands in for the name, which stays in the heading');
+  assert(after.logo.w > 30 && after.logo.h > 30 && after.logo.h <= 84, 'the logo is shown inside its box: ' + JSON.stringify(after.logo));
+  assert.deepEqual([after.meta, after.play], [before.meta, before.play], 'nothing under the heading moved');
+  assert.deepEqual([after.meta, after.play], [p.meta, p.play], 'and it stands where a page without a logo has it');
+  late.remove();
+  await back(page);
+
+  srv.fault({ origin: 'jf', path: LOGO }, { status: 404 });
+  await open(page, none.Name);
+  await page.waitFor(() => { const s = [...document.querySelectorAll('.route')].at(-1).querySelector('h1 > .titleart__text'); return s && getComputedStyle(s).visibility === 'visible'; }, { what: 'the name' });
+  const n = await heading(page);
+  assert.deepEqual([n.text, n.logo, n.nameShown, n.meta], [none.Name, null, true, p.meta]);
+});
+
+test('phone title logo: Home’s hero wears the logo of the title it resumes, an episode its show’s', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const w = srv.world;
+  const show = w.list('Series')[0];
+  const ep = w.list('Episode').find((e) => e.SeriesId === show.Id);
+  withLogo(show);
+  for (const e of w.list('Episode')) if (e.SeriesId === show.Id) Object.assign(e, { ParentLogoItemId: show.Id, ParentLogoImageTag: show.ImageTags.Logo });
+  setPosition(w, 'alice', ep, 600, { agoMs: 1000 });
+  await bootPhone(t);
+  await page.waitFor(() => document.querySelector('.homehero h1 img')?.naturalWidth, { what: 'the hero’s logo', timeout: 10000 });
+  const h = await heading(page);
+  assert.deepEqual([h.text, h.nameShown], [show.Name, false]);
+  assert.deepEqual([...new Set(srv.requests({ origin: 'jf', path: LOGO }).map((r) => r.path))], [`/Items/${show.Id}/Images/Logo`]);
+});
+
+test('phone search: a genre’s card shows its picture, the other lists fan out their posters; a genre opens on a tap', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page } = t;
+  await bootPhone(t);
+  await openTab(page, 'Search');
+  await topHas(page, '.catcard');
+  const cards = await page.waitFor(async () => {
+    const all = [...document.querySelectorAll('.catcard')].filter((e) => e.checkVisibility()).map((e) => ({ title: e.querySelector('.catcard__title').textContent, img: e.querySelector('.catcard__art > img'), fan: e.querySelectorAll('.catcard__fan .catcard__poster').length }));
+    if (!all.some((c) => c.img)) return null;
+    for (const c of all) if (c.img) { c.img.loading = 'eager'; await c.img.decode(); }
+    return all.map((c) => ({ title: c.title, picture: c.img?.naturalWidth || 0, fan: c.fan }));
+  }, { what: 'the cards', timeout: 10000 });
+  const drama = cards.find((c) => c.title === 'Drama');
+  assert(drama.picture >= 400 && drama.fan === 0, 'Drama: ' + JSON.stringify(drama));
+  const top = cards.find((c) => /Top 250|Top \d+/.test(c.title));
+  assert(top.picture === 0 && top.fan > 0, top.title + ': ' + JSON.stringify(top));
+  await tapIn(page, '.catcard', /^Drama/);
+  await topHas(page, '.chart__grid .tile');
+  assert.equal((await page.eval(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('h1')?.textContent)), 'Drama');
+});

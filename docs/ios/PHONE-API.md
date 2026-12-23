@@ -127,6 +127,12 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   sub}), onclick, onlongpress(detail), disabled (no tap, `aria-disabled`, faded to 0.4; the long
   press still works), label, class, children`. No play glyph and no library-status
   badge/caption: the quick-add "+" (`onadd`) is the only mark of an addable title (round 3).
+- **TitleArt** `item, text, class` — a page's `<h1>` (Home's hero, movie and show pages): the title's
+  logo from Jellyfin (`src/lib/logo.js`, an episode's is its show's), else `text` in the serif; `item`
+  null draws the name. The name stays in the heading under a logo (VoiceOver, the back label). CSS
+  sizes it: `--logo-side`, `--logo-w`, `--logo-h` where the heading's class is styled. On a title page
+  the logo grows upward from the name's one line (`--logo-line`), so nothing under it moves, whenever
+  it lands or if it never does.
 - **Rail** `title, sub, head snippet, label, bind:track, children` — no "See all" (round 3). A
   track resting at its start stays there when its tiles change (a tile added before the first).
 - **Grid** `class, style, bind:el, children`.

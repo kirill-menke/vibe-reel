@@ -26,6 +26,7 @@
   import { seedAdds } from '$lib/lookup.svelte.js';
   import { R, push } from '../lib/router.svelte.js';
   import { DUR, SPRING, EASE, reducedMotion } from '../lib/safe.js';
+  import { genreArt } from '../lib/genreart.js';
   import { libIndex, fold, ARTICLE, resultTile, kindWord, openResult, chartStats, chartMeta, chartTitle, kindsWord } from './Chart.svelte';
   import { tilePlay } from '../../../web/src/lib/tileplay.js';
 
@@ -580,12 +581,17 @@
 </main>
 
 {#snippet card(/** @type {Reel.ChartCategory} */ c)}
-  <button type="button" class="catcard" onclick={() => openCat(c)}>
-    <div class="catcard__fan" aria-hidden="true">
-      {#each (c.posters || []).slice(0, 3) as p, i (i)}
-        <div class="catcard__poster"><Art src={p} /></div>
-      {/each}
-    </div>
+  {@const art = genreArt(c.key)}
+  <button type="button" class="catcard {art ? 'catcard--art' : ''}" onclick={() => openCat(c)}>
+    {#if art}
+      <span class="catcard__art"><img src={art} alt="" loading="lazy" decoding="async" /></span>
+    {:else}
+      <div class="catcard__fan" aria-hidden="true">
+        {#each (c.posters || []).slice(0, 3) as p, i (i)}
+          <div class="catcard__poster"><Art src={p} /></div>
+        {/each}
+      </div>
+    {/if}
     <p class="catcard__title">{chartTitle(c)}</p>
     <p class="catcard__sub">{catSub(c)}</p>
   </button>

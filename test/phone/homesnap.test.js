@@ -89,7 +89,7 @@ describe('saveHome(): debounced, trimmed, keyed by user', () => {
   it('trimmed to what tiles and the hero read: no MediaSources, Overview, People…; UserData and blur hashes cut down', async () => {
     const clock = useClock();
     await load();
-    const ep = episode({ Id: 'e1', SeriesId: 's1', SeriesName: 'Silo', IndexNumber: 3, ParentIndexNumber: 2, SeriesPrimaryImageTag: 'sp', ParentBackdropItemId: 's1', ParentBackdropImageTags: ['pb'], ParentThumbItemId: 's1', ParentThumbImageTag: 'pt', Overview: 'x', MediaSources: [{}] });
+    const ep = episode({ Id: 'e1', SeriesId: 's1', SeriesName: 'Silo', IndexNumber: 3, ParentIndexNumber: 2, SeriesPrimaryImageTag: 'sp', ParentBackdropItemId: 's1', ParentBackdropImageTags: ['pb'], ParentThumbItemId: 's1', ParentThumbImageTag: 'pt', ParentLogoItemId: 's1', ParentLogoImageTag: 'pl', Overview: 'x', MediaSources: [{}] });
     seedLive([
       [RESUME, { Items: [fat({ Id: 'cw1' }), ep], TotalRecordCount: 2 }],
       [LATEST_S, [series({ Id: 'sr1', ProviderIds: { Tvdb: '1' } })]]
@@ -110,7 +110,7 @@ describe('saveHome(): debounced, trimmed, keyed by user', () => {
     expect(e).toEqual({
       Id: 'e1', Name: 'Episode e1', Type: 'Episode', SeriesId: 's1', SeriesName: 'Silo', IndexNumber: 3, ParentIndexNumber: 2,
       RunTimeTicks: ep.RunTimeTicks, ImageTags: { Primary: 'tag-e1' }, BackdropImageTags: [],
-      ParentBackdropItemId: 's1', ParentBackdropImageTags: ['pb'], ParentThumbItemId: 's1', ParentThumbImageTag: 'pt',
+      ParentBackdropItemId: 's1', ParentBackdropImageTags: ['pb'], ParentThumbItemId: 's1', ParentThumbImageTag: 'pt', ParentLogoItemId: 's1', ParentLogoImageTag: 'pl',
       SeriesPrimaryImageTag: 'sp', UserData: { PlaybackPositionTicks: 0, Played: false } // SeasonId, PlayCount, IsFavorite: dropped
     });
     expect(s.entries[1][1].data).toEqual([{ Id: 'sr1', Name: 'Series sr1', Type: 'Series', RunTimeTicks: expect.any(Number), Genres: [], ProviderIds: { Tvdb: '1' }, ImageTags: { Primary: 'tag-sr1' }, BackdropImageTags: [], UserData: { PlaybackPositionTicks: 0, Played: false } }]);

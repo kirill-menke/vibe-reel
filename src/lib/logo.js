@@ -1,9 +1,10 @@
-/* Title logos ("clear art") for the TV's heroes and the player: Jellyfin has one for every title
+/* Title logos ("clear art") for the heroes and the TV's player: Jellyfin has one for every title
  * TMDB or fanart.tv has drawn. They arrive as they were uploaded — some with a margin, some dark on
  * transparent, from 1:1 badges to 12:1 lines — so each is measured once, on a canvas, and shown
  * trimmed, at the same visual weight as the others and bright enough to read on a dark scrim.
  *
- * TV only (phone and web draw the title as text), hence not in api.js. */
+ * The box is the TV's; phone and web take a logo's shape from it and size it in CSS
+ * (phone/src/components/TitleArt.svelte). */
 import { qs } from './api.js';
 import { cfg } from './config.js';
 

@@ -15,6 +15,10 @@
    spilling past the page edge or clipping mid-word without an ellipsis (A-05) */
 .wapp :is(.detail__title, .episode__title, .person__name, .mylib .row__title) { overflow-wrap: anywhere; }
 
+/* The title's logo in the place of its name, which it may stand wider than */
+.wapp .detail__title { --logo-side: clamp(130px, 11.4vw, 250px); --logo-w: clamp(250px, 30vw, 600px); --logo-h: clamp(80px, 8.2vw, 172px); --logo-line: calc(clamp(44px, 3.2vw, 68px) * 1.02); }
+.wapp .detail__title.titleart--logo { max-width: none; }
+
 /* The season bar's glass on the bar itself (not a z-index −1 ::before), and
    nearly opaque: episode text under the pinned bar must not read through even
    where backdrop-filter doesn't render (Firefox's WebRender on some GPUs).
@@ -122,6 +126,8 @@
   .wapp .detail__hero:not(.detail__hero--empty) + .detail__body {
     margin-top: calc(-1 * clamp(0px, min(var(--backdrop-h), 66dvh) - var(--wnav-h) - var(--s-2), var(--s-16) * 2.6));
   }
+  /* …and a logo no higher than the line it stands for */
+  .wapp .detail__title { --logo-side: 96px; --logo-h: var(--logo-line); }
 }
 
 /* A narrow window: the live download state keeps to the column (S1-5). Its

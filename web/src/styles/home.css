@@ -9,6 +9,8 @@
    2 × gutter of width (632 px at 2560: a two-line title). */
 .hero__body { max-width: min(760px, 52vw); }
 .hero__meta { max-width: 640px; }
+/* the title's logo grows with the window, as the serif does */
+.wapp .hero__title { --logo-side: clamp(140px, 12.4vw, 270px); --logo-w: clamp(260px, 32vw, 640px); --logo-h: clamp(88px, 9vw, 190px); }
 .hero__scrim {
   background:
     linear-gradient(90deg, rgba(10, 10, 12, 0.78) 0%, rgba(10, 10, 12, 0.35) 38%, rgba(10, 10, 12, 0) 62%),

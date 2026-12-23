@@ -242,7 +242,7 @@ phone/
     components/         shared primitives (foundation owns): Icon, Art, Tile, Rail, Grid,
                         TabBar, TopBar, NavBar, Sheet, ContextMenu, Toast, StateMessage,
                         LoadError, Skeleton, Button, ProgressBar, ProgressRing, Badge,
-                        TechBadges, Switch, Segmented, List/Row, OfflineBanner,
+                        TechBadges, TitleArt, Switch, Segmented, List/Row, OfflineBanner,
                         Avatar, Art (+ PagePlaceholder, scaffolding only)
     screens/            Login (foundation), Home (B), Library, Search, Chart (C),
                         MovieDetail, SeriesDetail, LookupDetail, PendingDetail, Person (D)
@@ -261,7 +261,8 @@ Dev: `npx vite --config phone/vite.config.js --port <yours>` (see ports below).
   query matches the device exactly (else white), and reads them at add-to-Home-Screen time: **add a
   table row for every new iPhone screen size**. `index.html` also inlines
   `html,body{background:#0a0a0c}` so the first frame is dark before any stylesheet. The splash
-  images are hashed into the SW version but not precached.
+  images are hashed into the SW version but not precached. Nor are Search's genre pictures
+  (`src/genres/`, `lib/genreart.js`): the worker keeps each one once Search has shown it.
 - **`sw.js` stamping**: the `sw-precache` plugin stamps the sw.js of the build's *resolved*
   `outDir` (`--outDir /tmp/x` stamps `/tmp/x/sw.js`, never `phone/dist`).
 - **Updates never reload under the user** (`lib/swupdate.js`): `reg.update()` on every return to the

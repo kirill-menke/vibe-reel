@@ -40,7 +40,7 @@ const KEEP = [
   'Id', 'Name', 'Type', 'SeriesId', 'SeriesName', 'IndexNumber', 'ParentIndexNumber', 'RunTimeTicks',
   'ProductionYear', 'PremiereDate', 'Genres', 'ProviderIds', 'ImageTags', 'BackdropImageTags',
   'ParentBackdropItemId', 'ParentBackdropImageTags', 'ParentThumbItemId', 'ParentThumbImageTag',
-  'SeriesPrimaryImageTag'
+  'ParentLogoItemId', 'ParentLogoImageTag', 'SeriesPrimaryImageTag'
 ];
 /** @type {Array<keyof Jf.UserItemData>} */
 const UD = ['PlaybackPositionTicks', 'PlayedPercentage', 'Played', 'UnplayedItemCount', 'LastPlayedDate'];

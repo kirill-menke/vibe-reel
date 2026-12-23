@@ -1,6 +1,6 @@
 <script>
   /* A movie's (or a single episode's) page — the phone layout of the TV's
-   * MovieDetail: backdrop, serif title, meta line, genres, resume row, gold
+   * MovieDetail: backdrop, title (its logo, else the serif), meta line, genres, resume row, gold
    * Play/Resume, ActionBar (Trailer · Watched · From start), overview, tech
    * badges (+ the slow-link hint off P.link), Cast & Crew, the franchise
    * (CollectionRail), More Like This and the details list. The item comes
@@ -11,6 +11,7 @@
   import Icon from '../components/Icon.svelte';
   import Rail from '../components/Rail.svelte';
   import Tile from '../components/Tile.svelte';
+  import TitleArt from '../components/TitleArt.svelte';
   import ProgressBar from '../components/ProgressBar.svelte';
   import TechBadges from '../components/TechBadges.svelte';
   import DetailHero from '../components/detail/DetailHero.svelte';
@@ -208,7 +209,8 @@
       {#if isEp && item.SeriesName}
         <button type="button" class="detail__series" onclick={() => openItem(item.SeriesId, 'Series')}>{item.SeriesName}<Icon name="chevron-right" size="xs" /></button>
       {/if}
-      <h1 class="detail__title {item.Name.length > 38 ? 'detail__title--long' : ''}">{item.Name}</h1>
+      <!-- an episode's logo is its show's, and the heading is the episode's name -->
+      <TitleArt class="detail__title {item.Name.length > 38 ? 'detail__title--long' : ''}" item={isEp ? null : item} text={item.Name} />
       <MetaLine parts={[epLine || yearOf(item), runtimeOf(item.RunTimeTicks), __WEB__ && !canResume && ends]} rating={item.CommunityRating} cert={item.OfficialRating} />
       {#if genres}<p class="detail__genres">{genres}</p>{/if}
     </div>

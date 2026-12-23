@@ -39,6 +39,7 @@
   import { flip } from 'svelte/animate';
   import { slide } from 'svelte/transition';
   import TopBar from '../components/TopBar.svelte';
+  import TitleArt from '../components/TitleArt.svelte';
   import Tile from '../components/Tile.svelte';
   import Rail from '../components/Rail.svelte';
   import Button from '../components/Button.svelte';
@@ -80,7 +81,7 @@
 
   /* ------------------------------------------------------------ data ---- */
   const uid = cfg.userId;
-  const IMG = 'Primary,Backdrop,Thumb';
+  const IMG = 'Primary,Backdrop,Thumb,Logo'; // Logo: the hero's title
   // what a Recently Added tile and a "new" hero slide show; no Overview: nothing here prints one
   const LATEST_FIELDS = 'Genres,ProductionYear,PremiereDate,ProviderIds,RunTimeTicks';
   const U = /** @type {Record<VR.HomeRailKey, string>} */ ({
@@ -175,7 +176,7 @@
     JSON.stringify([
       it.Id, it.Type, it.Name, it.SeriesName, it.SeriesId, it.IndexNumber, it.ParentIndexNumber, it.RunTimeTicks,
       it.ProductionYear, it.PremiereDate, it.Genres?.[0], it.ImageTags, it.BackdropImageTags?.[0],
-      it.ParentBackdropImageTags?.[0], it.ParentThumbImageTag, it.SeriesPrimaryImageTag, it.ProviderIds,
+      it.ParentBackdropImageTags?.[0], it.ParentThumbImageTag, it.ParentLogoImageTag, it.SeriesPrimaryImageTag, it.ProviderIds,
       !!it.ImageBlurHashes, !!it.MediaSources, ud(it.UserData)
     ]);
   /** @type {WeakMap<Jf.BaseItemDto, string>} */
@@ -1062,7 +1063,8 @@
             use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d, true), disabled: s.kind === 'new' }}
           >
             <p class="hero__eyebrow">{s.kind === 'cw' ? 'Continue watching' : s.kind === 'next' ? 'Next episode' : 'New in your library'}</p>
-            <h1 class="hero__title">{titleOf(it)}</h1>
+            <!-- a logo is held as the backdrops are: for the slides a swipe can reach next -->
+            <TitleArt class="hero__title" item={near.has(it.Id) ? it : null} text={titleOf(it) || ''} />
             <p class="hero__meta">{isEp(it) ? it.Name : genreLine(it) || ' '}</p>
             {#if s.kind === 'cw'}
               <div class="hero__progress">

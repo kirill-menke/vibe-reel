@@ -40,7 +40,7 @@
   content: ''; position: absolute; inset: 0; border-radius: inherit;
   background: var(--gold); opacity: var(--k);
 }
-.homehero .hero__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.homehero .hero__title:not(.titleart--logo) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .homehero .hero__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Legibility over any backdrop (a sunlit desert still, a white poster):
@@ -65,6 +65,7 @@
 .homehero .hero__title,
 .homehero .hero__meta,
 .homehero .hero__progress { text-shadow: 0 1px 14px color-mix(in srgb, var(--bg) 70%, transparent); }
+.homehero .titleart__box { filter: drop-shadow(0 1px 14px color-mix(in srgb, var(--bg) 70%, transparent)); }
 /* A hold on the text of the title to resume (its menu, as from the ⋯ beside
    Details): the text dims toward the lift, as a held tile's artwork does.
    Opacity of the children: lib/carousel.js owns the block's own. */
@@ -124,6 +125,7 @@
     bottom: calc(var(--tabbar-bottom) + var(--tabbar-h) + var(--s-4));
     gap: var(--s-2);
   }
-  .homehero .hero__title { -webkit-line-clamp: 1; font-size: 36px; }
+  .homehero .hero__title:not(.titleart--logo) { -webkit-line-clamp: 1; font-size: 36px; }
+  .homehero .hero__title { --logo-side: 92px; --logo-h: 56px; }
   .homehero .hero__dots { justify-content: flex-start; }
 }

@@ -29,6 +29,7 @@
   import ContextMenu from '../components/ContextMenu.svelte';
   import Icon from '../components/Icon.svelte';
   import Badge from '../components/Badge.svelte';
+  import TitleArt from '../components/TitleArt.svelte';
   import DetailHero from '../components/detail/DetailHero.svelte';
   import MetaLine from '../components/detail/MetaLine.svelte';
   import ActionBar from '../components/detail/ActionBar.svelte';
@@ -683,7 +684,7 @@
            the first paint: the date comes with a later answer and must not push
            the title and Play down. A show with episodes left never shows it -->
       {#if series.Status === 'Continuing' && seriesWatched}<p class="detail__eyebrow detail__eyebrow--held">{#if airsNext}<Badge icon="clock" text={airsNext} />{/if}</p>{/if}
-      <h1 class="detail__title {series.Name.length > 38 ? 'detail__title--long' : ''}">{series.Name}</h1>
+      <TitleArt class="detail__title {series.Name.length > 38 ? 'detail__title--long' : ''}" item={series} text={series.Name} />
       <MetaLine
         parts={[yr, nSeasons ? nSeasons + (nSeasons === 1 ? ' season' : ' seasons') : '']}
         rating={series.CommunityRating}

@@ -449,6 +449,32 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .hero__actions { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-1); }
 .hero__dots { margin-top: var(--s-2); }
 
+/* Title logos (TitleArt.svelte), Home's hero and the title pages. --r is a
+   logo's width over its height and --k its square root, so every shape covers
+   the same area, a square of --logo-side, inside --logo-w × --logo-h. The
+   place says how large. */
+.titleart__box {
+  display: block; position: relative; overflow: hidden; aspect-ratio: var(--r);
+  width: min(100%, var(--logo-w), var(--logo-side) * var(--k), var(--logo-h) * var(--r));
+}
+.titleart__box > img { position: absolute; max-width: none; }
+/* the air the serif's line box leaves over the line under it */
+.titleart { --logo-air: var(--s-2); }
+.titleart--logo { padding-bottom: var(--logo-air); }
+.titleart__box--late { animation: vr-fade-in var(--dur-fast) var(--ease-out); }
+.titleart--logo > .titleart__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.titleart--wait > .titleart__text { visibility: hidden; }
+.hero__title { --logo-side: calc(128 * var(--tu)); --logo-w: 290px; --logo-h: calc(100 * var(--tu)); }
+.hero__title.titleart--wait { min-height: calc(var(--logo-h) * 0.6); }
+/* A title page: a logo grows up over the artwork from where the name's one
+   line stands, so whatever answers (a logo of any height, or none after all),
+   nothing under the heading moves. A show's "Airs …" goes under its logo. */
+.detail__title { --logo-side: calc(116 * var(--tu)); --logo-w: 270px; --logo-h: calc(84 * var(--tu)); --logo-line: calc(36 * 1.02 * var(--tu)); }
+.detail__title.titleart--art {
+  order: -1; display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: calc(var(--logo-h) + var(--logo-air)); margin-top: calc(var(--logo-line) - var(--logo-h) - var(--logo-air));
+}
+
 /* -------------------------------------------------------- 8. Rails & tiles */
 .rail { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--section-gap); }
 .rail__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 0 var(--gutter); min-height: 28px; }
@@ -728,6 +754,15 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .catcard__title { position: relative; font: 600 calc(15 * var(--tu))/1.2 var(--font-ui); letter-spacing: -0.01em; }
 .catcard__sub { position: relative; font: var(--t-caption); color: var(--text-faint); }
 .catcard--wide { grid-column: 1 / -1; }
+/* a genre: its picture, whose subject stands at the right, clear of the name */
+.catcard--art { height: auto; aspect-ratio: 16 / 10; }
+.catcard__art, .catcard__art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.catcard__art { border-radius: inherit; overflow: hidden; }
+.catcard__art::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(0deg, rgba(10, 10, 12, 0.72), rgba(10, 10, 12, 0) 62%); box-shadow: inset 0 0 0 1px var(--line);
+}
+.catcard--art .catcard__sub { color: var(--text-dim); }
 
 /* Ranked grid tile: rank sits under the art's top-left corner */
 .tile__rank { position: absolute; top: 6px; left: 6px; z-index: var(--z-media-ui); }
