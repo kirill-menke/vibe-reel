@@ -42,6 +42,10 @@ function scopeRoot() {
     if (menu && !menu.hidden) return menu;                       // panel open → only its rows
     return document.getElementById('video-layer') || document;
   }
+  // A tile's hold-OK menu (TileMenu.svelte) is modal too; it is mounted next to
+  // the screen, not inside it.
+  const tm = document.getElementById('tile-menu');
+  if (tm) return tm;
   // Browse screens: scope to the mounted screen, so the scan never walks the
   // session-long overlays (video layer, Search). An open library-bar dropdown
   // is modal: only its rows until OK or Back.

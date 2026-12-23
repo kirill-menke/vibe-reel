@@ -4,15 +4,18 @@
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
   import Icon from '../components/Icon.svelte';
+  import CastRail from '../components/CastRail.svelte';
+  import Rail from '../components/Rail.svelte';
   import { pickTrailer, trailerIds, findShowTrailer, openTrailer as playInApp } from '../lib/trailer.js';
   import { cfg } from '../lib/config.js';
-  import { episodesPaths, startSeason, api, qs, imgUrl, errText, seasonsPath, prefetch, itemPath } from '../lib/api.js';
+  import { episodesPaths, startSeason, api, qs, imgUrl, errText, seasonsPath, prefetch, itemPath, GRID_FIELDS } from '../lib/api.js';
+  import { endsLine, watchClock } from '../lib/clock.svelte.js';
   import { fmtDate, fmtRuntime, fmtTime, ticksToSec, timeLeft, yearOf } from '../lib/format.js';
   import { heroBadges } from '../lib/tracks.js';
   import { P, playEpisode, playItem } from '../lib/player.svelte.js';
-  import { S } from '../lib/nav.svelte.js';
+  import { S, takeDetailFocus } from '../lib/nav.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { focusKey, focusEl, byKey, scrollElTo } from '../lib/focus.js';
+  import { focusKey, focusKeyInstant, focusEl, byKey, scrollElTo } from '../lib/focus.js';
   import { pendingGroups, matchGroup, STATUS_LABEL, dlBar, dlTail } from '../lib/activity.svelte.js';
   import { canStream, playPending } from '../lib/pendingplay.js';
   import { mlMetadata } from '../lib/medialib.js';
@@ -123,6 +126,9 @@
   const nextResume = $derived(ticksToSec(nextUd.PlaybackPositionTicks));
   const nextCanResume = $derived(nextResume > 30 && !nextUd.Played);
   const nextPct = $derived(nextUd.PlayedPercentage ? Math.min(100, nextUd.PlayedPercentage) : 0);
+  /* when the button's episode ends: "35m left · ends 22:41" under the row */
+  const nextEnds = $derived(nextEp ? endsLine(nextEp) : '');
+  onMount(watchClock);
   /* Tech badges (1080p, DD+, …) describe the files, so they read off an episode
      and only fall back to the series while the episode list is still loading. */
   const badges = $derived(heroBadges((eps[0] && badgeEp?.Id === eps[0].Id ? badgeEp : null) || series, series));
@@ -149,6 +155,34 @@
     (series.People || []).find((p) => p.Type === 'Director' || /creator/i.test(p.Role || '')) || null
   );
   const overview = $derived((series.Overview || '') + (created ? ' Created by ' + created.Name + '.' : ''));
+
+  /* More Like This: other shows of the library. Asked once the episodes are in,
+   * so it never competes with them; a failure leaves the rail out. */
+  let similar = $state.raw(/** @type {Jf.BaseItemDto[]} */ ([]));
+  /** @type {Promise<void> | null} */
+  let similarP = null;
+  function loadSimilar() {
+    return (similarP ??= /** @type {Promise<Jf.QueryResult>} */ (
+      api('/Items/' + series.Id + '/Similar' + qs({ userId: cfg.userId, Limit: 12, Fields: GRID_FIELDS }))
+    ).then(
+      (r) => {
+        similar = r.Items || [];
+      },
+      () => {}
+    ));
+  }
+
+  /* Back from an actor or a similar show lands on the tile it was opened from
+   * (as on MovieDetail), once what sits above it has its height. */
+  let back = takeDetailFocus();
+  /** @returns {Promise<boolean>} true when focus is there */
+  async function restoreBack() {
+    const k = back;
+    back = null;
+    if (!k) return false;
+    if (k.startsWith('tile-')) await loadSimilar();
+    return !dead && focusKeyInstant(k);
+  }
 
   /* `stay` = the user picked this season with OK, so focus must not leave the
      pill they pressed. Only the initial load (mount) is allowed to jump to the
@@ -199,6 +233,7 @@
       badgeEp = r.first;
       eps = r.items;
       loading = false;
+      if (await restoreBack()) return;
       if (retry && !mayRefocus()) return;
       await focusKey(!stay && nextEp ? 'play' : 'season-' + idx);
     } catch (e) {
@@ -334,6 +369,16 @@
   function pillDown(e) {
     if (e.keyCode !== 40 || S.screen !== 'detail' || S.search) return;
     const a = /** @type {HTMLElement | null} */ (document.activeElement);
+    /* ▼ off the last episode enters the rail below at its start: the row is as
+     * wide as the screen, so geometry would pick a tile from the middle. */
+    if (a?.classList.contains('eprow') && !a.nextElementSibling) {
+      const first = document.querySelector('.screen .page > .rail .focus');
+      if (!first) return;
+      e.preventDefault();
+      e.stopPropagation();
+      focusEl(first);
+      return;
+    }
     /* ▼ from Play / Start over / Trailer enters the pills on the season being shown, not
      * on whichever pill happens to sit under the (wide) button. */
     if (a && ['play', 'restart', 'trailer'].includes(/** @type {string} */ (a.dataset?.focus))) {
@@ -514,7 +559,9 @@
   onMount(() => {
     P.series = series;
     P.detailItem = series;
-    loadSeasons();
+    loadSeasons().then(() => {
+      if (!dead) loadSimilar();
+    });
   });
 </script>
 
@@ -565,6 +612,7 @@
             >
           {/if}
         </div>
+        {#if nextEnds}<div class="endsline" class:underbar={nextCanResume && nextPct}>{nextEnds}</div>{/if}
       </div>
     </div>
 
@@ -699,5 +747,10 @@
       </div>
       {/if}
     </div>
+
+    {#if !loading}
+      <CastRail people={series.People} />
+      {#if similar.length}<Rail title="More Like This" items={similar} />{/if}
+    {/if}
   </div>
 </div>

@@ -22,7 +22,7 @@ const domKeys = (page, css) => page.eval((css) => [...document.querySelectorAll(
 async function bootHome(t) {
   await bootTv(t);
   await waitFocus(t.page, 'tab-home');
-  await t.page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 4, { what: 'Home rails', timeout: 10000 });
+  await t.page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 5, { what: 'Home rails', timeout: 10000 });
 }
 
 /* ▲ on the tab row raises Search with focus on its bar */

@@ -5,6 +5,7 @@
  * The active scope mirrors focus.js focusables() using only the DOM:
  *   Search overlay up (not in the player)  → #search
  *   player (video layer shown)             → #play-error | #chapter-menu | #player-menu | #video-layer
+ *   a tile's hold-OK menu (TileMenu)       → #tile-menu (modal)
  *   an open .lvmenu in the screen          → that menu (modal)
  *   otherwise                              → the mounted .screen
  *
@@ -39,9 +40,10 @@ export function inPageScope() {
     kind = '#search';
   } else {
     const scr = document.querySelector('.screen');
-    const menu = scr && scr.querySelector('.lvmenu');
+    const tm = document.getElementById('tile-menu');
+    const menu = tm || (scr && scr.querySelector('.lvmenu'));
     root = menu || scr || document.body;
-    kind = menu ? '.lvmenu' : scr ? '.screen' : 'document';
+    kind = tm ? '#tile-menu' : menu ? '.lvmenu' : scr ? '.screen' : 'document';
   }
   const all = [...root.querySelectorAll(FOC)].filter((e) => !e.disabled && e.checkVisibility());
   return { root, kind, all };

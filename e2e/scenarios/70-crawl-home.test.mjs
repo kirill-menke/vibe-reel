@@ -12,10 +12,10 @@ async function railKeys(page) {
 async function bootHome(t) {
   await bootTv(t);
   await waitFocus(t.page, 'tab-home');
-  await t.page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 4 && document.querySelector('[data-focus="hero-resume"]'), { what: 'Home rails + hero', timeout: 10000 });
+  await t.page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 5 && document.querySelector('[data-focus="hero-resume"]'), { what: 'Home rails + hero', timeout: 10000 });
 }
 
-test('crawl: Home — tabs, bell, avatar, hero and every rail tile, invariants after each press', { fast: false, timeout: 120000 }, async (t) => {
+test('crawl: Home — tabs, bell, avatar, hero and every rail tile, invariants after each press', { fast: false, timeout: 170000 }, async (t) => {
   const { page, srv } = t;
   // longer Trending rails than the seed's 5/6, so the rails scroll sideways
   // (ensureVisible on .strip) and Home has > 25 focusables
@@ -27,7 +27,7 @@ test('crawl: Home — tabs, bell, avatar, hero and every rail tile, invariants a
   const tiles = await railKeys(page);
   const inScope = (await scopeKeys(page)).keys;
   const r = await crawl(page, {
-    name: 'home', dupOk: ['tile-'], maxStates: 90, timeLimit: 90000,
+    name: 'home', dupOk: ['tile-'], maxStates: 90, timeLimit: 140000,
     restore: async () => {
       await page.reload();
       await page.waitFor(() => !document.getElementById('splash'), { timeout: 12000, what: 'splash gone' });
@@ -41,9 +41,9 @@ test('crawl: Home — tabs, bell, avatar, hero and every rail tile, invariants a
   t.log('leaves: ' + r.leaves.map((l) => `${l.from} ${l.key} → ${l.to}`).join(' ; '));
   if (r.varying.length) t.log('edges that landed differently: ' + r.varying.slice(0, 10).join(' ; '));
   assert.deepEqual(r.problems, [], 'Home crawl problems');
-  assert(r.ms <= 95000, 'crawl within its time budget: ' + r.ms);
+  assert(r.ms <= 145000, 'crawl within its time budget: ' + r.ms);
   assert(r.keys.length >= 25, `>= 25 distinct keys visited, got ${r.keys.length}`);
-  for (const k of ['tab-home', 'tab-movies', 'tab-shows', 'nav-news', 'nav-account', 'hero-resume']) assert(r.keys.includes(k), 'visited ' + k + ': ' + r.keys.join(' '));
+  for (const k of ['tab-home', 'tab-movies', 'tab-shows', 'nav-search', 'nav-news', 'nav-account', 'hero-resume']) assert(r.keys.includes(k), 'visited ' + k + ': ' + r.keys.join(' '));
   const missing = [...new Set(tiles)].filter((k) => !r.keys.includes(k));
   assert.deepEqual(missing, [], 'every rail tile visited');
   assert.deepEqual([...new Set(inScope)].filter((k) => !r.keys.includes(k)), [], 'every focusable in Home\'s scope visited');

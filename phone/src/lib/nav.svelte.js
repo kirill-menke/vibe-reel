@@ -80,6 +80,9 @@ export function returnHome() {
   openHome();
 }
 
+/* The TV's Back out of a video started from a grid tile's menu; the phone never calls it. */
+export function returnLibrary() {}
+
 /** @param {string} type the library tab, 'movies' | 'shows' */
 export function openLibrary(type) {
   leaveLogin();

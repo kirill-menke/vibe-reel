@@ -160,6 +160,18 @@ button { font: inherit; color: inherit; background: none; border: none; text-ali
 .lvmenu .opt.sel { color: #fff; font-weight: 700; }
 .lvmenu .opt.focus:focus { outline: none; color: #fff; background: rgba(var(--accent-rgb), .14); box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), .75); }
 
+/* ---------- a tile's hold-OK menu (TileMenu.svelte) ----------
+   An .lvmenu fixed beside the poster (left/top set there), over the screen. Its
+   scrim takes the pointer, unlike .menuscrim: a click beside the menu closes it
+   instead of starting the title under the cursor. */
+.tmscrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.5); animation: menuscrim .16s ease-out; }
+#tile-menu { position: fixed; z-index: 61; width: 470px; min-width: 0; }
+#tile-menu .tmhead { flex: none; padding: 12px 18px 14px; }
+#tile-menu .tmt { font-size: 25px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tile-menu .tms { margin-top: 4px; font-size: 20px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tile-menu .tmrow { justify-content: flex-start; }
+#tile-menu .tmrow.armed { color: var(--accent); font-weight: 700; }
+
 /* ---------- tab-row bell + avatar (TopNav.svelte) ----------
    The right end of every tab row: one more glass capsule holding the new-seasons
    bell and the account avatar, pinned to the 64px gutter like the tabs are on the
@@ -326,7 +338,7 @@ button { font: inherit; color: inherit; background: none; border: none; text-ali
 .hero.movie .scrim-b, .hero.series .scrim-b { background: linear-gradient(0deg, #0b0b0d 4%, rgba(11,11,13,0) 40%); }
 
 .hero .info { position: absolute; left: 64px; z-index: 3; display: flex; flex-direction: column; }
-.hero.home .info { bottom: 120px; width: 760px; gap: 22px; }
+.hero.home .info { bottom: 84px; width: 760px; gap: 22px; }
 /* Wider + tighter than the home hero (the tech grid used to live in the movie
    column; it is in .body under the buttons now, compact), and the wide
    series column keeps a long "Next up · S1:E1 “…”" label on one line.
@@ -414,8 +426,16 @@ button { font: inherit; color: inherit; background: none; border: none; text-ali
 .hero.home.compact .metarow { font-size: 23px; gap: 14px; }
 .hero.home.compact .overview { font-size: 23px; -webkit-line-clamp: 2; }
 .hero.home.compact .techbadges, .hero.home.compact .hero-cta { display: none; }
-/* compact hero over Continue Watching / Next Up: how to play / remove a tile */
+/* compact hero over a Jellyfin rail: when the title ends, what OK and hold OK do */
 .hero.home .railhint { font-size: 20px; color: var(--t3); }
+.hero.home .railhint .rhends { color: var(--t1); font-variant-numeric: tabular-nums; }
+/* "1h 54m left · ends 22:41" under the buttons (Home's hero, a show's Next up):
+   the runtime's answer to "does it fit tonight?" */
+.endsline { font-size: 23px; line-height: 28px; color: var(--t1); font-variant-numeric: tabular-nums; }
+.endsline::first-letter, .hero.home .railhint::first-letter { text-transform: uppercase; }
+/* under .btn .rbar, which hangs 20px below the button into the column's 18px gap */
+.endsline.underbar { margin-top: 16px; }
+.metarow .ends { font-variant-numeric: tabular-nums; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; gap: 14px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
@@ -475,9 +495,10 @@ button { font: inherit; color: inherit; background: none; border: none; text-ali
 .tile .cap { display: flex; flex-direction: column; gap: 3px; }
 .tile .cap .t { font-size: 22px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile .cap .s { font-size: 19px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* .menued: the tile whose hold-OK menu has the focus (tilemenu.svelte.js) */
 .tile.focus:focus { outline: none; }
-.tile.focus:focus .poster { outline: var(--fring); box-shadow: var(--fshadow); }
-.tile.focus:focus { transform: scale(var(--fscale)); transform-origin: center bottom; z-index: 3; transition: transform .15s ease-out; }
+.tile.focus:focus .poster, .tile.menued .poster { outline: var(--fring); box-shadow: var(--fshadow); }
+.tile.focus:focus, .tile.menued { transform: scale(var(--fscale)); transform-origin: center bottom; z-index: 3; transition: transform .15s ease-out; }
 
 /* --- browse: tile badges + wide rail tiles ---
    Top-right of a library poster: the unwatched-episode count of a series, or

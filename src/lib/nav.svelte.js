@@ -157,6 +157,14 @@ export function openLibrary(type) {
   S.epoch++;
 }
 
+/* Back out of a video started from a grid tile's menu (tilemenu.svelte.js):
+ * the same grid again, on that tile — not a detail page the user never saw. */
+/** @param {string} focus  data-focus key of the tile */
+export function returnLibrary(focus) {
+  openLibrary(S.tab);
+  restoreFocus = focus;   // after openLibrary(), which clears any stale restore
+}
+
 /** @param {string} id  Jellyfin item id @param {string | null} [type]  its Type ('Movie', 'Series', …) */
 export function openItem(id, type) {
   // The key is derivable from the id (Tile.svelte's data-focus), so remembering

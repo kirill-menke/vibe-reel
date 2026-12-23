@@ -745,11 +745,12 @@ declare namespace VR {
     meta: Reel.Metadata | null;
   }
 
-  /** Home.svelte `sel`: the rail tile the hero shows — `{ jf }` a Jellyfin item, or `{ lk, meta }` a
-   * Trending result plus its Sonarr/Radarr metadata (filled in once lookupBackdrop() answered). */
+  /** Home.svelte `sel`: the rail tile the hero shows — `{ jf }` a Jellyfin item (`browse`: from
+   * Recently Added, whose OK opens the page), or `{ lk, meta }` a Trending result plus its
+   * Sonarr/Radarr metadata (filled in once lookupBackdrop() answered). */
   type HomePick =
-    | { jf: Jf.BaseItemDto; lk?: undefined; meta?: Reel.Metadata | null }
-    | { jf?: undefined; lk: Reel.TrendingItem; meta?: Reel.Metadata | null };
+    | { jf: Jf.BaseItemDto; browse?: boolean; lk?: undefined; meta?: Reel.Metadata | null }
+    | { jf?: undefined; browse?: undefined; lk: Reel.TrendingItem; meta?: Reel.Metadata | null };
 
   /** Home.svelte's module-level `lastPick`: restored before the first paint on a Back onto `key`. */
   interface HomeLastPick {
@@ -758,10 +759,53 @@ declare namespace VR {
     selBg: string | null;
   }
 
-  /** Home.svelte paint(): the two Jellyfin rail answers (UserItems/Resume, Shows/NextUp). */
+  /** Home.svelte paint(): the Jellyfin rail answers (UserItems/Resume, Shows/NextUp, and
+   * Items/Latest, which is a bare list; [] when it failed). */
   interface HomeRails {
     resume: Jf.QueryResult<Jf.BaseItemDto>;
     nextup: Jf.QueryResult<Jf.BaseItemDto>;
+    latest: Jf.BaseItemDto[];
+  }
+
+  /** clock.svelte.js `clock`: ms since the epoch, moved on while a screen shows an end time. */
+  interface ClockState {
+    now: number;
+  }
+
+  /** Hold OK on a library tile (Tile.svelte `onhold`): the item and its tile element. */
+  type TileHold = (item: Jf.BaseItemDto, el: Element) => unknown;
+
+  /** One row of a tile's hold-OK menu; `confirm` asks for a second OK. */
+  interface TileMenuRow {
+    id: string;
+    icon: string;
+    label: string;
+    confirm?: boolean;
+    run: () => unknown;
+  }
+
+  /** tilemenu.svelte.js `TM.open`: the tile it belongs to (`key`, its data-focus; `at`, its poster's
+   * box), and whether a Trailer row may still join (`more`). */
+  interface TileMenu {
+    key: string;
+    title: string;
+    sub: string;
+    rows: TileMenuRow[];
+    /** The confirm row waiting for its second OK. */
+    armed: string | null;
+    more: boolean;
+    at: { left: number; right: number; top: number };
+  }
+  interface TileMenuState {
+    open: TileMenu | null;
+  }
+
+  /** openTileMenu(): `kind` the Home rail whose OK plays (none: a tile whose OK opens the page);
+   * `onwatched` repaints instead of updating the tile in place; `onremove` adds the Remove row. */
+  interface TileMenuOptions {
+    kind?: 'cw' | 'nextup';
+    onwatched?: () => unknown;
+    onremove?: () => void;
   }
 
   /** A ContextMenu row (phone): a disabled caption, an action, or a separator — cancel.svelte.js

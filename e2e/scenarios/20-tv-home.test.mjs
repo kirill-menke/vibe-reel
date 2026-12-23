@@ -18,18 +18,18 @@ test('tv home: rails reflect play state and trending; D-pad keeps focus invarian
   const w = srv.world;
   await bootTv(t);
   await waitFocus(page, 'tab-home');
-  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 4, { what: 'four rails', timeout: 10000 });
+  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 5, { what: 'five rails', timeout: 10000 });
 
   const R = await rails(page);
-  assert.deepEqual(R.map((r) => r.title), ['Continue Watching', 'Next Up', 'Trending · Shows', 'Trending · Movies'], 'rail order');
+  assert.deepEqual(R.map((r) => r.title), ['Continue Watching', 'Next Up', 'Recently Added', 'Trending · Shows', 'Trending · Movies'], 'rail order');
   const movies = w.list('Movie');
   const ep = (s, n, e) => epOf(w, s, n, e);
   // Continue Watching: most recently played first (seed: NL S1E3 1 h ago, movie[2] 2 h, movie[5] 26 h)
   assert.deepEqual(R[0].keys, [ep('Northern Line', 1, 3).Id, movies[2].Id, movies[5].Id].map((id) => 'tile-' + id), 'Continue Watching');
   // Next Up: the episode after the last watched, resumable ones excluded (NL is in Continue Watching)
   assert.deepEqual(R[1].keys, [ep('Paper Kingdom', 2, 1).Id, ep('Electric Orchard', 1, 5).Id].map((id) => 'tile-' + id), 'Next Up');
-  assert.equal(R[2].keys.length, w.ml.trending.tv.length, 'Trending · Shows count');
-  assert.equal(R[3].keys.length, w.ml.trending.movie.length, 'Trending · Movies count');
+  assert.equal(R[3].keys.length, w.ml.trending.tv.length, 'Trending · Shows count');
+  assert.equal(R[4].keys.length, w.ml.trending.movie.length, 'Trending · Movies count');
 
   // the hero shows the head of Continue Watching with a Resume button
   const hero = await page.eval(() => ({ title: document.querySelector('.hero.home .title')?.textContent, btn: document.querySelector('[data-focus="hero-resume"]')?.textContent }));
@@ -72,9 +72,9 @@ test('tv home: a fresh account (seed preset empty) has no Continue Watching / Ne
   const w = srv.world;
   await bootTv(t);
   await waitFocus(page, 'tab-home');
-  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 2, { what: 'trending rails', timeout: 10000 });
+  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 3, { what: 'the three rails', timeout: 10000 });
   let R = await rails(page);
-  assert.deepEqual(R.map((r) => r.title), ['Trending · Shows', 'Trending · Movies'], 'only the trending rails');
+  assert.deepEqual(R.map((r) => r.title), ['Recently Added', 'Trending · Shows', 'Trending · Movies'], 'only the rails that need no play state');
   assert(srv.requests({ origin: 'jf', path: '/UserItems/Resume' }).length >= 1, 'Continue Watching was asked for (and empty)');
   assert((await focused(page)) !== '<body>', 'focus not on body');
   for (const k of ['Down', 'Down', 'Right', 'Up', 'Up']) {

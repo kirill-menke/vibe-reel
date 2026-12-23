@@ -80,7 +80,7 @@ async function dropdown(t, r, pill, rowPrefix) {
 test('crawl: Movies grid — tiles, library bar pills, sort + genre dropdowns are modal, Back closes onto the pill', { fast: false, timeout: 150000 }, async (t) => {
   const { page } = t;
   await openLibrary(t, 'movies');
-  const r = await crawl(page, { name: 'movies grid', settle: 150, maxStates: 40, timeLimit: 70000, prefer: notTile, log: t.log });
+  const r = await crawl(page, { name: 'movies grid', settle: 150, maxStates: 41, timeLimit: 70000, prefer: notTile, log: t.log });
   report(t, r);
   assert.deepEqual(r.problems, [], 'Movies grid crawl problems');
   assert(r.states.length >= 30, `>= 30 states, got ${r.states.length}`);

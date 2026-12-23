@@ -3,6 +3,7 @@
   import Keys from './components/Keys.svelte';
   import Splash from './components/Splash.svelte';
   import Toast from './components/Toast.svelte';
+  import TileMenu from './components/TileMenu.svelte';
   import VideoLayer from './components/VideoLayer.svelte';
   import Search from './components/Search.svelte';
   import Login from './screens/Login.svelte';
@@ -120,6 +121,7 @@
 <!-- Long-lived overlays: these stay mounted for the whole session and are
      toggled with [hidden], as the static siblings in index.html used to be.
      (Music — <audio>, Now Playing, the mini bar — moved out to VibeSpin.) -->
+<TileMenu />
 <Search />
 <VideoLayer />
 

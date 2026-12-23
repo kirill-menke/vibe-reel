@@ -343,10 +343,11 @@ export function episodesPaths(seriesId, seasonId) {
   ];
 }
 
-/* Phone only (the TV's SeriesDetail doesn't ask NextUp; tree-shaken from
- * app.js): the episode SeriesDetail's Resume/Play starts. A builder for the
- * same reason as seasonsPath — Detail warms it next to the seasons, so the
- * button no longer waits for Items → SeriesDetail mounts → NextUp. */
+/* The episode a show goes on with: the phone's SeriesDetail Resume/Play, and
+ * "Play next episode" in the TV's tile menu (tilemenu.svelte.js; the TV's
+ * SeriesDetail doesn't ask NextUp). A builder for the same reason as
+ * seasonsPath — the phone's Detail warms it next to the seasons, so the button
+ * no longer waits for Items → SeriesDetail mounts → NextUp. */
 /** @param {string} seriesId @returns {string} */
 export function nextUpPath(seriesId) {
   return (

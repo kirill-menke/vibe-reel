@@ -4,13 +4,15 @@
   import TechGrid from '../components/TechGrid.svelte';
   import Tile from '../components/Tile.svelte';
   import Icon from '../components/Icon.svelte';
+  import CastRail from '../components/CastRail.svelte';
   import CollectionRail from '../components/CollectionRail.svelte';
   import { pickTrailer, trailerIds, openTrailer as playInApp } from '../lib/trailer.js';
   import { cfg } from '../lib/config.js';
-  import { api, qs, errText, imgUrl, personImg, GRID_FIELDS } from '../lib/api.js';
+  import { api, qs, errText, imgUrl, GRID_FIELDS } from '../lib/api.js';
+  import { endsLine, watchClock } from '../lib/clock.svelte.js';
   import { fmtDate, fmtRuntime, fmtTime, ticksToSec, yearOf } from '../lib/format.js';
   import { pickSource, describeTracks, heroBadges } from '../lib/tracks.js';
-  import { openItem, openPerson, takeDetailFocus } from '../lib/nav.svelte.js';
+  import { openItem, takeDetailFocus } from '../lib/nav.svelte.js';
   import { P, playItem } from '../lib/player.svelte.js';
   import { focusEl, focusKey, focusKeyInstant, scrollElTo } from '../lib/focus.js';
   import { setPlayed } from '../lib/played.js';
@@ -36,6 +38,9 @@
   const resumeSec = $derived(ticksToSec(ud.PlaybackPositionTicks));
   const canResume = $derived(resumeSec > 30);
   const pct = $derived(ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0);
+  /* "1h 54m left · ends 22:41" beside the runtime: does it fit tonight? */
+  const ends = $derived(endsLine({ RunTimeTicks: item.RunTimeTicks, UserData: ud }));
+  onMount(watchClock);
   /* The file's headline badges (4K · Dolby Vision · DD+ Atmos) sit under the
      metarow like SeriesDetail's; the full per-track detail is in .body. */
   const badges = $derived(heroBadges(item));
@@ -63,10 +68,6 @@
   const collP = new Promise((r) => (collDone = r));
 
   const tagline = $derived((item.Taglines && item.Taglines[0]) || '');
-  const cast = $derived((item.People || []).filter((p) => p.Type === 'Actor').slice(0, 12));
-  /* An actor can be listed twice (two roles), so the key needs the position. */
-  /** @type {(p: Jf.BaseItemPerson, i: number) => string} */
-  const castKey = (p, i) => 'cast-' + p.Id + '-' + i;
   const seasonLabel = $derived(seasonCount ? seasonCount + (seasonCount === 1 ? ' season' : ' seasons') : 'Seasons');
 
   const credits = $derived.by(() => {
@@ -258,6 +259,7 @@
         <div class="metarow">
           <span>{yearOf(item)}</span>
           {#if fmtRuntime(item.RunTimeTicks)}<span class="dot">·</span><span>{fmtRuntime(item.RunTimeTicks)}</span>{/if}
+          {#if ends}<span class="dot">·</span><span class="ends">{ends}</span>{/if}
           {#if item.OfficialRating}<span class="dot">·</span><span class="fsk">{item.OfficialRating}</span>{/if}
           {#if item.CommunityRating}
             <span class="star">★ {item.CommunityRating.toFixed(1)}</span>
@@ -310,22 +312,7 @@
       {#if credits}<div class="credits">{credits}</div>{/if}
     </div>
 
-    {#if cast.length}
-      <div class="rail">
-        <h2>Cast</h2>
-        <div class="cast-strip">
-          {#each cast as p, i (p.Id + '-' + i)}
-            <button class="cast focus" data-focus={castKey(p, i)} onclick={() => openPerson(p.Id, p.Name)}>
-              <div class="head">
-                {#if personImg(p)}<img loading="lazy" src={personImg(p)} alt="" />{:else}photo{/if}
-              </div>
-              <div class="n">{p.Name}</div>
-              <div class="r">{p.Role || ''}</div>
-            </button>
-          {/each}
-        </div>
-      </div>
-    {/if}
+    <CastRail people={item.People} />
 
     {#if collId}
       <CollectionRail id={collId} self={item.ProviderIds?.Tmdb} owned onready={collDone} />

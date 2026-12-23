@@ -25,7 +25,7 @@ export async function homeReady(t) {
   const { page } = t;
   await bootTv(t);
   await waitFocus(page, 'tab-home');
-  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 4, { what: 'Home rails', timeout: 10000 });
+  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 5, { what: 'Home rails', timeout: 10000 });
 }
 
 /* poll a Node-side condition (world, request log) */

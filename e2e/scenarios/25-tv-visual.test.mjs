@@ -4,8 +4,8 @@
  * catch what the DOM assertions don't: a lost stylesheet rule, a collapsed
  * layout, a hero that never paints, tofu where an icon was.
  *
- * Volatile pixels are masked, not tolerated: the Quick Connect code (random)
- * and the server URL (the fake's port differs per worker). Everything else is
+ * Volatile pixels are masked, not tolerated: the Quick Connect code (random),
+ * the server URL (the fake's port differs per worker) and the end times. Everything else is
  * the fixed seed (seed.mjs) at a fixed focus.
  *
  * Re-baseline after an intended visual change:
@@ -55,7 +55,7 @@ test('tv visual: Home', { fast: false, timeout: 60000 }, async (t) => {
   await bootTv(t);
   await waitFocus(page, 'tab-home');
   await page.waitFor(() => document.querySelectorAll('.screen.home .strip .tile').length >= 10 && document.querySelector('.hero.home .backdrop img'), { what: 'Home rails + hero backdrop', timeout: 10000 });
-  await matchBaseline(t, 'tv-home');
+  await matchBaseline(t, 'tv-home', { mask: ['.endsline'] });
 });
 
 test('tv visual: Movies grid', { fast: false, timeout: 60000 }, async (t) => {
@@ -89,5 +89,5 @@ test('tv visual: MovieDetail', { fast: false, timeout: 60000 }, async (t) => {
   await page.key('OK', { settle: 300 });
   await waitFocus(page, 'play', 10000);
   await page.waitFor(() => document.querySelector('.screen .hero .backdrop img')?.complete, { what: 'detail backdrop', timeout: 10000 });
-  await matchBaseline(t, 'tv-movie-detail');
+  await matchBaseline(t, 'tv-movie-detail', { mask: ['.metarow .ends'] });
 });

@@ -14,12 +14,13 @@
     SEEK_BACK, SEEK_FWD
   } from '../lib/player.svelte.js';
   import { takeUndo } from '../lib/toast.svelte.js';
+  import { TM, closeTileMenu } from '../lib/tilemenu.svelte.js';
 
   /* webOS remote keycodes: 461 Back, 415 Play, 19 Pause, 413 Stop, 412 Rewind,
    * 417 FastForward, 13 OK, 37–40 arrows. */
   /* Generic hold for any element carrying `data-hold`: tap = its click, hold =
-   * an `okhold` DOM event on it (the watched toggle on episode rows and season
-   * pills). The element handles the event itself — Keys only times the press. */
+   * an `okhold` DOM event on it (a tile's menu, the watched toggle on episode rows
+   * and season pills). The element handles the event itself — Keys only times the press. */
   /** @type {{ down: boolean, fired: boolean, timer: ReturnType<typeof setTimeout> | null, el: HTMLElement | null }} */
   const hOk = { down: false, fired: false, timer: null, el: null };
 
@@ -190,15 +191,17 @@
     if (S.screen === 'player' && playerKey(k, e)) return;
 
     // Play while an undoable toast is up (Home's "Removed from …"): undo it.
-    if (k === 415 && S.screen !== 'player' && takeUndo()) {
+    if (k === 415 && S.screen !== 'player' && !TM.open && takeUndo()) {
       e.preventDefault();
       return;
     }
 
     if (k === 461 || k === 27) {
       e.preventDefault();
-      // An open library-bar dropdown closes first, back onto its pill.
-      if (LV.open) {
+      // A tile's menu closes first, back onto the tile; an open library-bar
+      // dropdown onto its pill.
+      if (TM.open) closeTileMenu();
+      else if (LV.open) {
         const pill = 'lv-' + LV.open;
         closeMenu();
         focusKey(pill);
@@ -253,6 +256,11 @@
             el.dispatchEvent(new CustomEvent('okhold'));
           }, 500);
         }
+        return;
+      }
+      // A held OK must not answer a menu row's "Press OK again" for itself.
+      if (TM.open && e.repeat) {
+        e.preventDefault();
         return;
       }
       if (el && (el.classList.contains('focus') || el.classList.contains('opt'))) {
@@ -335,7 +343,7 @@
     if (!fresh || e.deltaY >= 0 || S.search) return;
     // An open dropdown (bell, account/settings, sort/genre) scrolls on its own;
     // wheeling it back up must not raise Search over it with the page at 0.
-    if (LV.open || HM.open) return;
+    if (LV.open || HM.open || TM.open) return;
     if (!['home', 'library'].includes(S.screen)) return;
     const page = document.querySelector('.screen > .page');
     if (page && page.scrollTop <= 0 && page.querySelector('.tabs')) showSearch();

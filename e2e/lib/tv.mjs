@@ -6,12 +6,12 @@ export { checkFocusInvariants, scopeKeys } from './invariants.mjs';
 
 /* A signed-out cold boot: S.base starts as 'home', so Home mounts behind the
  * splash and fires its rails + the avatar before App.svelte's onMount opens
- * Login — /UserItems/Resume and /Shows/NextUp go out without a token (401)
+ * Login — /UserItems/Resume, /Shows/NextUp and /Items/Latest go out without a token (401)
  * and the avatar asks /UserImage?userId= (empty). Recorded as finding F-001 in
  * run/findings.md; tests that boot signed out spread this into their options
  * so the known noise doesn't mask anything else. Remove once fixed. */
 export const SIGNED_OUT_BOOT = {
-  allowErrors: [/status of 401 .*\/(UserItems\/Resume|Shows\/NextUp)\?/, /status of 404 .*\/UserImage\?userId=&/],
+  allowErrors: [/status of 401 .*\/(UserItems\/Resume|Shows\/NextUp|Items\/Latest)\?/, /status of 404 .*\/UserImage\?userId=&/],
   allowViolations: [/^GET \/UserImage: query userId="" is not a uuid$/]
 };
 

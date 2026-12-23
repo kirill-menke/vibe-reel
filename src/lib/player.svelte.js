@@ -12,7 +12,7 @@ import { createTrailerSource } from './trailerstream.js';
 import { startTracks, rememberAudio, rememberSub } from './trackprefs.js';
 import { toast } from './toast.svelte.js';
 import { SET } from './settings.svelte.js';
-import { S, openHome, openItem, openPending, openLookup, returnHome } from './nav.svelte.js';
+import { S, openHome, openItem, openPending, openLookup, returnHome, returnLibrary } from './nav.svelte.js';
 import { focusKey } from './focus.js';
 import { resetRefreshRate, cancelRefreshReset } from './refresh60.js';
 /* loadPgs() is made by the lazy-libpgs plugin in vite.config.js: the vendored
@@ -228,7 +228,9 @@ let stillWatching = $state(false);
 /** @type {string | null} */
 let homeReturn = null;  // focus key on Home to exit to, when playback started there (play())
 /** @type {string | null} */
-let homeReturnNext = null;  // playFromHome(): the tile the next play() came from
+let homeReturnNext = null;  // playFromHome() / playFromTile(): the tile the next play() came from
+/** @type {string | null} */
+let gridReturn = null;  // TV: the Movies / Shows tile to exit to, when playback started from its menu (play())
 
 /** @param {HTMLVideoElement | null} el */
 export function setVideoEl(el) {
@@ -280,6 +282,14 @@ export function playFromHome(item, key) {
   playItem(item, sec > 30 ? Math.floor(sec) : 0);
 }
 
+/* TV: Play / Start over in a tile's hold-OK menu (tilemenu.svelte.js), from
+ * `sec`: Back out of the player returns to the tile `key`, on Home or in the grid. */
+/** @param {Jf.BaseItemDto} item a fully-loaded item @param {string} key the tile's data-focus @param {number} sec */
+export function playFromTile(item, key, sec) {
+  homeReturnNext = key;
+  playItem(item, sec);
+}
+
 /* Resolves true once playback of the episode has been requested, false if the
  * item couldn't be loaded (already toasted) — playNext() needs to know.
  * `wanted` is re-checked once the item arrives; false drops the start. */
@@ -319,6 +329,7 @@ export function play(id, resumeSec) {
   // hero's primary button. Restarts
   // and Up Next roll-ons keep what the first start decided.
   if (!restart) homeReturn = S.base === 'home' ? homeReturnNext || 'hero-resume' : null;
+  if (!__PHONE__ && !restart) gridReturn = S.base === 'library' ? homeReturnNext : null;
   homeReturnNext = null;
   lastPlayId = id;
   lastPos = resumeSec || 0;
@@ -2313,6 +2324,7 @@ export function exitPlayer() {
    * send a Continue Watching episode to an unrelated show. */
   const d = P.detailItem;
   if (homeReturn && S.base === 'home') returnHome(homeReturn);
+  else if (!__PHONE__ && gridReturn && S.base === 'library') returnLibrary(gridReturn);
   // the web: started from a poster of the Movies / Shows grid or of Search's
   // results (web/src/lib/tileplay.js) → that screen, still under the player,
   // where it was ('search' is a route name of the phone's router, which is

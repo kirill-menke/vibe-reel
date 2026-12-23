@@ -1,10 +1,10 @@
-/* TV Home: hold OK on a Continue Watching / Next Up tile removes it — a local,
- * per-account hide (src/lib/homehide.js; Jellyfin 12.1 has no non-destructive
+/* TV Home: Remove in the hold-OK menu of a Continue Watching / Next Up tile (the
+ * menu itself: 23-tv-tile-menu) — a local, per-account hide (src/lib/homehide.js; Jellyfin 12.1 has no non-destructive
  * flag), undoable with the Play key while the toast is up, and conditional:
  * a new LastPlayedDate (CW) or a different next episode (Next Up) brings the
  * title back. Nothing about it may reach the server. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootTv, waitFocus, waitSplashGone, focused, checkFocusInvariants } from '../lib/tv.mjs';
+import { bootTv, waitFocus, waitSplashGone, focused, steer, checkFocusInvariants } from '../lib/tv.mjs';
 
 import { ep, setPlayed } from '../lib/world.mjs';
 
@@ -29,6 +29,16 @@ function assertNoMutation(srv) {
   assert.deepEqual(bad.map((e) => e.method + ' ' + e.path), [], 'no watch-state writes for a hide');
 }
 
+/* hold OK on the focused tile → its menu → Remove */
+async function removeTile(page) {
+  await page.hold('OK', 700);
+  await waitFocus(page, 'tm-play', 3000);
+  await steer(page, 'tm-remove');
+  await page.key('OK', { settle: 0 });
+  await page.waitFor(() => document.querySelector('.tile.gone'), { what: 'the tile collapsing' });
+  await page.waitFor(() => !document.querySelector('.tile.gone'), { what: 'the tile gone' });
+}
+
 async function reloadHome(page) {
   await page.reload();
   await waitSplashGone(page);
@@ -36,7 +46,7 @@ async function reloadHome(page) {
   await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 2, { what: 'rails', timeout: 8000 });
 }
 
-test('tv home hide: hold OK removes a Continue Watching tile, Play undoes, the hide survives reload until played again', { fast: false }, async (t) => {
+test('tv home hide: Remove takes a tile off Continue Watching, Play undoes, the hide survives reload until played again', { fast: false }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   const movies = w.list('Movie');
@@ -52,8 +62,8 @@ test('tv home hide: hold OK removes a Continue Watching tile, Play undoes, the h
   await page.key('Down', { settle: 300 });
   await waitFocus(page, cw[0]);
 
-  // hold OK: the tile collapses, focus moves to its neighbour, the toast offers Undo
-  await page.hold('OK', 700);
+  // Remove: the tile collapses, focus moves to its neighbour, the toast offers Undo
+  await removeTile(page);
   await page.waitFor(() => /Removed from Continue Watching/.test(document.querySelector('#toast.show')?.textContent || ''), { what: 'toast', timeout: 3000 });
   assert.match(await toastText(page), /Undo/, 'toast offers Undo');
   await waitRail(page, 'Continue Watching', cw.slice(1));
@@ -74,7 +84,7 @@ test('tv home hide: hold OK removes a Continue Watching tile, Play undoes, the h
   assert(!(nl.Id in (after?.cw || {})), 'undo removed the stored hide');
 
   // a second removal sticks across a reload
-  await page.hold('OK', 700);
+  await removeTile(page);
   await waitRail(page, 'Continue Watching', cw.slice(1));
   await reloadHome(page);
   assert.deepEqual(await rail(page, 'Continue Watching'), cw.slice(1), 'still hidden after reload');
@@ -105,7 +115,7 @@ test('tv home hide: Next Up hides by series → episode; a different next episod
   await page.key('Down', { settle: 300 });
   await waitFocus(page, 'tile-' + pk1.Id);
 
-  await page.hold('OK', 700);
+  await removeTile(page);
   await page.waitFor(() => /Removed from Next Up/.test(document.querySelector('#toast.show')?.textContent || ''), { what: 'toast', timeout: 3000 });
   await waitRail(page, 'Next Up', ['tile-' + eo5.Id]);
   assert.equal(await focused(page), 'tile-' + eo5.Id, 'focus on the remaining Next Up tile');

@@ -17,6 +17,7 @@
   import { S, takeGridFocus } from '../lib/nav.svelte.js';
   import { focusKey, focusKeyInstant, scrollElTo, focusLost, recoverFocus } from '../lib/focus.js';
   import { viewOf, sortOf, isFiltered, clearFilters } from '../lib/libview.svelte.js';
+  import { openTileMenu } from '../lib/tilemenu.svelte.js';
   import { act, pendingGroups, matchGroup, unclaimedGroups } from '../lib/activity.svelte.js';
   import { onReconnect } from '../lib/reconnect.js';
 
@@ -159,6 +160,10 @@
     clearTimeout(importTimer);
     clearTimeout(moreTimer);
   });
+
+  /* Hold OK on a title: Play, Mark watched, Trailer (tilemenu.svelte.js). */
+  /** @type {VR.TileHold} */
+  const hold = (item, el) => openTileMenu(item, el);
 
   /* The first two rows are on screen the instant the grid mounts, so they load
    * eagerly; everything below stays lazy (and content-visibility'd, see
@@ -449,7 +454,7 @@
             <PendingTile group={g} eager={i < EAGER_ROWS} />
           {/each}
           {#each items as item, i (item.Id)}
-            <Tile {item} kind="added" eager={i + fresh.length < EAGER_ROWS} pend={pendByItem.get(item.Id) || null} />
+            <Tile {item} kind="added" eager={i + fresh.length < EAGER_ROWS} pend={pendByItem.get(item.Id) || null} onhold={hold} />
           {/each}
         </div>
         {#if items.length < total}

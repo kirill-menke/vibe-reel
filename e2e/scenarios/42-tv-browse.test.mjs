@@ -17,7 +17,7 @@ async function bootSearch(t) {
   const { page } = t;
   await bootTv(t);
   await waitFocus(page, 'tab-home');
-  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 4, { what: 'Home rails', timeout: 10000 });
+  await page.waitFor(() => document.querySelectorAll('.screen.home .rails .rail').length >= 5, { what: 'Home rails', timeout: 10000 });
   await page.key('Up', { settle: 300 });
   await page.waitFor(() => document.getElementById('search')?.classList.contains('on'), { what: 'Search up' });
   await waitFocus(page, 'q2');

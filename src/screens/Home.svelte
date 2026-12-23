@@ -24,6 +24,8 @@
   import { lookupOpener, trending as trend, refreshTrending, lookupBackdrop, inLibrary } from '../lib/lookup.svelte.js';
   import { playItem, playFromHome } from '../lib/player.svelte.js';
   import { hiddenFilter, hideFromHome } from '../lib/homehide.js';
+  import { openTileMenu } from '../lib/tilemenu.svelte.js';
+  import { endsLine, watchClock } from '../lib/clock.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
   import { focusKey, focusKeyInstant, focusEl, scrollElTo } from '../lib/focus.js';
   import { onReconnect } from '../lib/reconnect.js';
@@ -37,6 +39,11 @@
   let retrying = $state(false);
   /** @type {(() => Promise<void>) | null} */
   let retryCore = null;
+  /* Re-asks for the rails under a page that stays as it is (set in onMount).
+   * `next`: where focus goes when its tile left with the new answer, first
+   * live key wins, before the Home tab. */
+  /** @type {((next?: () => (string | undefined)[]) => Promise<boolean>) | null} */
+  let refreshRails = null;
 
   async function retry() {
     if (retrying || !retryCore) return;
@@ -76,6 +83,7 @@
   }
   let resume = $state(/** @type {Jf.BaseItemDto[]} */ ([]));
   let nextUp = $state(/** @type {Jf.BaseItemDto[]} */ ([]));
+  let recent = $state(/** @type {Jf.BaseItemDto[]} */ ([]));   // Recently Added: movies and shows, newest first
   /* Trending rails, kept for the session in lookup.svelte.js: Home remounts on
    * every visit (S.epoch), and without the cache the rails would pop in late
    * below an already painted screen — and the tile a Back returns to
@@ -84,12 +92,14 @@
   const trendMovies = $derived(trend.movie || []);
 
   /* ---- the hero follows the focused tile ----
-   * `sel` is the rail tile the D-pad last settled on: { jf } a Jellyfin item,
-   * or { lk, meta } a Trending result (Sonarr/Radarr metadata). With nothing
-   * picked yet the hero is the first thing to continue. `railFocus` is true
-   * while focus is in the rails: the hero then compacts into a sticky
-   * billboard (smaller title, no buttons) and each rail snaps in right under
-   * it, so the hero stays in view while you browse. */
+   * `sel` is the rail tile the D-pad last settled on: { jf } a Jellyfin item
+   * (`browse`: from Recently Added, whose OK opens the page — such a hero has
+   * no buttons, like a Trending one), or { lk, meta } a Trending result
+   * (Sonarr/Radarr metadata). With nothing picked yet the hero is the first
+   * thing to continue. `railFocus` is true while focus is in the rails: the
+   * hero then compacts into a sticky billboard (smaller title, no buttons) and
+   * each rail snaps in right under it, so the hero stays in view while you
+   * browse. */
   /* Back onto the rail tile the hero was showing: start from that pick, compact,
    * instead of painting the default hero and crossfading to the tile's own
    * backdrop ~250 ms + a 1920 decode later. A Jellyfin pick is re-matched by
@@ -100,6 +110,7 @@
   let railFocus = $state(!!restored);
   const hero = $derived(sel ? sel.jf || null : resume[0] || nextUp[0] || null);
   const heroLk = $derived(sel?.lk || null);
+  const browsing = $derived(!!(sel?.lk || sel?.browse));   // a pick without buttons
   const lkMeta = $derived(sel?.meta || null);
   const heroBg = $derived(heroLk ? selBg : hero ? jfBg(hero) : null);
   /* The backdrop crossfade is two permanent <img> layers and a CSS opacity
@@ -132,6 +143,9 @@
   const heroPct = $derived(heroUd.PlayedPercentage ? Math.min(100, heroUd.PlayedPercentage) : 0);
   const heroIsEp = $derived(hero?.Type === 'Episode');
   const heroTitle = $derived(hero ? (heroIsEp ? hero.SeriesName || hero.Name : hero.Name) : '');
+  /* "1h 54m left · ends 22:41" — a show has no one runtime to end */
+  const heroEnds = $derived(hero && hero.Type !== 'Series' ? endsLine(hero) : '');
+  onMount(watchClock);
 
   /* The home hero is 880px tall and its buttons sit near its bottom, so
    * ensureVisible() — which only nudges the focused element far enough to clear
@@ -176,13 +190,19 @@
   let pickTimer = 0;
   let pickGen = 0;
 
+  /** @param {string} id @returns {VR.HomePick | null} the Jellyfin rail tile's item */
+  function jfPick(id) {
+    const jf = resume.find((i) => i.Id === id) || nextUp.find((i) => i.Id === id);
+    if (jf) return { jf };
+    const added = recent.find((i) => i.Id === id);
+    return added ? { jf: added, browse: true } : null;
+  }
+
   /** @param {string | null | undefined} key a rail tile's data-focus @returns {VR.HomePick | null} */
   function entryFor(key) {
     if (!key) return null;
     if (key.startsWith('tile-')) {
-      const id = key.slice(5);
-      const jf = resume.find((i) => i.Id === id) || nextUp.find((i) => i.Id === id);
-      return jf ? { jf } : null;
+      return jfPick(key.slice(5));
     }
     if (key.startsWith('lk-')) {
       const lk = [...trendShows, ...trendMovies].find((i) => key === 'lk-' + i.type + '-' + i.id);
@@ -258,8 +278,8 @@
    * and snap the rail under the hero. Deferred for the same reason as
    * heroFocus (the last scroll retarget of the focus turn wins), plus a tick
    * so the measurement sees the compacted hero. Anywhere else (hero buttons,
-   * the tab row) → the full hero again; a Trending pick has no Play, so it
-   * gives way to the default item there. */
+   * the tab row) → the full hero again; a Recently Added or Trending pick has
+   * no Play, so it gives way to the default item there. */
   /** @param {FocusEvent} e */
   function pageFocus(e) {
     const t = /** @type {HTMLElement | null} */ (e.target);
@@ -270,7 +290,7 @@
       clearTimeout(pickTimer);
       // (with nothing to continue there is no default to fall back to — and
       // dropping the hero would remount the TopNav that focus just moved into)
-      if (sel?.lk && (resume[0] || nextUp[0])) sel = null;
+      if (browsing && (resume[0] || nextUp[0])) sel = null;
       return;
     }
     railFocus = true;
@@ -305,8 +325,8 @@
     if (e.keyCode !== 38 || !railFocus) return;
     const rail = document.activeElement?.closest?.('.rails .rail');
     if (!rail || rail.previousElementSibling) return;
-    if (sel?.lk && (resume[0] || nextUp[0])) sel = null;
-    if (!hero) return; // no hero buttons: the tab row is the right target
+    if (browsing && (resume[0] || nextUp[0])) sel = null;
+    if (!hero || browsing) return; // no hero buttons: the tab row is the right target
     e.preventDefault();
     e.stopPropagation();
     pickGen++;
@@ -335,18 +355,19 @@
     // filter: removing that episode must not surface its series in Next Up.)
     const watching = new Set(allResume.map((i) => i.SeriesId).filter(Boolean));
     nextUp = (r.nextup.Items || []).filter((i) => !watching.has(i.SeriesId) && !hidden.nu(i));
+    // A movie on both lists keeps its Continue Watching tile only (tiles are
+    // keyed by item id, and that one resumes).
+    recent = r.latest.filter((i) => !resume.some((x) => x.Id === i.Id));
     // A revalidation replaces the items: the hero's pick follows its Id (its
     // Resume position may have moved), or falls back when it is gone.
-    if (sel?.jf) {
-      const n = resume.find((i) => i.Id === /** @type {{ jf: Jf.BaseItemDto }} */ (sel).jf.Id) || nextUp.find((i) => i.Id === /** @type {{ jf: Jf.BaseItemDto }} */ (sel).jf.Id);
-      sel = n ? { jf: n } : null;
-    }
+    if (sel?.jf) sel = jfPick(sel.jf.Id);
   }
 
   /* ---- Continue Watching / Next Up tiles ----
    * OK plays at once (Continue Watching resumes; Back out of the player lands
-   * on this tile again — player.svelte.js playFromHome). Hold OK removes the
-   * tile from its rail: a local, per-account hide (homehide.js — Jellyfin has
+   * on this tile again — player.svelte.js playFromHome). Hold OK opens the
+   * tile's menu (tilemenu.svelte.js), Recently Added's too. Its Remove takes the
+   * tile off its rail: a local, per-account hide (homehide.js — Jellyfin has
    * no non-destructive server flag), undoable with ▶ while the toast is up. */
   /** @param {Jf.BaseItemDto} item */
   const playTile = (item) => playFromHome(item, 'tile-' + item.Id);
@@ -401,10 +422,26 @@
       focusKey(key);
     });
   }
+
+  /* Marked watched from the menu: the title leaves Continue Watching, a show
+   * moves on to its next episode in Next Up. Focus stays on the tile, else goes
+   * to that next episode, else next door. */
   /** @param {Jf.BaseItemDto} item */
-  const removeCw = (item) => removeTile('cw', item);
-  /** @param {Jf.BaseItemDto} item */
-  const removeNu = (item) => removeTile('nextup', item);
+  function afterWatched(item) {
+    const el = document.querySelector('.rails [data-focus="tile-' + item.Id + '"]');
+    const next = /** @type {HTMLElement | null} */ (el && neighbourOf(el))?.dataset.focus;
+    return refreshRails?.(() => {
+      const ep = item.SeriesId && nextUp.find((i) => i.SeriesId === item.SeriesId);
+      return [ep ? 'tile-' + ep.Id : undefined, next];
+    });
+  }
+
+  /** @type {VR.TileHold} */
+  const holdCw = (item, el) => openTileMenu(item, el, { kind: 'cw', onwatched: () => afterWatched(item), onremove: () => removeTile('cw', item) });
+  /** @type {VR.TileHold} */
+  const holdNu = (item, el) => openTileMenu(item, el, { kind: 'nextup', onwatched: () => afterWatched(item), onremove: () => removeTile('nextup', item) });
+  /** @type {VR.TileHold} */
+  const holdNew = (item, el) => openTileMenu(item, el, { onwatched: () => afterWatched(item) });
 
   onMount(async () => {
     const uid = cfg.userId;
@@ -422,6 +459,12 @@
           UserId: uid, Limit: 16, Fields: ITEM_FIELDS, EnableImageTypes: 'Primary,Backdrop,Thumb',
           EnableResumable: false, EnableRewatching: false
         }),
+      /* The newest movies and shows in one list. Jellyfin leaves watched titles
+       * out for a user with "hide watched content from latest media" on. No
+       * MediaSources: the compact hero shows no tech badges, OK opens the page. */
+      latest:
+        '/Items/Latest' +
+        qs({ userId: uid, Limit: 16, IncludeItemTypes: 'Movie,Series', Fields: 'Overview,Genres,ProductionYear,PremiereDate', EnableImageTypes: 'Primary,Backdrop' })
     };
 
     /* Trending comes from the media-library service, not Jellyfin, and never
@@ -463,8 +506,8 @@
      *
      * Both or none: a partial paint would pop the hero (and its focus
      * target) in late, which is worse than the spinner. */
-    /** @type {{ resume: Jf.QueryResult | null, nextup: Jf.QueryResult | null }} */
-    const hit = { resume: cached(U.resume), nextup: cached(U.nextup) };
+    /** @type {{ resume: Jf.QueryResult | null, nextup: Jf.QueryResult | null, latest: Jf.BaseItemDto[] }} */
+    const hit = { resume: cached(U.resume), nextup: cached(U.nextup), latest: cached(U.latest) || [] };
     const warm = !!(hit.resume && hit.nextup);
     if (warm) {
       paint(/** @type {VR.HomeRails} both set: `warm` */ (hit));
@@ -487,13 +530,14 @@
         .then((d) => ({ d }))
         .catch((e) => {
           const c = cached(U[k]);
-          return c ? { d: c } : { d: empty(), e };
+          return c ? { d: c } : { d: k === 'latest' ? [] : empty(), e };
         })
         .finally(() => clearTimeout(t));
     };
     let painted = warm;
-    async function core() {
-      const [rs, nu] = await Promise.all([grab('resume'), grab('nextup')]);
+    /** @param {() => (string | undefined)[]} [next] see refreshRails */
+    async function core(next) {
+      const [rs, nu, la] = await Promise.all([grab('resume'), grab('nextup'), grab('latest')]);
       if (rs.e && nu.e && !painted) {
         const e = rs.e;
         failed = {
@@ -513,16 +557,17 @@
          * Put it back on the same key, else on the Home tab. */
         const ae = /** @type {HTMLElement | null} */ (document.activeElement);
         const had = ae?.closest?.('.screen.home') ? ae.dataset?.focus : null;
-        paint({ resume: rs.d, nextup: nu.d });
+        paint({ resume: rs.d, nextup: nu.d, latest: la.d });
         if (had) {
           await tick();
           if (!/** @type {HTMLElement} */ (ae).isConnected && (document.activeElement === document.body || !document.activeElement)) {
-            if (!(await focusKey(had))) await focusKey('tab-home');
+            for (const k of [...(next?.() || []), had, 'tab-home']) if (k && (await focusKey(k))) break;
           }
         }
       }
       return true;
     }
+    refreshRails = core;
     retryCore = async () => {
       if (await core()) {
         painted = true;
@@ -582,9 +627,11 @@
               </div>
             {/if}
             <div class="overview">{(/** @type {NonNullable<typeof hero>} */ (hero)).Overview || ''}</div>
-            <!-- only while the rails have focus (compact hero): every Jellyfin pick
-                 there is a Continue Watching / Next Up tile -->
-            {#if railFocus}<div class="railhint">OK to play · Hold OK to remove</div>{/if}
+            <!-- only while the rails have focus (compact hero, no buttons) -->
+            {#if railFocus}
+              <div class="railhint">{#if heroEnds}<span class="rhends">{heroEnds}</span>{' · '}{/if}{sel?.browse ? 'OK for details' : 'OK to play'} · Hold OK for more</div>
+            {/if}
+            {#if !sel?.browse}
             <!-- buttons + progress bar share one shrink-wrapped column so the bar
                  measures exactly as wide as the button row, whatever the labels say -->
             <div class="hero-cta" onfocusin={heroFocus}>
@@ -606,7 +653,9 @@
                 >More info</button>
               </div>
               {#if heroPct}<div class="resume-bar"><i style="width:{heroPct}%"></i></div>{/if}
+              {#if heroEnds}<div class="endsline">{heroEnds}</div>{/if}
             </div>
+            {/if}
             {/if}
           </div>
           {/key}
@@ -630,8 +679,9 @@
       {/if}
 
       <div class="rails">
-        {#if resume.length}<Rail title="Continue Watching" items={resume} kind="cw" onplay={playTile} onremove={removeCw} />{/if}
-        {#if nextUp.length}<Rail title="Next Up" items={nextUp} kind="nextup" onplay={playTile} onremove={removeNu} />{/if}
+        {#if resume.length}<Rail title="Continue Watching" items={resume} kind="cw" onplay={playTile} onhold={holdCw} />{/if}
+        {#if nextUp.length}<Rail title="Next Up" items={nextUp} kind="nextup" onplay={playTile} onhold={holdNu} />{/if}
+        {#if recent.length}<Rail title="Recently Added" items={recent} onhold={holdNew} />{/if}
         {#if trendShows.length}{@render trending('Trending · Shows', trendShows)}{/if}
         {#if trendMovies.length}{@render trending('Trending · Movies', trendMovies)}{/if}
       </div>

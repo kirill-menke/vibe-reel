@@ -41,6 +41,19 @@ describe('S: the initial state', () => {
   });
 });
 
+describe('returnLibrary(): Back out of a video started from a grid tile', () => {
+  it('reopens the same grid and hands it the tile once', () => {
+    N.openLibrary('shows');
+    const e = S.epoch;
+    N.returnLibrary('tile-s1');
+    expect(where()).toEqual({ screen: 'library', base: 'library' });
+    expect(S.tab).toBe('shows');
+    expect(S.epoch).toBe(e + 1);
+    expect(N.takeGridFocus()).toBe('tile-s1');
+    expect(N.takeGridFocus()).toBe(null);
+  });
+});
+
 describe('open*(): screen + base set, S.epoch bumped (remount + refetch)', () => {
   const cases = [
     ['openHome', () => N.openHome(), 'home'],

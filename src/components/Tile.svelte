@@ -15,11 +15,12 @@
   /* pend: the activity group for this title when new episodes (or a better
    *   file) are still downloading — pulses the poster's gold ring. Only the
    *   library grids pass it; rails leave it null. */
-  /* onplay / onremove: Home's Continue Watching and Next Up — OK plays the item
-   *   instead of opening its page, and hold OK (data-hold → okhold) removes it
-   *   from the rail. Everywhere else OK opens the detail page. */
-  /** @type {{ item: Jf.BaseItemDto, kind?: VR.TileKind, eager?: boolean, pend?: VR.ActivityGroup | null, onplay?: ((item: Jf.BaseItemDto) => void) | null, onremove?: ((item: Jf.BaseItemDto) => void) | null }} */
-  let { item, kind = 'added', eager = false, pend = null, onplay = null, onremove = null } = $props();
+  /* onplay: Home's Continue Watching and Next Up — OK plays the item instead of
+   *   opening its page. Everywhere else OK opens the detail page.
+   * onhold: hold OK (data-hold → okhold) opens the tile's menu — Home's Jellyfin
+   *   rails and the library grids (tilemenu.svelte.js). */
+  /** @type {{ item: Jf.BaseItemDto, kind?: VR.TileKind, eager?: boolean, pend?: VR.ActivityGroup | null, onplay?: ((item: Jf.BaseItemDto) => void) | null, onhold?: VR.TileHold | null }} */
+  let { item, kind = 'added', eager = false, pend = null, onplay = null, onhold = null } = $props();
 
   /* Opening a tile costs a fresh /Items/{id}?userId= (measured ~85 ms) plus
    * a 1920-wide backdrop (~275 KB, ~110 ms cold) before the detail page paints.
@@ -98,8 +99,8 @@
   onfocus={onplay ? undefined : onFocus}
   onblur={onplay ? undefined : onBlur}
   onclick={() => (onplay ? onplay(item) : openItem(item.Id, item.Type))}
-  data-hold={onremove ? '' : undefined}
-  onokhold={onremove ? () => onremove(item) : undefined}
+  data-hold={onhold ? '' : undefined}
+  onokhold={onhold ? (/** @type {Event} */ e) => onhold(item, /** @type {Element} */ (e.currentTarget)) : undefined}
 >
   <div class="poster">
     {#if img && broken !== img}

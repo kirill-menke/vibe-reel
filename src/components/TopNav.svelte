@@ -23,7 +23,7 @@
 
 <script>
   import Icon from './Icon.svelte';
-  import { openHome, openLibrary, openLogin, openItem } from '../lib/nav.svelte.js';
+  import { openHome, openLibrary, openLogin, openItem, openSearch } from '../lib/nav.svelte.js';
   import { HM, HM_BUTTON } from '../lib/header.svelte.js';
   import { news, unreadCount, markAllSeen, seasonActivity, getSeason, newsLine, searchState } from '../lib/news.svelte.js';
   import { landed, unseenLanded, markLandedSeen, landedLine, landedAgo } from '../lib/landed.svelte.js';
@@ -56,9 +56,9 @@
     closeMenu();
   });
 
-  /* [screen id, label, icon]. There is no Search tab: ▲ past this bar raises
-   * the Search overlay in its place (Keys.svelte → openSearch()). Music is
-   * not a tab any more: it is its own app, VibeSpin. */
+  /* [screen id, label, icon]. There is no Search tab: the magnifier beside the
+   * bell, or ▲ past this bar (Keys.svelte), raises the Search overlay in its
+   * place (openSearch()). Music is not a tab any more: it is its own app, VibeSpin. */
   const TABS = [
     ['home', 'Home', 'home'],
     ['movies', 'Movies', 'film'],
@@ -171,6 +171,7 @@
   {#if children}<div class="top-extra">{@render children()}</div>{/if}
 
   <div class="hbar">
+    <button class="hbtn focus" data-focus="nav-search" aria-label="Search" onclick={openSearch}><Icon name="search" /></button>
     <div class="lvwrap">
       <button
         class="hbtn focus"
