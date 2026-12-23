@@ -15,7 +15,7 @@ phone frame. The same snapshot also yields the TV screenshots shown there.
 | `src/fake.js` | `e2e/server/jellyfin.mjs` + `reelapi.mjs` in the page, behind `window.fetch` (`<base>jf/…`, `<base>ml/…`); everything else outside `<base>` is refused |
 | `public/sw.js` | artwork (`jf/Items/<id>/Images/<Type>`) → `img/<id>-<Type>.webp`, video (`jf/Videos/…/stream?mediaSourceId=<id>`) → `media/<id>.mp4` |
 | `src/device.js` | with `?frame` (kirill.es's iframe): status bar, Dynamic Island, home indicator, 59/34 px insets; the mouse as a finger: an ensō cursor (pressed: smaller, filled), drag to scroll what a finger would (nearest scroller on the drag's axis, `touch-action` and the app's `preventDefault` respected, coasting, snapping rails land on a snap point, the click after a drag swallowed), mouse → touch events for the app's gestures, right-click = long-press |
-| `tv-shots.mjs` | the TV app on the same world, served by the e2e fakes in Node, for kirill.es's three TV screenshots |
+| `tv-shots.mjs` | the TV app on the same world, served by the e2e fakes in Node and driven in headless Chrome, for kirill.es's four TV screenshots |
 
 ```sh
 node demo/snapshot.mjs                 # ~1 min; needs .env.local + phone/.devcreds.json
@@ -39,26 +39,25 @@ trailer mode (`src/trailerstream.js`).
 ## TV screenshots
 
 ```sh
-node demo/tv-shots.mjs                 # builds the TV app against the fakes on :8781/:8782, serves it on :8783
+SHOTS_OUT=../kirill.es/static/project-previews/vibe-reel node demo/tv-shots.mjs   # ~40 s
+cd ../kirill.es && node scripts/bleed-shots.mjs                                   # the film strip's versions of them
 ```
 
-Open `http://127.0.0.1:8783/shot.html` at a 1280×720 viewport. It lays the TV app out at
-1920×1080 and scales it by ⅔. Driving it (`frames[0]` is the app):
+It builds the TV app, signs it in to the fakes, walks to each screen with the remote's keys at
+1920×1080 and writes 1280×720 WebPs (the PNGs stay in `$DEMO_DATA/tv-shots`). Needs
+`google-chrome`, `ffmpeg`, ImageMagick, `.env.local` and `phone/.devcreds.json`: title logos,
+backdrops, the still and its chapters come from Jellyfin (GET only).
 
-1. **tv-home**: ▼ ▼ (focus on the first Continue Watching tile), then wait ~18 s for the caption marquee.
-2. **tv-detail**: click `[data-focus="tab-movies"]`, then the *American Beauty* tile (focus lands on Resume).
-3. **tv-player**: Back, click the *Chainsaw Man* tile, then `[data-focus="play"]`, then ▼ for the OSD.
+| Shot | What |
+|---|---|
+| **tv-home** | the first Continue Watching card in focus |
+| **tv-detail** | *Pulp Fiction* (`DETAIL`), focus on Resume. A title from `RESUME` in `src/world.js`, or Start over is missing |
+| **tv-search** | "spi" typed on the keyboard: titles in the library, titles to add, and a made-up download at 43 % |
+| **tv-player** | *Chainsaw Man* (`PLAY`) with the OSD up |
 
 The player gets the title's real media source, so the OSD shows its resolution, HDR, audio and chapters. Its video
 is one frame of the real file at `PLAY_AT` (default 25:00), tone-mapped, held for the whole runtime,
-so the OSD reads the film's own timeline. Both the frame and the chapters are read once from
-Jellyfin (GET).
+so the OSD reads the film's own timeline.
 
-A browser window without focus fires no focus events and matches no `:focus`. Without them the
-TV's compact hero and focus ring never show, so a screenshot run from a background window has to
-replay both: dispatch `focus`/`focusin` after `HTMLElement.prototype.focus`, and mirror the
-`:focus` rules onto a class on `document.activeElement`.
-
-Before replacing a set: only the demo account ("Kirill"), no LAN addresses, no file paths.
-Converted with `magick <shot>.png -quality 80 -define webp:method=6 <shot>.webp` into kirill.es
-`static/project-previews/vibe-reel/`.
+Look at all four before replacing a set: only the demo account ("Kirill"), no LAN addresses, no
+file paths, the artwork fit for a public page.
