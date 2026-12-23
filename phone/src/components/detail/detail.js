@@ -1,7 +1,7 @@
 /* Shared, framework-free helpers for the title pages (workstream D):
  * phone-style formatting ("1 h 59 min", "E4 · 50 min"), the tech badge row,
  * the details list and the slow-link hint. The data logic is the TV's
- * (tracks.js heroBadges / TechGrid); only the wording is the phone design's. */
+ * (tracks.js heroBadges / Facts.svelte); only the wording is the phone design's. */
 import { TICKS } from '$lib/api.js';
 import { fmtDate } from '$lib/format.js';
 import { getQualityCap } from '$lib/player.svelte.js';
@@ -162,7 +162,7 @@ export function detailRows(item, ctx = item) {
   return rows;
 }
 
-/* The slow-link hint (TechGrid's P.link note): a file far above what the
+/* The slow-link hint (Facts.svelte’s P.link note): a file far above what the
  * stall watchdog measured in the last 30 min. null when it doesn't apply.
  * Under the Settings quality cap the stream runs at the cap, not the file's
  * bitrate (`capped`: the server converts it). */

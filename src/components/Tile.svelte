@@ -6,15 +6,15 @@
   import { tileStatus, ringClass } from '../lib/activity.svelte.js';
   import Icon from './Icon.svelte';
 
-  /* kind: 'cw' (continue watching) | 'nextup' | 'added' (also used for grids)
+  /* kind: 'cw' (continue watching) | 'nextup' — 16:9 cards — | 'added' (posters: grids too)
    * eager: this tile is above the fold, so don't defer its poster. Chrome 120
    *   on this TV applies an effectively ZERO lazy-load margin (measured: in a
    *   1920-wide .strip exactly the 8 tiles intersecting the viewport load, the
    *   9th does not), so `loading="lazy"` never over-fetches here — it only
    *   risks starting the visible posters one observer tick late. */
   /* pend: the activity group for this title when new episodes (or a better
-   *   file) are still downloading — pulses the poster's gold ring. Only the
-   *   library grids pass it; rails leave it null. */
+   *   file) are still downloading — a thin white bar on the poster and the
+   *   state in the caption. Only the library grids pass it. */
   /* onplay: Home's Continue Watching and Next Up — OK plays the item instead of
    *   opening its page. Everywhere else OK opens the detail page.
    * onhold: hold OK (data-hold → okhold) opens the tile's menu — Home's Jellyfin
@@ -57,19 +57,16 @@
   const isEp = $derived(item.Type === 'Episode');
   const ud = $derived(item.UserData || {});
   const pct = $derived(ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0);
-  /* Next Up is a wide rail: an episode's still says which episode it is, and
-   * cropping it into a portrait poster used to cut it to a sliver. Continue
-   * Watching stays portrait, so an episode there wears its *series* poster —
-   * the episode is named in the caption instead. */
+  /* The rails you play from are wide cards. Continue Watching wears the title's
+   * 16:9 art with its name on it (Thumb; an episode has its series'), Next Up the
+   * episode's own still, which says where in the story it is. */
   // svelte-ignore state_referenced_locally — every call site passes `kind` as a literal (Home's Rails 'cw' / 'nextup', grids 'added'), so it never changes on a mounted Tile
-  const landscape = kind === 'nextup';
-  const img = $derived(
-    kind === 'nextup'
-      ? imgUrl(item, 'Primary', { w: 440 }) || imgUrl(item, 'Thumb', { w: 440 }) || imgUrl(item, 'Backdrop', { w: 440 })
-      : kind === 'cw' && isEp && item.SeriesPrimaryImageTag
-      ? imgUrl({ SeriesId: item.SeriesId, SeriesPrimaryImageTag: item.SeriesPrimaryImageTag }, 'Primary', { h: 420 })
-      : imgUrl(item, 'Primary', { h: 420 }) || imgUrl(item, 'Backdrop', { h: 420 })
-  );
+  const landscape = kind === 'cw' || kind === 'nextup';
+  const img = $derived.by(() => {
+    if (!landscape) return imgUrl(item, 'Primary', { h: 420 }) || imgUrl(item, 'Backdrop', { h: 420 });
+    const still = isEp ? imgUrl(item, 'Primary', { w: 440 }) : null;
+    return (kind === 'nextup' && still) || imgUrl(item, 'Thumb', { w: 440 }) || imgUrl(item, 'Backdrop', { w: 440 }) || still || imgUrl(item, 'Primary', { h: 420 });
+  });
   /* Library tiles: a resume bar on a half-watched movie, the unwatched-episode
    * count on a series, a tick on anything fully watched. */
   const unplayed = $derived(item.Type === 'Series' ? ud.UnplayedItemCount || 0 : 0);
@@ -82,10 +79,10 @@
       : ''
   );
 
-  /** @param {Jf.BaseItemDto} it */
-  function seriesSub(it) {
+  /** @param {Jf.BaseItemDto} it "2019 · 2h 16m", "2022 · 2 seasons" */
+  function facts(it) {
     const n = it.ChildCount || it.SeasonCount;
-    return n ? n + (n === 1 ? ' season' : ' seasons') : yearOf(it) || '';
+    return [yearOf(it), it.Type === 'Series' ? (n ? n + (n === 1 ? ' season' : ' seasons') : '') : fmtRuntime(it.RunTimeTicks)];
   }
 
   /* a poster that failed to load (404, server gone) shows the placeholder,
@@ -105,20 +102,20 @@
   <div class="poster">
     {#if img && broken !== img}
       <img loading={eager ? 'eager' : 'lazy'} decoding="async" src={img} alt="" onerror={() => (broken = img)} />
-    {:else}<div class="ph">poster</div>{/if}
+    {:else}<div class="ph">{isEp ? item.SeriesName || item.Name : item.Name}</div>{/if}
 
-    {#if kind === 'cw'}
-      {#if pct}<div class="progress"><i style="width:{pct}%"></i></div>{/if}
-    {:else if kind === 'nextup'}
-      {#if fmtRuntime(item.RunTimeTicks)}<div class="runbadge">{fmtRuntime(item.RunTimeTicks)}</div>{/if}
+    {#if landscape}
+      {#if onplay}<span class="playmark"><Icon name="play" /></span>{/if}
+      {#if pct}<div class="progress"><i style="width:{pct}%"></i></div>
+      {:else if kind === 'nextup' && fmtRuntime(item.RunTimeTicks)}<div class="runbadge">{fmtRuntime(item.RunTimeTicks)}</div>{/if}
     {:else}
       {#if unplayed}
         <div class="cntbadge">{unplayed > 99 ? '99+' : unplayed}</div>
       {:else if watched}
         <div class="watched-dot"><Icon name="check" inline /></div>
       {/if}
-      {#if pct && !watched}<div class="progress"><i style="width:{pct}%"></i></div>{/if}
-      {#if pend}<i class="dlring {ringClass(pend)}"></i>{/if}
+      {#if pend}<i class="dlmark bare {ringClass(pend)}"><b><i style="width:{Math.round((pend.progress || 0) * 100)}%"></i></b></i>
+      {:else if pct && !watched}<div class="progress"><i style="width:{pct}%"></i></div>{/if}
     {/if}
   </div>
 
@@ -133,9 +130,9 @@
       <div class="s">{[epNum, item.Name].filter(Boolean).join(' · ')}</div>
     {:else}
       <div class="t"><span class="ti">{item.Name}</span></div>
-      <!-- with a download in flight the status word leads the line — the ring's
-           pulse/colour alone doesn't say which state it is -->
-      <div class="s {pend ? 'dlstat ' + ringClass(pend) : ''}">{[pend ? tileStatus(pend) : '', item.Type === 'Series' ? seriesSub(item) : yearOf(item)].filter(Boolean).join(' · ')}</div>
+      <!-- with a download in flight the status word leads the line: the bar on the
+           poster alone doesn't say which state it is -->
+      <div class="s {pend ? 'dlstat ' + ringClass(pend) : ''}">{(pend ? [tileStatus(pend), facts(item)[1]] : facts(item)).filter(Boolean).join(' · ')}</div>
     {/if}
   </div>
 </button>

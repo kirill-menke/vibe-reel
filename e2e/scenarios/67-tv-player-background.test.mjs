@@ -51,7 +51,7 @@ test('tv player background: hidden mid-film (Home button) → one keepalive Stop
   const sc = await screen(page);
   assert(!sc.player, 'the player is gone: ' + JSON.stringify(sc));
   assert.equal(await page.eval(() => document.querySelector('.screen .hero .title')?.textContent.trim()), movie.Name, 'on the movie detail');
-  assert.equal(await playBtn(page), '▶ Resume · ' + fmtTime(pos), 'Resume at the exact position');
+  assert.equal(await playBtn(page), 'Resume · ' + fmtTime(pos), 'Resume at the exact position');
   assert.equal(Math.floor(w.userData.get(aliceOf(w).Id + ':' + movie.Id).PlaybackPositionTicks / TICKS), Math.floor(pos), 'the server saved it');
   await holds(() => stops(w, s0).length === 1, 1000, 'still exactly one Stopped after the resume');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants after the resume');

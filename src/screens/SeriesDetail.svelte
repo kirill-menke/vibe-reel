@@ -1,6 +1,9 @@
 <script>
-  import { decoded } from '../lib/decoded.js';
   import { onMount, onDestroy } from 'svelte';
+  import DetailHero from '../components/DetailHero.svelte';
+  import MetaRow from '../components/MetaRow.svelte';
+  import ProgLine from '../components/ProgLine.svelte';
+  import Episodes from '../components/Episodes.svelte';
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
   import Icon from '../components/Icon.svelte';
@@ -15,8 +18,9 @@
   import { P, playEpisode, playItem } from '../lib/player.svelte.js';
   import { S, takeDetailFocus } from '../lib/nav.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { focusKey, focusKeyInstant, focusEl, byKey, scrollElTo } from '../lib/focus.js';
-  import { pendingGroups, matchGroup, STATUS_LABEL, dlBar, dlTail } from '../lib/activity.svelte.js';
+  import { focusKey, focusKeyInstant } from '../lib/focus.js';
+  import { pendingGroups, matchGroup, STATUS_LABEL, dlBar, dlTail, ringClass } from '../lib/activity.svelte.js';
+  import { etaWords } from '../lib/words.js';
   import { canStream, playPending } from '../lib/pendingplay.js';
   import { mlMetadata } from '../lib/medialib.js';
   import { setPlayed } from '../lib/played.js';
@@ -41,12 +45,9 @@
 
   /** @type {Jf.BaseItemDto[]} */
   let seasons = $state([]);
-  /* Episode stills whose request failed (TVDB artwork is external and does go
-   * missing): show the .ph placeholder, not an empty dark box. By URL. */
-  /** @type {Record<string, boolean>} */
-  let badStill = $state({});
   /** @type {Jf.BaseItemDto[]} */
   let eps = $state([]);
+  let listOf = $state('');   // the season `eps` belongs to: `idx` moves at the press, the list when it has loaded
   /* The season's first episode *with* MediaSources — the hero's tech badges are
      the only reader of those on this page (a row plays via playEpisode(), which
      fetches the full item), so the list itself goes without. See fetchEps(). */
@@ -120,13 +121,13 @@
   const bg = $derived(imgUrl(series, 'Backdrop', { w: 1920 }) || imgUrl(series, 'Primary', { h: 1080 }));
   const season = $derived(seasons[idx] || /** @type {Jf.BaseItemDto} */ ({}));
   const nextEp = $derived(eps.find((e) => !(e.UserData && e.UserData.Played)) || eps[0] || null);
-  /* Partly watched: the button says Resume and where, like MovieDetail and the
-     Home hero, with the same thin progress bar — and offers Start over. */
+  /* Partly watched: the button says Resume and where, as a film's does, and the
+     bar and the time left stand beside the episode's name. */
   const nextUd = $derived(nextEp?.UserData || {});
   const nextResume = $derived(ticksToSec(nextUd.PlaybackPositionTicks));
   const nextCanResume = $derived(nextResume > 30 && !nextUd.Played);
   const nextPct = $derived(nextUd.PlayedPercentage ? Math.min(100, nextUd.PlayedPercentage) : 0);
-  /* when the button's episode ends: "35m left · ends 22:41" under the row */
+  /* when the button's episode ends: "35m left · ends 22:41" */
   const nextEnds = $derived(nextEp ? endsLine(nextEp) : '');
   onMount(watchClock);
   /* Tech badges (1080p, DD+, …) describe the files, so they read off an episode
@@ -137,18 +138,20 @@
     yearOf(series) + (series.Status === 'Continuing' ? '– ' : series.EndDate ? '–' + series.EndDate.slice(0, 4) : '')
   );
 
+  const count = (/** @type {number} */ n) => n + (n === 1 ? ' episode' : ' episodes');
   const seasonSum = $derived(
-    pidx != null
-      ? 'Season ' + pidx + ' · ' + rows.length + (rows.length === 1 ? ' episode' : ' episodes') + ' on the way'
-      : [
-          season.Name,
-          yearOf(season) || yearOf(series),
-          eps.length || rows.length === eps.length ? eps.length + (eps.length === 1 ? ' episode' : ' episodes') : '',
-          // pending rows interleaved below — a season still downloading read "0 episodes"
-          rows.length > eps.length ? rows.length - eps.length + ' on the way' : ''
-        ]
-          .filter(Boolean)
-          .join(' · ')
+    loading && !rows.length
+      ? ''
+      : pidx != null
+        ? count(rows.length) + ' on the way'
+        : [
+            yearOf(season) || yearOf(series),
+            eps.length || rows.length === eps.length ? count(eps.length) : '',
+            // a season still downloading would otherwise read "0 episodes"
+            rows.length > eps.length ? rows.length - eps.length + ' on the way' : ''
+          ]
+            .filter(Boolean)
+            .join(' · ')
   );
 
   const created = $derived(
@@ -232,6 +235,7 @@
       epErr = null;
       badgeEp = r.first;
       eps = r.items;
+      listOf = s?.Id || '';
       loading = false;
       if (await restoreBack()) return;
       if (retry && !mayRefocus()) return;
@@ -270,23 +274,6 @@
         playItem(ep, 0);
       })
       .catch((err) => toast('Couldn’t start this episode: ' + errText(err)));
-  }
-
-  /* See MovieDetail: ensureVisible() only scrolls far enough to reveal the
-     target, so refocusing the hero's button row (the top row) has to snap the
-     page fully back to the top itself. */
-  /** @param {FocusEvent} e */
-  function homeOnTopRow(e) {
-    const t = /** @type {Element | null} */ (e.target);
-    if (!t || !t.closest || !t.closest('.hero')) return;
-    const page = t.closest('.page');
-    if (!page) return;
-    const snap = () => {
-      const a = document.activeElement;
-      if (a && a.closest && a.closest('.hero')) scrollElTo(page, 0);
-    };
-    queueMicrotask(snap);
-    setTimeout(snap, 120);
   }
 
   /* Show a pending-only season: no Jellyfin query to make, the rows come
@@ -361,50 +348,6 @@
     seasonReq++;
   });
 
-  /* ▼ from the season pills lands on the next-up episode (scrolled into view by
-   * focusEl → ensureVisible), not on E1: that row is what you came for. Only
-   * from the pills' last row — a wrapped row below still gets geometry.
-   * Capture phase, so it runs before Keys.svelte's window handler. */
-  /** @param {KeyboardEvent} e */
-  function pillDown(e) {
-    if (e.keyCode !== 40 || S.screen !== 'detail' || S.search) return;
-    const a = /** @type {HTMLElement | null} */ (document.activeElement);
-    /* ▼ off the last episode enters the rail below at its start: the row is as
-     * wide as the screen, so geometry would pick a tile from the middle. */
-    if (a?.classList.contains('eprow') && !a.nextElementSibling) {
-      const first = document.querySelector('.screen .page > .rail .focus');
-      if (!first) return;
-      e.preventDefault();
-      e.stopPropagation();
-      focusEl(first);
-      return;
-    }
-    /* ▼ from Play / Start over / Trailer enters the pills on the season being shown, not
-     * on whichever pill happens to sit under the (wide) button. */
-    if (a && ['play', 'restart', 'trailer'].includes(/** @type {string} */ (a.dataset?.focus))) {
-      const sel = document.querySelector('.seasonrow .pill.active');
-      if (!sel) return;
-      e.preventDefault();
-      e.stopPropagation();
-      focusEl(sel);
-      return;
-    }
-    if (!a || !a.classList.contains('pill') || !a.closest('.seasonrow')) return;
-    if (!nextEp || pidx != null) return;
-    const bottom = a.getBoundingClientRect().bottom;
-    const below = [...document.querySelectorAll('.seasonrow .pill')].some((p) => p.getBoundingClientRect().top >= bottom);
-    if (below) return;
-    const el = byKey('ep-' + nextEp.Id);
-    if (!el) return;
-    e.preventDefault();
-    e.stopPropagation();
-    focusEl(el);
-  }
-  onMount(() => {
-    window.addEventListener('keydown', pillDown, true);
-    return () => window.removeEventListener('keydown', pillDown, true);
-  });
-
   /* The whole season. Jellyfin applies it to every episode below; if that
    * season is the one on screen, re-list it. */
   /** @param {number} i */
@@ -428,10 +371,68 @@
     return 'S' + (e.ParentIndexNumber || 0) + ':E' + (e.IndexNumber || 0);
   }
 
-  /** @param {Jf.BaseItemDto} e */
-  function epSub(e) {
-    return [fmtRuntime(e.RunTimeTicks), e.PremiereDate ? fmtDate(e.PremiereDate) : ''].filter(Boolean).join(' · ');
+  /** @param {Jf.BaseItemDto} e @returns {VR.EpCard} */
+  function epCard(e) {
+    const ud = e.UserData || {};
+    const pct = ud.PlayedPercentage ? Math.min(100, ud.PlayedPercentage) : 0;
+    const left = pct && !ud.Played ? timeLeft(e) : '';
+    return {
+      key: 'ep-' + e.Id,
+      num: e.IndexNumber ?? null,
+      name: e.Name || '',
+      still: imgUrl(e, 'Primary', { w: 440 }) || imgUrl(e, 'Thumb', { w: 440 }),
+      sub: [left || fmtRuntime(e.RunTimeTicks), e.PremiereDate ? fmtDate(e.PremiereDate) : ''].filter(Boolean).join(' · '),
+      plot: e.Overview || '',
+      plays: true,
+      watched: !!ud.Played,
+      pct,
+      open: () => playEpisode(e.Id),
+      hold: () => toggleEp(e),
+      enter: () => warmEp(e.Id),
+      leave: unwarmEp
+    };
   }
+
+  /** @param {Reel.ActivityItem} p a grab whose episode Jellyfin doesn't have yet @returns {VR.EpCard} */
+  function pendCard(p) {
+    const em = epMeta.get(p.season + ':' + p.episode);
+    return {
+      key: 'pep-' + p.id,
+      num: p.episode,
+      name: em?.title || p.episode_title || '',
+      still: em?.still || null,
+      sub: etaWords(dlTail(p)),
+      plot: em?.overview || (p.status === 'downloading' ? 'Downloading — ' + Math.round((p.progress || 0) * 100) + '%' : STATUS_LABEL[p.status] || p.status),
+      plays: canStream(p),
+      dl: { state: ringClass(p), fill: dlBar(p).fill },
+      open: () => pendClick(p)
+    };
+  }
+
+  const cards = $derived(rows.map((r) => (r.p ? pendCard(r.p) : epCard(r.e))));
+
+  const pills = $derived([
+    ...seasons.map((s, i) => {
+      // Jellyfin reports an empty season (all of it still downloading) as Played;
+      // ChildCount keeps that from wearing a watched ✓
+      const done = !!s.UserData?.Played && s.ChildCount !== 0;
+      return /** @type {VR.EpSeason} */ ({
+        key: 'season-' + i,
+        name: s.Name || '',
+        active: pidx == null && i === idx,
+        done,
+        armed: armed === i ? 'Hold again to mark ' + s.Name + (done ? ' unwatched' : ' watched') : '',
+        pick: () => {
+          disarm();
+          loadSeason(i, true);
+        },
+        hold: () => holdSeason(i),
+        blur: () => armed === i && disarm()
+      });
+    }),
+    // seasons that only exist in the download queue so far
+    ...pendSeasons.map((n) => ({ key: 'pseason-' + n, name: 'Season ' + n, active: pidx === n, pend: true, pick: () => selectPend(n) }))
+  ]);
 
   async function loadSeasons(retry = false) {
     seasonsErr = null;
@@ -531,6 +532,7 @@
         if (pidx == null && seasons[idx]?.Id === my) {
           badgeEp = er.first;
           eps = er.items;
+          listOf = my || '';
           epErr = null;
         }
       }
@@ -565,188 +567,67 @@
   });
 </script>
 
-<div class="screen" onfocusin={homeOnTopRow}>
+<div class="screen">
   <div class="page">
-    <div class="hero series">
-      <div class="backdrop">{#if bg}<img use:decoded={bg} alt="" />{/if}</div>
-      <div class="scrim-l"></div>
-      <div class="scrim-b"></div>
-      <div class="info">
-        <div class="title">{series.Name}</div>
-        <div class="metarow">
-          <span>{yr}</span>
-          <span class="dot">·</span>
-          <span
-            >{seasons.length}{seasons.length === 1 ? ' season' : ' seasons'}{series.RecursiveItemCount
-              ? ' · ' + series.RecursiveItemCount + ' episodes'
-              : ''}</span
-          >
-          {#if series.OfficialRating}<span class="dot">·</span><span class="fsk">{series.OfficialRating}</span>{/if}
-          {#if series.CommunityRating}<span class="star">★ {series.CommunityRating.toFixed(1)}</span>{/if}
-          {#if series.Genres?.length}<span class="dot">·</span><span class="genres">{series.Genres.slice(0, 3).join(' · ')}</span>{/if}
-          <!-- flex-basis:100% on .badgerow forces the wrap, so the tech badges
-               always get a row of their own instead of trailing the genres. -->
-          {#if badges.length}
-            <div class="badgerow">{#each badges as b (b)}<span class="chip sm">{b}</span>{/each}</div>
-          {/if}
-        </div>
-        {#if overview}<div class="overview">{overview}</div>{/if}
-        <div class="actions">
-          {#if nextEp}
-            <!-- playEpisode() resumes from the saved position by itself -->
-            <button class="btn primary big focus" class:hasbar={nextCanResume && nextPct} data-focus="play" onclick={() => playEpisode(nextEp.Id)}
-              onfocus={() => warmEp(nextEp.Id)} onblur={unwarmEp}
-              >▶ {#if nextCanResume}Resume {epNum(nextEp)} · {fmtTime(nextResume)}{:else}{nextUd.Played ? 'Watch again' : 'Next up'} · {epNum(nextEp)}{nextEp.Name
-                  ? ' “' + nextEp.Name + '”'
-                  : ''}{/if}{#if nextCanResume && nextPct}<span class="rbar"><i style="width:{nextPct}%"></i></span>{/if}</button
-            >
-            {#if nextCanResume}
-              <button class="btn ghost big focus" data-focus="restart" onclick={() => startOver(nextEp)}
-                ><Icon name="restart" inline />Start over</button
-              >
-            {/if}
-          {/if}
-          {#if trailer}
-            <button class="btn ghost big focus" data-focus="trailer" onclick={openTrailer}
-              ><Icon name="trailer" inline />Trailer</button
-            >
-          {/if}
-        </div>
-        {#if nextEnds}<div class="endsline" class:underbar={nextCanResume && nextPct}>{nextEnds}</div>{/if}
-      </div>
-    </div>
-
-    <div class="body">
-      <!-- The season picker belongs to the episode list it filters, so it lives
-           in the black content section rather than on the artwork: a row of its
-           own above the list, clear of the gold Next-up button (the hero's 36px
-           bottom inset + .body's 24px padding + the 12px here = 72px). Outside
-           .hero on purpose — homeOnTopRow() snaps the page back to the top for
-           anything focused inside the hero, and the pills must not do that. The
-           full 1792px content width also fits ten pills before wrapping, where
-           the hero row used to wrap after four. -->
-      {#if seasonsErr}
-        <LoadError title="Couldn’t load the seasons of “{series.Name}”" error={seasonsErr} retry={() => loadSeasons(true)} fkey="seasons-err" />
-      {:else if seasons.length || pendSeasons.length}
-        <div class="seasonrow">
-          {#each seasons as s, i (s.Id)}
-            <!-- Jellyfin reports an empty season (all of it still downloading) as
-                 Played; ChildCount keeps that from wearing a watched ✓ -->
-            {@const sDone = !!s.UserData?.Played && s.ChildCount !== 0}
-            <!-- a fully watched season carries a ✓ and a muted label -->
-            <button
-              class="pill focus"
-              class:active={pidx == null && i === idx}
-              class:done={sDone}
-              class:armed={armed === i}
-              data-focus="season-{i}"
-              data-hold
-              onclick={() => {
-                disarm();
-                loadSeason(i, true);
-              }}
-              onblur={() => armed === i && disarm()}
-              onokhold={() => holdSeason(i)}
-              >{#if armed === i}Hold again to mark {s.Name} {sDone ? 'unwatched' : 'watched'}{:else}{#if sDone}<Icon
-                    name="checkthin"
-                    inline
-                  />{/if}{s.Name}{/if}</button
-            >
-          {/each}
-          <!-- seasons that only exist in the download queue so far -->
-          {#each pendSeasons as n (n)}
-            <button class="pill pend focus" class:active={pidx === n} data-focus="pseason-{n}" onclick={() => selectPend(n)}
-              >Season {n}</button
-            >
-          {/each}
+    <DetailHero kind="series" {bg} item={series} title={series.Name || ''} {overview}>
+      {#snippet meta()}
+        <MetaRow
+          parts={[
+            yr,
+            seasons.length ? seasons.length + (seasons.length === 1 ? ' season' : ' seasons') : '',
+            series.RecursiveItemCount ? series.RecursiveItemCount + ' episodes' : ''
+          ]}
+          rating={series.CommunityRating}
+          cert={series.OfficialRating}
+          genres={series.Genres?.slice(0, 3)}
+          {badges}
+        />
+      {/snippet}
+      {#if nextEp}
+        <!-- what the button plays: its name, how far in it is, when it ends -->
+        <div class="nextline">
+          <div class="epline">{epNum(nextEp)}{nextEp.Name ? ' · ' + nextEp.Name : ''}</div>
+          {#if nextEnds}<ProgLine pct={nextCanResume ? nextPct : 0} text={nextEnds} />{/if}
         </div>
       {/if}
-      {#if !seasonsErr}
-      <div class="season-sum">
-        {seasonSum}{#if eps.length}<span class="holdhint">Hold OK on an episode or season to mark it watched</span>{/if}
+      <div class="actions">
+        {#if nextEp}
+          <!-- playEpisode() resumes from the saved position by itself -->
+          <button class="btn primary focus" data-focus="play" onclick={() => playEpisode(nextEp.Id)} onfocus={() => warmEp(nextEp.Id)} onblur={unwarmEp}
+            ><Icon name="play" inline />{nextCanResume
+              ? 'Resume ' + epNum(nextEp) + ' · ' + fmtTime(nextResume)
+              : (nextUd.Played ? 'Watch again · ' : 'Play ') + epNum(nextEp)}</button
+          >
+          {#if nextCanResume}
+            <button class="btn focus" data-focus="restart" onclick={() => startOver(nextEp)}><Icon name="restart" inline />Start over</button>
+          {/if}
+        {/if}
+        {#if trailer}
+          <button class="btn focus" data-focus="trailer" onclick={openTrailer}><Icon name="trailer" inline />Trailer</button>
+        {/if}
       </div>
+    </DetailHero>
 
-      <div class="eplist">
+    {#if seasonsErr}
+      <LoadError title="Couldn’t load the seasons of “{series.Name}”" error={seasonsErr} retry={() => loadSeasons(true)} fkey="seasons-err" under />
+    {:else}
+      <Episodes
+        seasons={pills}
+        eps={loading || epErr ? [] : cards}
+        list={pidx != null ? 'p' + pidx : listOf}
+        start={nextEp ? 'ep-' + nextEp.Id : ''}
+        sum={seasonSum}
+        hint={eps.length > 0}
+      >
         {#if loading}
           <Loading inline />
         {:else if epErr}
           <LoadError title="Couldn’t load the episodes" error={epErr} retry={() => loadSeason(idx, true, true)} fkey="eps-err" inline />
         {:else}
-          {#each rows as row (row.k)}
-            {#if row.p}
-              {@const p = row.p}
-              {@const em = epMeta.get(p.season + ':' + p.episode)}
-              {@const bar = dlBar(p)}
-              {@const phead = [em?.air_date ? fmtDate(em.air_date) : '', p.quality].filter(Boolean).join(' · ')}
-              <button class="eprow pend focus" data-focus="pep-{p.id}" onclick={() => pendClick(p)}>
-                <!-- No .progress under the thumbnail here: that bar means "how far
-                     you watched" everywhere else, and download progress now lives
-                     inline in the header line (.dlbar) instead. -->
-                <div class="thumb">
-                  {#if em?.still && !badStill[em.still]}<img loading="lazy" src={em.still} alt="" onerror={() => (badStill[em.still] = true)} />{:else}<div class="ph">on the way</div>{/if}
-                </div>
-                <div class="meta">
-                  <div class="line">
-                    <div class="etitle">
-                      S{p.season || 0}:E{p.episode || 0}{em?.title || p.episode_title ? ' · ' + (em?.title || p.episode_title) : ''}
-                    </div>
-                    <!-- air date · quality → the bar → speed · time left. The bar
-                         replaces the old right-hand percentage/"Queued" pill. -->
-                    <div class="esub">
-                      {#if phead}<span>{phead}</span>{/if}
-                      <span class="dlbar" class:idle={!bar.active}><i style="width:{bar.fill}%"></i></span>
-                      <span>{dlTail(p)}</span>
-                    </div>
-                  </div>
-                  <div class="plot">
-                    {em?.overview ||
-                      (p.status === 'downloading'
-                        ? 'Downloading — ' + Math.round((p.progress || 0) * 100) + '%'
-                        : STATUS_LABEL[p.status] || p.status)}
-                  </div>
-                </div>
-              </button>
-            {:else}
-              {@const e = row.e}
-              {@const eud = e.UserData || {}}
-              {@const epct = eud.PlayedPercentage ? Math.min(100, eud.PlayedPercentage) : 0}
-              <!-- w:320 for the 300×169 .thumb (h:260 fetched 462×260: ~40% more
-                   bytes, 2× the decoded pixels, and upscaled portrait fallbacks) -->
-              {@const img = imgUrl(e, 'Primary', { w: 320 }) || imgUrl(e, 'Thumb', { w: 320 })}
-              <button
-                class="eprow focus"
-                class:current={epct && !eud.Played}
-                class:watched={eud.Played}
-                data-focus="ep-{e.Id}"
-                onfocus={() => warmEp(e.Id)}
-                onblur={unwarmEp}
-                data-hold
-                onclick={() => playEpisode(e.Id)}
-                onokhold={() => toggleEp(e)}
-              >
-                <div class="thumb">
-                  {#if img && !badStill[img]}<img loading="lazy" src={img} alt="" onerror={() => (badStill[img] = true)} />{:else}<div class="ph">episode</div>{/if}
-                  {#if epct}<div class="progress"><i style="width:{epct}%"></i></div>{/if}
-                </div>
-                <div class="meta">
-                  <div class="line">
-                    <div class="etitle">{epNum(e)} · {e.Name || ''}</div>
-                    <div class="esub">{epSub(e)}</div>
-                  </div>
-                  <div class="plot">{e.Overview || ''}</div>
-                </div>
-                <!-- Sibling of .meta, not inside .line: .eprow is align-items:center,
-                     so the mark centres on the row instead of sitting on the
-                     title's baseline. -->
-                {#if eud.Played}<div class="echk" aria-label="Watched"><Icon name="checkthin" /></div>
-                {:else if epct}<div class="eleft">{timeLeft(e)}</div>{/if}
-              </button>
-            {/if}
-          {/each}
+          <div class="msg">No episodes here yet.</div>
         {/if}
-      </div>
-      {/if}
-    </div>
+      </Episodes>
+    {/if}
 
     {#if !loading}
       <CastRail people={series.People} />

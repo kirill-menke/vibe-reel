@@ -10,6 +10,7 @@ contains, or its builds bundle, the following third-party components.
 | libpgs 0.8.1 (`dist/libpgs.js`, unmodified) | `src/vendor/libpgs.js` | https://github.com/Arcus92/libpgs-js | MIT, Copyright (c) 2024 David Schulte | `src/vendor/libpgs.LICENSE` |
 | core-js 3.38.1 (parts, bundled inside libpgs.js by its upstream build) | `src/vendor/libpgs.js` | https://github.com/zloirock/core-js | MIT, Copyright (c) 2014-2024 Denis Pushkarev | `src/vendor/libpgs.LICENSE` |
 | Instrument Serif (Regular, Italic; latin + latin-ext WOFF2 subsets) | `phone/public/fonts/` | https://github.com/Instrument/instrument-serif | SIL Open Font License 1.1, Copyright 2022 The Instrument Serif Project Authors | `phone/public/fonts/OFL.txt` |
+| Inter 4.001 (variable weight; latin + latin-ext WOFF2 subsets) | `web/src/fonts/`, the UI font of the TV and web apps | https://github.com/rsms/inter | SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors | `web/src/fonts/Inter-LICENSE.txt` |
 | The two `sed` expressions of the Homebrew Channel's elevated `run-js-service` | `service/run-js-service` | https://github.com/webosbrew/webos-homebrew-channel | MIT, Copyright (c) 2021 webOS Brew | below |
 
 ## Bundled into the builds from npm (not in the repository)
@@ -26,8 +27,11 @@ up in that build, so the TV package and the phone app carry their notices.
 
 Everything else in the repository is original to this project, including the
 icons (`src/lib/icons.js`, `phone/src/lib/icons.js`,
-`docs/ios/vibereel-iphone/icons/`), the generated launcher/splash images and
-`public/refresh60.mp4` (one second of black 60p video made with ffmpeg).
+`docs/ios/vibereel-iphone/icons/`), the generated launcher/splash images,
+`public/refresh60.mp4` (one second of black 60p video made with ffmpeg) and the
+TV app's genre and background pictures (`public/genres/`, `public/bg-*.webp`,
+made for this project with an AI image generator; they show no real person,
+title or brand).
 The design mock-ups in `docs/ios/vibereel-iphone/` load Instrument Serif from
 Google Fonts at view time; nothing from there is checked in.
 

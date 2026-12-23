@@ -90,7 +90,7 @@ test('tv search: ▲ raises it, on-screen keyboard types "harbor", Done → firs
     await page.key('OK', { settle: 300 });
     await waitFocus(page, 'lk-add', 10000);
     assert(!(await searchUp(page)), 'Search is down under the detail');
-    await page.waitFor(() => /★ 7\.7/.test(document.querySelector('.screen .hero .metarow')?.textContent || ''), { what: 'metadata rating in the metarow', timeout: 8000 });
+    await page.waitFor(() => document.querySelector('.screen .hero .metarow .star')?.textContent.trim() === '7.7', { what: 'metadata rating in the metarow', timeout: 8000 });
     assert(srv.requests({ origin: 'ml', path: '/api/metadata/movie/900008' }).length > before, 'metadata was fetched for movie 900008');
     const hero = await page.eval(() => ({ title: document.querySelector('.screen .hero .title')?.textContent.trim(), meta: document.querySelector('.screen .hero .metarow')?.textContent.replace(/\s+/g, ' ').trim(), add: document.querySelector('[data-focus="lk-add"]')?.textContent.trim() }));
     assert.equal(hero.title, 'Harbor Lights');

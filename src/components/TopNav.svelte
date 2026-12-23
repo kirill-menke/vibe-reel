@@ -1,9 +1,8 @@
 <script module>
-  /* Home renders TopNav in each of its loading/failed/hero branches, so the
-   * avatar <img> is torn down and recreated when the rails land (~0.3 s into
-   * a cold boot) — while UserImage (a server-side resize) is still in flight.
-   * The dropped request was cancelled and fetched again. One session-long
-   * Image holds the load, so every later <img> of that URL reuses it.
+  /* Every tab has its own row, so the avatar <img> is torn down and recreated on
+   * each switch — while UserImage (a server-side resize) may still be in flight;
+   * the dropped request was cancelled and fetched again. One session-long Image
+   * holds the load, so every later <img> of that URL reuses it.
    * A user without a picture gets a 404, which the engine doesn't cache, so
    * noPic is module-level too and the held load's error fills it — else each
    * remounted <img> asked the server again. */
@@ -23,6 +22,9 @@
 
 <script>
   import Icon from './Icon.svelte';
+  import { GLYPH } from '../lib/icons.js';
+  import { clock, watchClock } from '../lib/clock.svelte.js';
+  import { endClock } from '../lib/speed.js';
   import { openHome, openLibrary, openLogin, openItem, openSearch } from '../lib/nav.svelte.js';
   import { HM, HM_BUTTON } from '../lib/header.svelte.js';
   import { news, unreadCount, markAllSeen, seasonActivity, getSeason, newsLine, searchState } from '../lib/news.svelte.js';
@@ -34,7 +36,7 @@
   import { cfg } from '../lib/config.js';
   import { focusKey } from '../lib/focus.js';
   import { LV, closeMenu } from '../lib/libview.svelte.js';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import SettingsMenu from './SettingsMenu.svelte';
   import MyLibraryMenu from './MyLibraryMenu.svelte';
   import { ME, MY, refreshMe, quotaSummary } from '../lib/me.svelte.js';
@@ -42,9 +44,11 @@
   /* children: an optional cluster on the same row, between the tabs and the
    * bell — the Movies/Shows sort & filter bar (LibraryBar.svelte).
    * solid: an opaque band behind the row, for a screen whose content scrolls
-   * under it (the Library grid; Home's hero art wants the glass). */
+   * under it (the Library grid); over Home's artwork it is only a scrim. */
   /** @type {{ active: string, children?: import('svelte').Snippet, solid?: boolean }} */
   let { active, children, solid = false } = $props();
+
+  onMount(watchClock);   // the time at the right end
 
   /* A dropdown must not outlive its screen. The menus are pointer-transparent
    * (.menuscrim), so a Magic Remote click on a tab navigates with one still
@@ -56,13 +60,13 @@
     closeMenu();
   });
 
-  /* [screen id, label, icon]. There is no Search tab: the magnifier beside the
-   * bell, or ▲ past this bar (Keys.svelte), raises the Search overlay in its
-   * place (openSearch()). Music is not a tab any more: it is its own app, VibeSpin. */
+  /* [screen id, label]. There is no Search tab: the magnifier beside the bell, or
+   * ▲ past this bar (Keys.svelte), raises the Search overlay in its place
+   * (openSearch()). Music is not a tab any more: it is its own app, VibeSpin. */
   const TABS = [
-    ['home', 'Home', 'home'],
-    ['movies', 'Movies', 'film'],
-    ['shows', 'Shows', 'tv']
+    ['home', 'Home'],
+    ['movies', 'Movies'],
+    ['shows', 'Shows']
   ];
 
   /** @param {string} id 'home' or a library tab */
@@ -71,7 +75,7 @@
     else openLibrary(id);
   }
 
-  /* new seasons + unseen "Ready to watch" landings share the bell's coin */
+  /* new seasons + unseen "Ready to watch" landings share the bell's badge */
   const unread = $derived(unreadCount() + unseenLanded());
   /* cfg is the current account; it only changes across a reload. */
   if (cfg.userId) holdPic(avatarUrl(cfg), cfg.userId);
@@ -159,13 +163,14 @@
 
 <div class="top" class:solid>
   {#if HM.open || LV.open}<div class="menuscrim"></div>{/if}
+  <svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true">{@html GLYPH}</svg>
   <div class="tabs">
-    {#each TABS as [id, label, icon] (id)}
+    {#each TABS as [id, label] (id)}
       <button
         class="tab focus"
         class:active={id === active}
         data-focus="tab-{id}"
-        onclick={() => go(id)}><Icon name={icon} /><span>{label}</span></button>
+        onclick={() => go(id)}>{label}</button>
     {/each}
   </div>
   {#if children}<div class="top-extra">{@render children()}</div>{/if}
@@ -290,5 +295,6 @@
         <MyLibraryMenu />
       {/if}
     </div>
+    <div class="clock">{endClock(clock.now, 0, 1)}</div>
   </div>
 </div>

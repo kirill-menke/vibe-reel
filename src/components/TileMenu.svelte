@@ -7,10 +7,10 @@
   import { S } from '../lib/nav.svelte.js';
   import { TM, pressRow, closeTileMenu, dropTileMenu } from '../lib/tilemenu.svelte.js';
 
-  const W = 470;      // #tile-menu's width in style.css
+  const W = 580;      // #tile-menu's width in nav.css
   const GAP = 26;     // clear of the tile's focus ring
   const EDGE = 48;    // from the screen's edges
-  const ROW = 56;     // one .opt row: room kept for a Trailer row still to come
+  const ROW = 60;     // one .opt row: room kept for a Trailer row still to come
 
   let el = $state(/** @type {HTMLDivElement | null} */ (null));
   let left = $state(0);

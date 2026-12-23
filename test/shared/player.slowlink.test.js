@@ -215,7 +215,7 @@ describe('slow-link hint', () => {
     expect(h.P.link).toBe(null);
   });
 
-  it('a steady reading refreshes P.link.at only after 60 s (TechGrid\'s 30-min clock)', async () => {
+  it('a steady reading refreshes P.link.at only after 60 s (the movie page\'s 30-min clock)', async () => {
     const h = await startPlayer({ item: film() });
     await baseline(h);
     await grow(h, 10000, 0.1);   // 0.2 media-s/s → 7 Mbit/s, judged at the 10.5 s tick

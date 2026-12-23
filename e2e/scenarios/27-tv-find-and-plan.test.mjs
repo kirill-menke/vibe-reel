@@ -49,7 +49,9 @@ test('tv recently added: movies and shows newest first, without a title already 
   await steer(page, 'tile-' + m.Id, { settle: 300 });
   await page.waitFor((n) => document.querySelector('.hero.home .info:not([inert]) .title')?.textContent === n, { what: 'the hero follows the tile', timeout: 4000 }, m.Name);
   assert(!(await page.eval(() => document.querySelector('.hero.home .info:not([inert]) [data-focus="hero-resume"]'))), 'no Play for a title whose OK opens the page');
-  assert.match(await page.eval(() => document.querySelector('.hero.home .info:not([inert]) .railhint').textContent), /^ends \d\d:\d\d · OK for details · Hold OK for more$/);
+  assert.match(await page.eval(() => document.querySelector('.hero.home .info:not([inert]) .metarow .ends').textContent), /^ends \d\d:\d\d$/);
+  const hint = () => page.eval(() => [...document.querySelectorAll('.screen.home .rhint')].filter((e) => getComputedStyle(e).opacity === '1').map((e) => e.textContent));
+  assert.deepEqual(await hint(), ['OK opens · Hold OK for options'], 'the rail in focus, and only that one, says what OK does');
   await page.key('OK', { settle: 300 });
   await waitFocus(page, 'play', 10000);
   await page.key('Back', { settle: 300 });
@@ -100,7 +102,7 @@ test('tv end times: Home’s hero, a movie page and a show page say when the tit
   await assertEnds(page, () => page.eval(() => document.querySelector('.hero.movie .metarow .ends').textContent), m.RunTimeTicks / 1e7, '');
 });
 
-test('tv show page: ▼ off the last episode enters Cast at its start; Back from an actor and from a similar show lands on their tiles', { fast: false, timeout: 90000 }, async (t) => {
+test('tv show page: ▼ off the last episode enters Cast, ▲ goes back to the episodes; Back from an actor and from a similar show lands on their tiles', { fast: false, timeout: 90000 }, async (t) => {
   const { page, srv } = t;
   const w = srv.world;
   const s = w.byName('Series', 'Northern Line');
@@ -115,15 +117,13 @@ test('tv show page: ▼ off the last episode enters Cast at its start; Back from
   await page.waitFor(() => document.querySelectorAll('.screen .page > .rail').length === 2, { what: 'Cast + More Like This', timeout: 6000 });
   assert.deepEqual(await page.eval(() => [...document.querySelectorAll('.screen .page > .rail h2')].map((h) => h.textContent)), ['Cast', 'More Like This']);
 
-  const last = await page.eval(() => [...document.querySelectorAll('.screen .eprow')].at(-1).dataset.focus);
+  const last = await page.eval(() => [...document.querySelectorAll('.screen .tile.ep')].at(-1).dataset.focus);
   await steer(page, last, { settle: 120 });
   await page.key('Down', { settle: 400 });
-  const first = await page.eval(() => document.querySelector('.cast-strip .cast').dataset.focus);
-  assert.equal(await focused(page), first, 'the first actor');
+  assert.match(await focused(page), /^cast-/, '▼ enters the cast');
   await page.key('Up', { settle: 400 });
-  assert.equal(await focused(page), last, '▲ goes back to the last episode');
+  assert.match(await focused(page), /^ep-/, '▲ goes back to the episodes, not past them to the seasons');
   await page.key('Down', { settle: 400 });
-  await page.key('Right', { settle: 200 });
   const actor = await focused(page);
   assert.match(actor, /^cast-/);
   await page.key('OK', { settle: 300 });

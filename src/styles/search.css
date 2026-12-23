@@ -1,0 +1,129 @@
+/* The Search overlay (Search.svelte), its keyboard, and the lists it offers
+   while nothing is typed (Browse.svelte).
+
+   There is no Search tab: the magnifier, ▲ past the tab row or a wheel-up at the
+   top of the page raises this over the mounted tab, whose screen fades out
+   underneath. Opacity + transform only, so the swap stays on the compositor;
+   visibility follows the fade so the faded screen can't be hit or focused, and
+   flips back instantly on the way in. The overlay's own .page is transparent so
+   the two crossfade rather than the overlay painting a slab over the screen. */
+.screen { transition: opacity .28s ease, visibility 0s; }
+body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .28s ease, visibility 0s linear .28s; }
+#search { position: fixed; inset: 0; z-index: 50; opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .28s ease, visibility 0s linear .28s; }
+#search.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .28s ease, visibility 0s; }
+/* `.top` is position:absolute; making the overlay's `.page` its containing block
+   lets the bar scroll away with the results instead of pinning over them. */
+#search .page { position: relative; background: transparent; }
+#search .top { height: 156px; }
+#search .top::before { display: none; }
+#search .grid-wrap { padding-top: 172px; }
+
+/* ---------- the bar ----------
+   Not a text field (see Search.svelte), but it looks like one, so its focus is
+   the artwork's ring and not a control's gold fill: what is typed stays white. */
+#search .sbar { display: flex; align-items: center; gap: 20px; width: 1180px; height: 76px; padding: 0 34px;
+  border-radius: 38px; background: #202025; color: var(--t2); cursor: text; transform: translateY(-28px);
+  transition: transform .34s cubic-bezier(.2,.8,.3,1); }
+#search.on .sbar { transform: none; }
+#search .sbar svg { width: 32px; height: 32px; display: block; flex: none; }
+#search .sbar.focus:focus { outline: var(--ring); outline-offset: var(--ring-gap); color: #fff; }
+#search .sbar.typing { color: #fff; background: #2b2b31; }
+#search .sq { flex: 1; min-width: 0; font-size: 30px; font-weight: 550; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; }
+#search .sq.ph { color: var(--t3); font-weight: 450; }
+/* A still caret, not a blinking one: an always-running animation keeps the
+   compositor busy (~16% of a core measured for the marquee; see MQ_LOOPS in focus.js). */
+#search .sq .caret { display: inline-block; width: 3px; height: 36px; margin-left: 4px; border-radius: 2px; background: var(--accent); flex: none; }
+#search .skhint { flex: none; font-size: 22px; color: var(--t3); opacity: 0; }
+#search .sbar:focus .skhint { opacity: 1; }
+
+/* ---------- the keyboard (Keyboard.svelte) ----------
+   Docked at the bottom of the screen like the webOS keyboard, the results live
+   above it (the page under it gets the panel's height as bottom padding, so the
+   wheel can still bring every result up). Solid like the menus: a translucent
+   panel lets bright posters through on this TV's graphics plane. */
+#search .skb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column;
+  align-items: center; gap: 12px; padding: 30px 0 46px; background: var(--panel);
+  border-top: 1px solid var(--line); animation: skb-in .18s ease-out; }
+@keyframes skb-in { from { transform: translateY(48px); opacity: 0; } }
+#search.kb .grid-wrap { padding-bottom: 440px; }
+#search .skrow { display: flex; gap: 12px; }
+#search .skey { width: 126px; height: 68px; border-radius: 16px; background: rgba(255,255,255,.09); color: #fff;
+  font-size: 29px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+#search .skey.wide { width: 957px; font-size: 25px; }
+#search .skey.mid { width: 263px; font-size: 25px; }
+#search .skey svg { width: 34px; height: 34px; }
+#search .skey.done { background: var(--glass2); }
+#search .skey.focus:focus { background: var(--accent); color: var(--accent-ink); }
+
+/* ---------- before anything is typed ---------- */
+#search .recents { display: flex; align-items: center; gap: 20px; margin-bottom: 44px; }
+#search .rhead { flex: none; font-size: 23px; color: var(--t3); }
+#search .rchips { display: flex; gap: 12px; min-width: 0; overflow: hidden; }
+#search .rchip { flex: none; height: 56px; padding: 0 26px; border-radius: 28px; background: rgba(255,255,255,.07);
+  color: var(--t1); font-size: 24px; font-weight: 550; white-space: nowrap; }
+#search .shint { color: var(--t2); font-size: 26px; line-height: 38px; }
+#search .emptycard { padding: 60px 0 0; }
+/* full-bleed like Home's: the rail's own gutters replace .grid-wrap's */
+#search .rail.strend { margin: 48px calc(-1 * var(--gut)) 0; }
+
+/* ---------- lists: cards (Browse.svelte) ----------
+   Published rankings wear the posters that lead them, on the right of a solid
+   card that carries the name (three across for the Top 250s, four for the other
+   lists). A genre is a picture of its own (public/genres), five across, the name
+   on its dark side. While a list loads, the cards dim and the pressed one shows
+   the gold bars.
+
+   The stack is deliberately flat — straight posters, zero-blur shadows, no focus
+   shadow: rotated posters with blurred shadows cost this TV's GPU ~2.5 s of
+   raster per few D-pad moves (measured 2026-09-28; 18 fps → ~55 fps without
+   them). */
+.browse { transition: opacity .15s ease; }
+.browse.dim .catcard:not(.busy) { opacity: .45; }
+.bhead { margin: 48px 0 22px; font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -.015em; }
+.cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.cats.lead { grid-template-columns: repeat(3, 1fr); }
+.cats.genres { grid-template-columns: repeat(5, 1fr); }
+/* Every card is its own compositor layer (will-change), and the focus ring is a
+   second, pre-rastered layer inside it whose opacity flips — so a D-pad move is
+   transform + opacity only and rasters nothing. Before, the scale transition
+   promoted the card to a layer and demoted it again when it ended, and each
+   switch re-rastered that strip of the whole Search page layer, posters and
+   gradients included, as did painting the outline (measured on the TV at 60 Hz,
+   2026-09-29, 40 presses at a held-▼ pace of 70 ms, 2 runs each: 19–24% → 0.5–0.7%
+   dropped frames, worst press-to-frame 222–241 → 33–37 ms, GPU raster flushes
+   ~430 → ~130). The flip side: the card's layer keeps its 1× raster while it
+   is scaled up. The clip the pictures need lives on .ccart — overflow:hidden on
+   the card would clip the ring, which sits outside it. */
+.catcard { position: relative; height: 176px; border-radius: 18px; will-change: transform; background: #1a1a1f; transition: opacity .15s ease; }
+.cats.lead .catcard { height: 236px; }
+.cats.genres .catcard { height: 187px; }
+.catcard .ccart { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; }
+.catcard .ccart img { position: absolute; top: calc(16% + var(--i) * 7%); right: calc(5% + var(--i) * 12.5%); height: 100%; aspect-ratio: 2 / 3;
+  object-fit: cover; border-radius: 8px; box-shadow: -6px 0 0 rgba(10,10,12,.55); z-index: calc(3 - var(--i)); }
+.cats.lead .catcard .ccart img { top: calc(14% + var(--i) * 6%); right: calc(4% + var(--i) * 11%); }
+.catcard .ccart img.whole { top: 0; right: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+/* a solid left edge the title sits on, fading over the posters */
+.catcard:not(.pic)::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: 18px;
+  background: linear-gradient(90deg, #1a1a1f 42%, rgba(26,26,31,.7) 60%, rgba(26,26,31,0) 82%); }
+.catcard .cctxt { position: absolute; left: 28px; bottom: 24px; right: 50%; z-index: 5; }
+.cats.genres .catcard .cctxt { left: 24px; bottom: 20px; right: 24px; }
+.catcard .cck { font-size: 21px; line-height: 28px; font-weight: 500; color: var(--t2); }
+.catcard .cct { margin-top: 2px; font-size: 28px; line-height: 33px; font-weight: 750; letter-spacing: -.015em; text-wrap: balance; }
+.catcard .cct.long { font-size: 25px; line-height: 30px; }
+.cats.lead .catcard .cct { font-size: 40px; line-height: 44px; letter-spacing: -.025em; }
+.catcard .mlbars { position: absolute; right: 26px; top: 22px; z-index: 5; }
+/* the focus ring, where --ring at --ring-gap would draw it */
+.catcard::before { content: ''; position: absolute; inset: -8px; z-index: 7; pointer-events: none;
+  border: var(--ring); border-radius: 26px; opacity: 0; will-change: opacity; }
+.catcard.focus:focus { transform: scale(1.03); z-index: 6; transition: transform .15s ease-out; }
+.catcard.focus:focus::before { opacity: 1; }
+
+/* ---------- an open list ---------- */
+.chart .chhead { margin: 0 0 40px; }
+.chart .cht { font-size: 60px; line-height: 68px; font-weight: 800; letter-spacing: -.03em; }
+.chart .chk { margin-top: 6px; font-size: 25px; line-height: 34px; color: var(--t2); }
+/* a genre's Movies / Shows switch */
+.chart .chkinds { display: flex; gap: 10px; margin-top: 24px; }

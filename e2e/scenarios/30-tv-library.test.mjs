@@ -210,3 +210,22 @@ test('tv library: Back from a detail opened from row 3 returns focus to that til
   assert(back.length <= 1 && (!back.length || back[0].Limit === String(PAGE)), 'a cached (or one-page) return: ' + JSON.stringify(back));
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants after Back');
 });
+
+test('tv library: ▲ from deep in the grid climbs row by row, and only the first row leads to the tab row that stays on the screen above it', { fast: false }, async (t) => {
+  const { page } = t;
+  await openMovies(t);
+  const at = () => page.eval(() => [...document.querySelectorAll('.screen .grid .tile')].indexOf(document.activeElement));
+  await page.key('Down', { settle: 250 });
+  const first = await at();
+  assert(first >= 0 && first < 7, 'in the first row: ' + first);
+  for (let i = 0; i < 4; i++) await page.key('Down', { settle: 250 });
+  assert.equal(await at(), first + 28, 'four rows further down');
+  const up = [];
+  for (let i = 0; i < 4; i++) {
+    await page.key('Up', { settle: 250 });
+    up.push(await at());
+  }
+  assert.deepEqual(up, [21, 14, 7, 0].map((n) => first + n), 'one row per press');
+  await page.key('Up', { settle: 250 });
+  assert.match(await focused(page), /^(tab|lv|nav)-/, 'then the tab row');
+});

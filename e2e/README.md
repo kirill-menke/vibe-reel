@@ -392,6 +392,8 @@ Every exported name, one line each. `t` is the test context, `page` a `Page`, `w
 - `press(page, 'Right Right Enter')` — a key sequence
 - `steer(page, key)` — D-pad by geometry onto `data-focus=key`: `await steer(page, 'tile-' + m.Id)`
 - `kbType(page, 'dune')` — type on Search's own keyboard with the D-pad
+- `epCards(page)` — the episodes on screen (show page, search result, download): `(await epCards(page)).map((e) => e.title)`; also `key`, `sub`, `watched`, `tick`, `pend`
+- `epInfo(page)` — `[heading, synopsis]` under them, of the episode in focus: `assert.equal((await epInfo(page))[1], ep.Overview)`
 - `checkFocusInvariants`, `scopeKeys`, `sleep`, `holds` — re-exported (below / page.mjs)
 
 ### `lib/invariants.mjs`

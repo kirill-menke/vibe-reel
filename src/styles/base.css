@@ -1,0 +1,178 @@
+/* Tokens, type, the focus language, and what every screen uses: buttons, chips,
+   the facts line, loading, errors, toasts. */
+
+/* ---------- type ----------
+   Inter, with every weight. The old 'Helvetica Neue', Helvetica stack matches
+   nothing on webOS: the TV drew the whole app in LG Display, which has a single
+   weight, so no title, heading or button was ever bolder than its text (measured
+   over CDP, 2026-12-23). LG Smart UI (on the TV, four weights) backs up what
+   Inter's Latin subsets don't cover. The files are the web client's
+   (web/src/fonts, SIL OFL, its text goes into LICENSES.txt). They load from the
+   app's own directory behind the splash, so `block` never shows. */
+@font-face {
+  font-family: 'Inter VR'; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url('../../web/src/fonts/Inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter VR'; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url('../../web/src/fonts/Inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --bg: #0a0a0c;
+  --bg-rgb: 10, 10, 12;
+  --canvas: #050506;
+  --panel: #161619;             /* menus and cards: solid, see .lvmenu */
+  --accent: #e6b450;
+  --accent-ink: #14110a;
+  --err: #ec8f87;               /* failures and warnings */
+  /* text on --bg, brightest first; --t3 is the quietest that is still text (6:1) */
+  --t1: rgba(255, 255, 255, .88);
+  --t2: rgba(255, 255, 255, .7);
+  --t3: rgba(255, 255, 255, .56);
+  --t4: rgba(255, 255, 255, .36);   /* separators and idle icons, never text */
+  --glass: rgba(255, 255, 255, .12);    /* a control at rest */
+  --glass2: rgba(255, 255, 255, .22);   /* selected, or the main action at rest */
+  --line: rgba(255, 255, 255, .1);
+  --gut: 80px;                  /* the screen's left and right margin */
+  --ring: 4px solid var(--accent);
+  --ring-gap: 4px;
+  --font: 'Inter VR', 'LG Smart UI', 'Helvetica Neue', Helvetica, system-ui, sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--canvas); color: #fff;
+  font-family: var(--font); cursor: default; }
+#app { width: 100%; height: 100%; background: var(--bg); }
+img { display: block; }
+::-webkit-scrollbar { width: 0; height: 0; }
+button { font: inherit; color: inherit; background: none; border: none; text-align: left; }
+.hidden, [hidden] { display: none !important; }
+/* words behind a mark, for screen readers and tests */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* lifecycle.js marks images that failed to load: no broken-image glyph. */
+img.imgfail { visibility: hidden; }
+
+/* ---------- focus ----------
+   One rule everywhere: gold belongs to what has the focus.
+     a control (tab, button, pill, menu row, key, transport button) fills with
+       gold and takes dark ink;
+     artwork (poster, still, category card, face) gets a gold ring, a dark gap
+       away from the picture so it reads on any poster, and grows a little.
+   Nothing else is filled with gold: what is only *selected* is lit white
+   (--glass2), and progress is a thin gold line. So there is one gold thing on
+   the screen, and it is where OK goes. The fill switches at once, with no
+   transition: a colour transition repaints every frame, and on a TV a focus that
+   lags the thumb reads as a slow remote. */
+.focus { outline: none; }
+.btn.focus:focus, .pill.focus:focus, .tab.focus:focus, .lvbtn.focus:focus, .hbtn.focus:focus, .rchip.focus:focus,
+.skey.focus:focus, .cbtn.focus:focus, .pillbtn.focus:focus,
+.lvmenu .opt.focus:focus, #player-menu .opt.focus:focus, #chapter-menu .opt.focus:focus {
+  background: var(--accent); color: var(--accent-ink); }
+
+.screen { width: 100%; height: 100%; }
+.page { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--bg); }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 13px; height: 68px; padding: 0 32px;
+  border-radius: 34px; font-size: 26px; font-weight: 650; letter-spacing: -.005em; white-space: nowrap; color: #fff;
+  background: var(--glass); }
+.btn.primary { background: var(--glass2); }
+.btn.focus:focus { transform: scale(1.04); }
+.btn.busy { opacity: .6; }
+.btn .gi svg { width: 1.12em; height: 1.12em; }
+.actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+
+/* inline SVG icon inside a text label */
+.gi { display: inline-flex; align-items: center; vertical-align: -0.16em; }
+.gi svg { width: 1.05em; height: 1.05em; display: block; }
+
+/* ---------- the facts line and its chips (MetaRow.svelte) ---------- */
+.metarow { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; font-size: 25px; line-height: 34px;
+  font-weight: 550; color: var(--t1); font-variant-numeric: tabular-nums; }
+.metarow .mt + .mt { margin-left: -6px; }
+.metarow .mt + .mt::before { content: '·'; margin-right: 12px; color: var(--t4); }
+.metarow .star { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.metarow .star .gi { color: var(--accent); }
+.metarow .genres { color: var(--t2); font-weight: 450; }
+.metarow .badgerow { display: flex; gap: 10px; }
+.fsk { height: 32px; padding: 0 10px; border: 2px solid rgba(255,255,255,.36); border-radius: 7px; font-size: 19px;
+  line-height: 28px; font-weight: 650; }
+.chip { height: 34px; padding: 0 12px; border-radius: 8px; background: rgba(255,255,255,.14); font-size: 20px;
+  line-height: 34px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+
+.overview { font-size: 26px; line-height: 38px; font-weight: 420; color: rgba(255,255,255,.84); text-wrap: pretty; }
+/* small headings over a group: menu sections, the facts under a hero */
+.eyebrow { font-size: 21px; line-height: 28px; font-weight: 600; color: var(--t3); }
+/* how far in: a thin bar, and in words ("1h 16m left · ends 22:41") */
+.progline { display: flex; align-items: center; gap: 18px; height: 30px; }
+.progbar { flex: none; width: 260px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.24); overflow: hidden; }
+.progbar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.endsline { font-size: 24px; line-height: 30px; font-weight: 550; color: var(--t1); font-variant-numeric: tabular-nums; }
+.endsline::first-letter { text-transform: uppercase; }
+
+/* Inline hint vs. error text, for any screen: a quiet one-liner under a control. */
+.msg { font-size: 23px; line-height: 1.4; color: var(--t2); }
+.msg.err { color: var(--err); }
+.loading { color: var(--t2); font-size: 26px; line-height: 38px; }
+
+/* ---------- loading indicator (Loading.svelte) ----------
+   The opening beat of the splash — five gold bars breathing — reused wherever a
+   screen waits on data, so a tab switch never flashes a text placeholder.
+   Geometry matches Splash.svelte: 16.5px bars on a 36px pitch, heights sweeping
+   48…108px (scaleY .444…1), one period ≈ .87s, neighbours 1.7rad ≈ .235s apart.
+   Animated with transform only — compositor-driven, no per-frame layout. */
+.vload { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; }
+.vload.inline { position: static; padding: 80px 0; }
+.vload-bars { display: flex; align-items: center; gap: 19.5px; height: 108px; }
+.vload-bars i { display: block; width: 16.5px; height: 108px; border-radius: 8.25px; background: var(--accent);
+  transform: scaleY(.444); will-change: transform;
+  animation: vload-pulse .435s ease-in-out infinite alternate; }
+@keyframes vload-pulse { from { transform: scaleY(.444); } to { transform: scaleY(1); } }
+/* the same beat, small: a card or a tile that is working on something */
+.mlbars { display: flex; align-items: center; gap: 6px; height: 34px; }
+.mlbars i { display: block; width: 6px; height: 34px; border-radius: 3px; background: var(--accent);
+  transform: scaleY(.4); will-change: transform; animation: vload-pulse .435s ease-in-out infinite alternate; }
+.mlbars i:nth-child(2) { animation-delay: -.145s; }
+.mlbars i:nth-child(3) { animation-delay: -.29s; }
+
+/* ---------- when there is nothing to show ----------
+   .loaderr (LoadError.svelte): a screen or a list that didn't load — what, why,
+   and the ways on. .emptycard: nothing here, by design. Both stand at the left
+   gutter where the page's content would, over a dim picture of an empty cinema
+   (.scene, public/bg-cinema.webp) when they own the whole screen. */
+.scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.scene img { width: 100%; height: 100%; object-fit: cover; opacity: .75; }
+.scene::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(var(--bg-rgb), .92) 0%, rgba(var(--bg-rgb), .55) 45%, rgba(var(--bg-rgb), .1) 80%); }
+.loaderr, .emptycard { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
+  padding: 0 var(--gut); max-width: 1200px; }
+.loaderr { min-height: 100%; justify-content: center; }
+.loaderr .t, .emptycard .t { font-size: 48px; line-height: 58px; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
+.loaderr .why, .emptycard .s { font-size: 26px; line-height: 38px; color: var(--t2); max-width: 860px; }
+.loaderr .actions, .emptycard .actions { margin-top: 24px; }
+/* .under: below a tab row (Home, the library grids); .inline: inside a page that did load */
+.loaderr.under, .emptycard { min-height: 0; justify-content: flex-start; padding-top: 330px; }
+/* a grid's wrapper brings its own margins: the same spot on the screen */
+.grid-wrap > .loaderr.under, .grid-wrap > .emptycard { padding: 154px 0 0; }
+.loaderr.inline { min-height: 0; padding: 20px 0 40px; }
+.loaderr.inline .t { font-size: 30px; line-height: 38px; }
+.loaderr.inline .actions { margin-top: 10px; }
+
+/* ---------- toast ---------- */
+#toast { position: fixed; left: var(--gut); bottom: 56px; z-index: 200; max-width: 1100px; padding: 18px 30px; border-radius: 18px;
+  background: #26262b; color: #fff; font-size: 25px; line-height: 34px; font-weight: 550; white-space: pre-line;
+  opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: 1; }
+#toast .undo { margin-left: 26px; color: var(--accent); font-weight: 700; }
+#toast .undo .gi { margin-right: 10px; }
+/* During playback the bottom-left corner belongs to the transport (and the
+   subtitles), so toasts drop from the top centre instead. */
+body:has(#video-layer:not([hidden])) #toast { left: 50%; bottom: auto; top: 56px; transform: translateX(-50%);
+  text-align: center; }
+
+/* refresh60.js: the 1 s clip that puts the TV back to 60 Hz after a 50/48 Hz
+   video. It must be on screen to count, so it plays under all page content. */
+video.rate60 { position: fixed; left: 0; top: 0; width: 128px; height: 72px; z-index: -1; pointer-events: none; }

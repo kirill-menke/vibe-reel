@@ -8,13 +8,14 @@
   import TopNav from '../components/TopNav.svelte';
   import LibraryBar from '../components/LibraryBar.svelte';
   import Icon from '../components/Icon.svelte';
+  import Scene from '../components/Scene.svelte';
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
   import Tile from '../components/Tile.svelte';
   import PendingTile from '../components/PendingTile.svelte';
   import { cfg } from '../lib/config.js';
   import { api, qs, cached, revalidate, errText, GRID_FIELDS, itemsPath } from '../lib/api.js';
-  import { S, takeGridFocus } from '../lib/nav.svelte.js';
+  import { S, openSearch, takeGridFocus } from '../lib/nav.svelte.js';
   import { focusKey, focusKeyInstant, scrollElTo, focusLost, recoverFocus } from '../lib/focus.js';
   import { viewOf, sortOf, isFiltered, clearFilters } from '../lib/libview.svelte.js';
   import { openTileMenu } from '../lib/tilemenu.svelte.js';
@@ -167,13 +168,15 @@
 
   /* The first two rows are on screen the instant the grid mounts, so they load
    * eagerly; everything below stays lazy (and content-visibility'd, see
-   * `.grid .tile:not(:focus)` in style.css) and loads as it scrolls in.
+   * `.grid .tile` in tiles.css) and loads as it scrolls in.
    * Pending tiles lead the grid, so they consume the budget first and the
    * library tiles behind them are offset by however many there are. */
   const EAGER_ROWS = 2 * 7;
 
-  const emptyText = $derived(
-    'No ' + (view.unwatched ? 'unwatched ' : '') + (view.genre ? view.genre + ' ' : '') + noun[1]
+  const what = $derived((view.unwatched ? 'unwatched ' : '') + (view.genre ? view.genre + ' ' : ''));
+  /* "54 movies", "8 unwatched Drama movies", "12 shows · 2 on the way" */
+  const count = $derived(
+    [total + ' ' + what + noun[total === 1 ? 0 : 1], fresh.length ? fresh.length + ' on the way' : ''].filter(Boolean).join(' · ')
   );
 
   /** @param {number} start @param {number} limit */
@@ -431,24 +434,25 @@
       {#if loading}
         <Loading />
       {:else if error}
+        <Scene />
         <LoadError title="Couldn’t load {noun[1]}" reason={error} retry={retryLoad} busy={retrying} retryKey="lib-retry"
           fkey="lib" under back={false} auto={false} />
       {:else if !items.length && !fresh.length}
         <!-- Nothing matches — with a filter on the way out is right here; an
              unfiltered empty grid is a library with nothing in it yet. -->
-        <div class="libempty" class:dim={refreshing}>
-          <div class="icon"><Icon name={shows ? 'tv' : 'film'} /></div>
-          <div class="t">{emptyText}</div>
+        <Scene />
+        <div class="emptycard" class:dim={refreshing}>
+          <div class="t">No {what}{noun[1]}</div>
           {#if isFiltered(tab)}
-            <div class="s">Nothing here matches. Try another genre, or show everything.</div>
+            <div class="s">Try another genre, or show everything.</div>
+            <div class="actions"><button class="btn primary focus" data-focus="lv-clear" onclick={clearAll}>Clear filters</button></div>
           {:else}
-            <div class="s">Nothing here yet — ▲ on the tab to search for something to add.</div>
-          {/if}
-          {#if isFiltered(tab)}
-            <button class="btn ghost big focus" data-focus="lv-clear" onclick={clearAll}>Clear filters</button>
+            <div class="s">Search for one and add it. You can watch while it is still downloading.</div>
+            <div class="actions"><button class="btn primary focus" data-focus="lv-search" onclick={openSearch}><Icon name="search" inline />Search</button></div>
           {/if}
         </div>
       {:else}
+        <div class="gridcount">{count}</div>
         <div class="grid" class:dim={refreshing}>
           {#each fresh as g, i (g.key)}
             <PendingTile group={g} eager={i < EAGER_ROWS} />
@@ -461,7 +465,7 @@
           {#if moreErr}
             <!-- a failed next page: paging stops here until OK (or a backoff retry) -->
             <div class="gridfail">
-              <button class="btn ghost big focus" class:busy={more} data-focus="grid-more-retry" onclick={() => loadMore('manual')}
+              <button class="btn focus" class:busy={more} data-focus="grid-more-retry" onclick={() => loadMore('manual')}
                 >{more ? 'Loading…' : 'Couldn’t load more — OK to retry'}</button
               >
             </div>

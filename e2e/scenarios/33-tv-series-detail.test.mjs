@@ -1,13 +1,13 @@
 /* TV SeriesDetail (SeriesDetail.svelte): the start season (first not fully
  * watched — api.js startSeason), season pills and the two /Shows/{id}/Episodes
- * requests per season (rows without MediaSources + a Limit=1 MediaSources one
- * for the hero badges), hold-OK watched toggles on an episode row (one hold)
+ * requests per season (cards without MediaSources + a Limit=1 MediaSources one
+ * for the hero badges), hold-OK watched toggles on an episode (one hold)
  * and a season pill (armed by the first hold, committed by the second), the
- * activity feed's not-yet-imported episodes as dimmed .eprow.pend rows and a
+ * activity feed's not-yet-imported episodes as .ep.pend cards with their own bar and a
  * queue-only season's own pill, and the inline episodes LoadError + Retry. */
 import { test, assert } from '../lib/runner.mjs';
 import { addPending } from '../lib/world.mjs';
-import { bootTv, waitFocus, focused, checkFocusInvariants } from '../lib/tv.mjs';
+import { bootTv, waitFocus, focused, checkFocusInvariants, epCards, epInfo } from '../lib/tv.mjs';
 
 async function openShow(t, name) {
   const { page, srv } = t;
@@ -29,23 +29,19 @@ async function openShow(t, name) {
   return { s, uid: await page.eval(() => localStorage.getItem('reel.userId')) };
 }
 
-const view = (page) =>
-  page.eval(() => {
-    const s = document.querySelector('.screen');
-    return {
-      pills: [...s.querySelectorAll('.seasonrow .pill')].map((p) => ({ key: p.dataset.focus, text: p.textContent.trim(), active: p.classList.contains('active'), done: p.classList.contains('done'), pend: p.classList.contains('pend') })),
-      rows: [...s.querySelectorAll('.eplist .eprow')].map((r) => ({ key: r.dataset.focus, title: r.querySelector('.etitle')?.textContent.trim(), plot: r.querySelector('.plot')?.textContent.trim(), watched: r.classList.contains('watched'), tick: !!r.querySelector('.echk'), pend: r.classList.contains('pend') })),
-      sum: s.querySelector('.season-sum')?.firstChild?.textContent.trim() ?? null
-    };
-  });
+const view = async (page) => ({
+  pills: await page.eval(() => [...document.querySelectorAll('.screen .seasonrow .pill')].map((p) => ({ key: p.dataset.focus, text: p.textContent.trim(), active: p.classList.contains('active'), done: p.classList.contains('done'), pend: p.classList.contains('pend') }))),
+  rows: await epCards(page),
+  sum: await page.eval(() => document.querySelector('.screen .season-sum')?.textContent.trim() ?? null)
+});
 
 const epQueries = (srv, sid) =>
   srv.requests({ origin: 'jf', method: 'GET', path: `/Shows/${sid}/Episodes` }).map((e) => Object.fromEntries(new URLSearchParams(e.search)));
 
 const eps = (w, s, sn) => w.items.get(s.childIds[sn - 1]).childIds.map((id) => w.items.get(id));
 
-/* D-pad onto the pill `key`: ▼ from the hero buttons (pillDown enters on the
- * active season) or ▲ from the rows, then ◀/▶ along the row */
+/* D-pad onto the pill `key`: ▼ from the hero buttons or ▲ from the episodes
+ * (both enter on the season on screen), then ◀/▶ along the row */
 async function toPill(page, key) {
   const isPill = (k) => /^(season|pseason)-/.test(k);
   for (let i = 0; i < 12 && !isPill(await focused(page)); i++) {
@@ -71,10 +67,11 @@ test('tv series detail: Paper Kingdom opens on Season 2; pills fetch Episodes?Se
   let v = await view(page);
   assert.deepEqual(v.pills.map((p) => [p.key, p.active, p.done]), [['season-0', false, true], ['season-1', true, false]], 'Season 1 watched ✓, Season 2 active');
   const want2 = eps(w, s, 2);
-  assert.deepEqual(v.rows.map((r) => r.title), want2.map((e) => `S2:E${e.IndexNumber} · ${e.Name}`), 'Season 2 rows');
-  assert.deepEqual(v.rows.map((r) => r.plot), want2.map((e) => e.Overview), 'overviews');
-  assert.match(v.sum, /^Season 2 · \d{4} · 6 episodes$/, 'season summary: ' + v.sum);
-  assert.match(await page.eval(() => document.querySelector('[data-focus="play"]').textContent.trim()), /^▶ Next up · S2:E1 /, 'Play the next-up episode');
+  assert.deepEqual(v.rows.map((r) => r.title), want2.map((e) => `${e.IndexNumber}. ${e.Name}`), 'Season 2 cards');
+  assert.deepEqual(await epInfo(page), [`1. ${want2[0].Name}`, want2[0].Overview], 'the synopsis is the next episode’s until one has the focus');
+  assert.match(v.sum, /^\d{4} · 6 episodes$/, 'season summary: ' + v.sum);
+  assert.equal(await page.eval(() => document.querySelector('[data-focus="play"]').textContent.trim()), 'Play S2:E1', 'Play the next-up episode');
+  assert.equal(await page.eval(() => document.querySelector('.hero.series .epline').textContent.trim()), 'S2:E1 · ' + want2[0].Name, 'named above the button');
 
   let q = epQueries(srv, s.Id).filter((x) => x.SeasonId === s2);
   const list = q.find((x) => !x.Limit);
@@ -89,11 +86,23 @@ test('tv series detail: Paper Kingdom opens on Season 2; pills fetch Episodes?Se
   await page.key('Left', { settle: 150 });
   await waitFocus(page, 'season-0');
   await page.key('OK', { settle: 300 });
-  await page.waitFor((t) => document.querySelector('.screen .eprow .etitle')?.textContent.trim() === t, { what: 'Season 1 rows', timeout: 6000 }, `S1:E1 · ${eps(w, s, 1)[0].Name}`);
+  await page.waitFor((t) => document.querySelector('.screen .tile.ep .cap .t')?.textContent.trim() === t, { what: 'Season 1 cards', timeout: 6000 }, `1. ${eps(w, s, 1)[0].Name}`);
   v = await view(page);
   assert.equal(await focused(page), 'season-0', 'focus stays on the pressed pill');
   assert(v.pills[0].active && !v.pills[1].active, 'Season 1 active');
-  assert(v.rows.length === 6 && v.rows.every((r) => r.watched && r.tick), 'every Season 1 row wears the ✓');
+  assert(v.rows.length === 6 && v.rows.every((r) => r.watched && r.tick), 'every Season 1 card wears the ✓');
+  // along the row the synopsis follows the focus, and nothing on the page moves
+  await page.key('Down', { settle: 400 });
+  const top = () => page.eval(() => document.querySelector('.screen .page').scrollTop);
+  const y = await top();
+  await page.key('Right', { settle: 200 });
+  const e2 = eps(w, s, 1)[1];
+  await waitFocus(page, 'ep-' + e2.Id);
+  assert.deepEqual(await epInfo(page), [`2. ${e2.Name}`, e2.Overview], 'the synopsis of the episode in focus');
+  await page.key('Right', { settle: 400 });
+  assert.equal(await top(), y, 'the page stays where it is');
+  await page.key('Up', { settle: 200 });
+  await waitFocus(page, 'season-0');
   q = epQueries(srv, s.Id).filter((x) => x.SeasonId === s1);
   assert.equal(q.length, 2, 'two queries for Season 1 (rows + Limit=1)');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants');
@@ -116,7 +125,7 @@ test('tv series detail: hold OK toggles an episode row (DELETE/POST /UserPlayedI
 
   const row = (id) => page.eval((k) => {
     const r = document.querySelector(`[data-focus="${k}"]`);
-    return { watched: r.classList.contains('watched'), tick: !!r.querySelector('.echk') };
+    return { watched: r.classList.contains('watched'), tick: !!r.querySelector('.watched-dot') };
   }, 'ep-' + id);
   const reqs = (id) => srv.requests({ origin: 'jf', path: '/UserPlayedItems/' + id });
   assert.deepEqual(await row(e1.Id), { watched: true, tick: true });
@@ -149,7 +158,7 @@ test('tv series detail: hold OK toggles an episode row (DELETE/POST /UserPlayedI
   await page.waitFor(() => !document.querySelector('[data-focus="season-0"]').classList.contains('done'), { what: 'pill no longer ✓', timeout: 5000 });
   assert.deepEqual(reqs(s1).map((e) => e.method), ['DELETE'], 'DELETE /UserPlayedItems/{seasonId}');
   assert(eps(w, s, 1).every((e) => !w.userData.get(uid + ':' + e.Id)?.Played), 'server: the whole season unwatched');
-  await page.waitFor(() => [...document.querySelectorAll('.screen .eprow')].every((r) => !r.classList.contains('watched')), { what: 'rows re-listed unwatched', timeout: 5000 });
+  await page.waitFor(() => [...document.querySelectorAll('.screen .tile.ep')].every((r) => !r.classList.contains('watched')), { what: 'cards re-listed unwatched', timeout: 5000 });
   assert(epQueries(srv, s.Id).filter((x) => x.SeasonId === s1).length > n, 'the shown season was re-listed');
   assert.match(await toasts(), /Season 1 marked unwatched/);
   assert.equal(await focused(page), 'season-0', 'focus stays on the pill');
@@ -174,23 +183,29 @@ test('tv series detail: Northern Line interleaves the downloading S03E07 as a di
 
   await toPill(page, 'season-2');
   await page.key('OK', { settle: 300 });
-  await page.waitFor(() => document.querySelector('.screen .eprow.pend'), { what: 'pending row in Season 3', timeout: 6000 });
+  await page.waitFor(() => document.querySelector('.screen .tile.ep.pend'), { what: 'pending card in Season 3', timeout: 6000 });
   v = await view(page);
   const s3 = eps(w, nl, 3);
   assert.equal(v.rows.length, 7, '6 real + 1 pending');
   assert.deepEqual(v.rows.slice(0, 6).map((r) => r.key), s3.map((e) => 'ep-' + e.Id), 'real rows in order');
   const p = v.rows[6];
   assert.equal(p.key, 'pep-q-tv-300000-3-7', 'the pending row sits after E6');
-  assert(p.pend, '.eprow.pend');
-  assert.equal(p.title, 'S3:E7 · Episode 7', 'title from Sonarr metadata (mlMetadata), not the feed’s episode_title');
-  assert.equal(p.plot, 'S3E7 of Northern Line.', 'overview from the metadata');
+  assert(p.pend, '.ep.pend');
+  assert.equal(p.title, 'Episode 7', 'title from Sonarr metadata (mlMetadata), not the feed’s episode_title; a name that is only the number says it once');
+  assert.equal(p.sub, '5.0 MB/s · 4m left', 'how its download is doing, in the app’s own words');
   assert(!v.rows.some((r) => r.key === 'pep-q-tv-300000-3-2'), 'a grab for an episode Jellyfin has stays out of the list');
-  assert.equal(v.sum, `Season 3 · ${w.items.get(nl.childIds[2]).ProductionYear} · 6 episodes · 1 on the way`);
-  // "dimmed" = the title in the secondary text colour (.eprow.pend .etitle), not the primary one
-  const col = await page.eval(() => [document.querySelector('.screen .eprow:not(.pend) .etitle'), document.querySelector('.screen .eprow.pend .etitle')].map((e) => getComputedStyle(e).color));
-  assert(col[0] !== col[1], 'pending row title is dimmed: ' + col.join(' vs '));
-  const tail = await page.eval(() => document.querySelector('.screen .eprow.pend .esub').textContent.replace(/\s+/g, ' ').trim());
-  assert.match(tail, /WEBDL-2160p.*5\.0 MB\/s · 00:04:10 left/, 'quality, speed and ETA: ' + tail);
+  assert.equal(v.sum, `${w.items.get(nl.childIds[2]).ProductionYear} · 6 episodes · 1 on the way`);
+  // it carries its download, and no watched mark
+  const mark = await page.eval(() => {
+    const e = document.querySelector('.screen .tile.ep.pend');
+    return [e.querySelector('.dlmark').className, e.querySelector('.dlmark b > i').style.width, !!e.querySelector('.watched-dot, .progress')];
+  });
+  const grab = w.ml.activity.find((x) => x.id === 'q-tv-300000-3-7');
+  assert.deepEqual(mark, ['dlmark downloading', Math.round(grab.progress * 100) + '%', false]);
+  await page.key('Down', { settle: 300 });
+  for (let i = 0; i < 8 && (await focused(page)) !== p.key; i++) await page.key('Right', { settle: 150 });
+  await waitFocus(page, p.key);
+  assert.equal((await epInfo(page))[1], 'S3E7 of Northern Line.', 'overview from the metadata');
 
   // the queue-only season
   await toPill(page, 'pseason-4');
@@ -199,9 +214,9 @@ test('tv series detail: Northern Line interleaves the downloading S03E07 as a di
   await page.waitFor(() => document.querySelector('[data-focus="pseason-4"]').classList.contains('active'), { what: 'Season 4 active', timeout: 4000 });
   v = await view(page);
   assert.deepEqual(v.rows.map((r) => r.key), ['pep-q-tv-300000-4-1'], 'only the queued row');
-  assert.equal(v.rows[0].title, 'S4:E1 · Arrival', 'no metadata for it → the feed’s episode_title');
-  assert.equal(v.rows[0].plot, 'Queued', 'status word as the plot');
-  assert.equal(v.sum, 'Season 4 · 1 episode on the way');
+  assert.equal(v.rows[0].title, '1. Arrival', 'no metadata for it → the feed’s episode_title');
+  assert.equal(v.rows[0].sub, 'Queued', 'the status word');
+  assert.equal(v.sum, '1 episode on the way');
   assert.equal(srv.requests({ origin: 'jf', path: `/Shows/${nl.Id}/Episodes` }).length, n, 'no Jellyfin query for a queue-only season');
   assert.equal(await focused(page), 'pseason-4');
 
@@ -218,7 +233,7 @@ test('tv series detail: an episodes fetch failure shows the inline LoadError; Re
   const s = srv.world.byName('Series', 'Paper Kingdom');
   const f = srv.fault({ origin: 'jf', path: new RegExp(`^/Shows/${s.Id}/Episodes$`) }, { status: 500, text: 'boom', delay: 300 });
   await openShow(t, 'Paper Kingdom');
-  await page.waitFor(() => document.querySelector('.screen .eplist .loaderr.inline'), { what: 'inline episodes LoadError', timeout: 8000 });
+  await page.waitFor(() => document.querySelector('.screen .episodes .loaderr.inline'), { what: 'inline episodes LoadError', timeout: 8000 });
   assert.equal(await page.eval(() => document.querySelector('.screen .loaderr .t').textContent.trim()), 'Couldn’t load the episodes');
   assert(await page.eval(() => !!document.querySelector('.screen .seasonrow')), 'the pills stay up');
   assert(!(await page.eval(() => document.querySelector('[data-focus="eps-err-back"]'))), 'inline: no Back button');
@@ -237,7 +252,7 @@ test('tv series detail: an episodes fetch failure shows the inline LoadError; Re
 
   f.remove();
   await page.key('OK', { settle: 300 });
-  await page.waitFor(() => document.querySelectorAll('.screen .eprow').length === 6, { what: 'Season 2 rows after Retry', timeout: 6000 });
+  await page.waitFor(() => document.querySelectorAll('.screen .tile.ep').length === 6, { what: 'Season 2 cards after Retry', timeout: 6000 });
   assert(!(await page.eval(() => document.querySelector('.screen .loaderr'))), 'card gone');
   const f2 = await focused(page);
   assert(f2 !== '<body>', 'focus did not drop to <body>: ' + f2);

@@ -178,7 +178,7 @@ test('crawl: PendingDetail — a downloading movie and a queued show from the gr
     for (let i = 0; i < 3 && (await focused(page)) !== key; i++) await page.key('Down', { settle: 250 });
     assert.equal(await focused(page), key, 'the PendingTile is the first grid tile');
     await page.key('OK', { settle: 400 });
-    await page.waitFor(() => document.querySelector('[data-focus="pd-play"], .screen .btn.stat'), { what: 'PendingDetail', timeout: 10000 });
+    await page.waitFor(() => document.querySelector('[data-focus="pd-play"], .screen .dlline .stat'), { what: 'PendingDetail', timeout: 10000 });
     await page.waitFor(() => document.activeElement && document.activeElement !== document.body && document.activeElement.closest('.screen'), { what: 'focus on PendingDetail' });
     const r = await crawl(page, { name: 'pending detail ' + key, settle: 200, maxStates: 25, timeLimit: 35000, log: t.log });
     report(t, r);

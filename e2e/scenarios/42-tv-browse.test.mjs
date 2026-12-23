@@ -53,11 +53,11 @@ const served = (srv, key) => {
 };
 
 /* in the page: [data-focus, kicker] of every category card inside `css` */
-const cardsIn = (css) => [...document.querySelectorAll(css + ' .catcard')].map((e) => [e.dataset.focus, e.querySelector('.cck')?.textContent.trim()]);
+const cardsIn = (css) => [...document.querySelectorAll(css + ' .catcard')].map((e) => [e.dataset.focus, e.querySelector('.cck')?.textContent.trim() ?? null]);
 /* in the page: each row heading with the [data-focus, kicker] of the cards under it */
 const headedRows = () => [...document.querySelectorAll('#search .browse > .bhead')].map((h) => ({
   head: h.textContent.trim(),
-  cards: [...h.nextElementSibling.querySelectorAll('.catcard')].map((e) => [e.dataset.focus, e.querySelector('.cck')?.textContent.trim()])
+  cards: [...h.nextElementSibling.querySelectorAll('.catcard')].map((e) => [e.dataset.focus, e.querySelector('.cck')?.textContent.trim() ?? null])
 }));
 
 /* reel-api's spec violations for a chart index / chart without the fields
@@ -76,12 +76,14 @@ test('tv browse: chart index → Top 250 Movies grid with rank badges; held ▼ 
     for (const w of want) assert.equal(got.find((x) => x.k === w.k).title, w.title, 'card title of ' + w.k);
     // the lead row: the three Top 250s, each card's kicker who ranks it
     assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-top-movie', 'IMDb'], ['cat-top-tv', 'IMDb'], ['cat-letterboxd-top', 'Letterboxd']], 'lead row');
-    // then one heading per row over its own cards: a list's kicker is its source, a genre's "Top 100"
+    // then one heading per row over its own cards: a list's kicker is its source, a genre is its picture
     assert.deepEqual(await page.eval(headedRows), [
+      { head: 'Best by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, null]) },
       { head: 'Critics & awards', cards: [['cat-oscars-best-picture', 'Oscars']] },
-      { head: 'More from IMDb', cards: [['cat-imdb-lowest', 'IMDb']] },
-      { head: 'Top 100 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 100']) }
+      { head: 'More from IMDb', cards: [['cat-imdb-lowest', 'IMDb']] }
     ], 'headed rows');
+    await page.waitFor(() => [...document.querySelectorAll('#search .cats.genres .ccart img')].every((i) => i.complete && i.naturalWidth), { what: 'the genres’ own pictures', timeout: 5000 });
+    assert.deepEqual(await page.eval(() => [...document.querySelectorAll('#search .cats.genres .ccart')].map((c) => c.children.length)), [1, 1, 1], 'one picture each, no posters');
   });
 
   const list = served(srv, 'top-movie');
@@ -94,7 +96,7 @@ test('tv browse: chart index → Top 250 Movies grid with rank badges; held ▼ 
     assert(srv.requests({ origin: 'ml', path: '/api/charts/top-movie' }).length >= 1, 'GET /api/charts/top-movie');
     const st = await chartState(page);
     assert.equal(st.head, 'Top 250 Movies');
-    assert.equal(st.kicker, 'IMDb', 'the kicker: who ranks it');
+    assert.equal(st.kicker, 'IMDb · 250 titles', 'who ranks it, and how many');
     assert.equal(st.cardsHidden, true, 'the cards stay mounted, hidden');
     assert(st.mounted >= 4 * COLS && st.mounted < 250, `mounted a few rows first, not all 250 (${st.mounted})`);
     assert.deepEqual(st.keys, list.slice(0, st.mounted).map((x) => x.k), 'chart order');
@@ -252,7 +254,7 @@ test('tv browse: a repeated type:id appears once; a genre without shows has no s
     await waitFocus(page, served(srv, 'genre-Drama')[0].k, 10000);
     const st = await chartState(page);
     assert.equal(st.head, 'Drama');
-    assert.equal(st.kicker, 'Top rated');
+    assert.match(st.kicker, /^The best rated on IMDb · \d+ titles$/);
     assert(!(await page.eval(() => document.querySelector('#search .chkinds'))), 'nothing to switch to');
     assert(srv.requests({ origin: 'ml', path: '/api/charts/genre-Drama' }).length >= 1);
     await page.key('Back', { settle: 400 });
@@ -266,7 +268,7 @@ test('tv browse: a repeated type:id appears once; a genre without shows has no s
     await waitFocus(page, want[0].k, 10000);
     const st = await chartState(page);
     assert.equal(st.head, 'Best Picture Winners');
-    assert.equal(st.kicker, 'Oscars');
+    assert.match(st.kicker, /^Oscars · \d+ titles$/);
     assert.deepEqual(st.keys, want.slice(0, st.mounted).map((x) => x.k), 'chart order');
     assert.deepEqual(st.ranks, st.keys.map(() => null), 'no #rank badge on any tile');
     await page.key('Back', { settle: 400 });
@@ -304,17 +306,17 @@ test('tv browse: an older reel-api (no source/group, IMDb\'s lists only) still l
   await t.step('the lead row is IMDb\'s two Top 250s; only the genres get a heading', async () => {
     assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-top-movie', 'IMDb'], ['cat-top-tv', 'IMDb']], 'lead row');
     assert.deepEqual(await page.eval(headedRows), [
-      { head: 'Top 100 by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, 'Top 100']) }
+      { head: 'Best by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, null]) }
     ], 'headed rows');
   });
 
-  await t.step('a Top 250 opens under "IMDb" with its ranks; a genre under "Top rated"', async () => {
+  await t.step('a Top 250 opens under "IMDb" with its ranks; a genre as the best rated there', async () => {
     const want = served(srv, 'top-movie');
     await steer(page, 'cat-top-movie', { settle: 150 });
     await page.key('OK', { settle: 300 });
     await waitFocus(page, want[0].k, 10000);
     let st = await chartState(page);
-    assert.equal(st.kicker, 'IMDb');
+    assert.match(st.kicker, /^IMDb · \d+ titles$/);
     assert.deepEqual(st.ranks.slice(0, 3), ['#1', '#2', '#3']);
     await page.key('Back', { settle: 400 });
     await waitFocus(page, 'cat-top-movie');
@@ -323,6 +325,6 @@ test('tv browse: an older reel-api (no source/group, IMDb\'s lists only) still l
     await page.waitFor(() => document.querySelector('#search .chart'), { what: 'genre chart', timeout: 10000 });
     st = await chartState(page);
     assert.equal(st.head, 'Drama');
-    assert.equal(st.kicker, 'Top rated');
+    assert.match(st.kicker, /^The best rated on IMDb · \d+ titles$/);
   });
 });

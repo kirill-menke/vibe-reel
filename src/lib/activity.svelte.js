@@ -388,12 +388,12 @@ export function unclaimedGroups(groups, items) {
   return groups.filter((g) => !claimed.has(g));
 }
 
-/* A tile in flight is marked by the pulsing gold ring on its poster
- * (`.dlring`), but colour and pulse alone don't say *which* state it is in, so
+/* A tile in flight is marked on its poster (the TV's bar `.dlmark`, the phone's
+ * ring), but a mark alone doesn't say *which* state it is in, so
  * the caption line spells it out too: "Queued", "Downloading 43%",
  * "Importing", "Problem: …". The exact numbers (speed, ETA) live on
  * PendingDetail / SeriesDetail, which have room for them. `ringClass()` is the
- * .dlring modifier: 'stale' once the feed has stopped answering (no pulse). */
+ * mark's modifier: 'stale' once the feed has stopped answering. */
 /** @param {VR.ActivityLike} x @returns {string} */
 export function tileStatus(x) {
   if (act.stale) return 'Status unavailable';

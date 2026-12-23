@@ -57,7 +57,7 @@ test('tv person: cast → Person with the filmography query; a person without a 
   await page.key('Down', { settle: 300 });
   const castA = `cast-${withPic.Id}-0`, castB = `cast-${noPic.Id}-1`;
   await waitFocus(page, castA);
-  assert.equal(await page.eval(() => document.querySelectorAll('.screen .cast-strip .cast').length), 2, 'only actors in the cast rail');
+  assert.equal(await page.eval(() => document.querySelectorAll('.screen .rail .cast').length), 2, 'only actors in the cast rail');
 
   // A: photo + filmography
   await page.key('OK', { settle: 300 });
@@ -76,7 +76,7 @@ test('tv person: cast → Person with the filmography query; a person without a 
   const got = await page.eval(() => [...document.querySelectorAll('.screen .grid .tile')].map((e) => e.dataset.focus));
   assert.deepEqual(got, exp, 'filmography in the server order');
   const n = exp.length;
-  assert.equal(await page.eval(() => document.querySelector('.screen .personhead .sub').textContent.trim()), `${n} title${n === 1 ? '' : 's'} in your library`);
+  assert.equal(await page.eval(() => document.querySelector('.screen .gridcount').textContent.trim()), `${n} title${n === 1 ? '' : 's'} in your library`);
   await page.waitFor(() => document.querySelector('.screen .personhead .head img'), { what: 'header photo', timeout: 5000 });
   assert.match(await page.eval(() => document.querySelector('.screen .personhead .head img').src), new RegExp(`/Items/${withPic.Id}/Images/Primary`), 'photo URL');
   assert.match(await focused(page), /^tile-/, 'focus on the first title');
@@ -90,7 +90,7 @@ test('tv person: cast → Person with the filmography query; a person without a 
   assert.deepEqual(await page.eval((k) => {
     const h = document.querySelector(`[data-focus="${k}"] .head`);
     return [!!h.querySelector('img'), h.textContent.trim()];
-  }, castB), [false, 'photo'], 'cast placeholder');
+  }, castB), [false, noPic.Name.split(' ').map((x) => x[0]).join('')], 'initials for a face');
   await page.key('OK', { settle: 300 });
   await page.waitFor((name) => document.querySelector('.screen .personhead .title')?.textContent.trim() === name && document.querySelector('.screen .grid .tile, [data-focus="person-back"]'), { what: 'Person B', timeout: 8000 }, noPic.Name);
   await page.waitFor(() => !document.querySelector('.screen .vload'), { what: 'loaded', timeout: 5000 });

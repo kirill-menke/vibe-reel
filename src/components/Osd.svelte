@@ -54,12 +54,12 @@
   /* Trickplay preview over the scrubber head while scrubbing. The sheet tiles
    * are small (320px wide), drawn at PREVIEW_SCALE for a 10-foot screen; the box
    * follows the head but is clamped so it never leaves the bar's span. */
-  const PREVIEW_SCALE = 1.35;
+  const PREVIEW_SCALE = 1.4;
   const tp = $derived(P.trick && (dragging || P.scrub != null) ? trickAt(shownPos) : null);
   const pw = $derived(P.trick ? Math.round(P.trick.w * PREVIEW_SCALE) : 0);
   const ph = $derived(P.trick ? Math.round(P.trick.h * PREVIEW_SCALE) : 0);
   const previewLeft = $derived.by(() => {
-    const bar = scrubEl ? scrubEl.offsetWidth : 1792;
+    const bar = scrubEl ? scrubEl.offsetWidth : 1500;
     const x = (pct / 100) * bar - pw / 2;
     return Math.max(0, Math.min(bar - pw, x));
   });
@@ -105,12 +105,12 @@
    * the button that opened it so it reads as that button's dropdown: right edges
    * flush, bottom edge sitting PANEL_GAP directly above the button. Both axes are
    * clamped to the screen so a panel near an edge can't run off 1920×1080 — the
-   * width against the 64px margin, the height by capping max-height to the space
+   * width against the screen margin, the height by capping max-height to the space
    * over the button (the list scrolls rather than growing past the top). The CSS
    * `right` / `bottom` / `max-height` are the static fallback for the same layout.
    * Runs after tick(): it measures rects, so the panel must already be rendered. */
-  const PANEL_GAP = 18; // px of air over the button — its focus ring is 8px of that
-  const PANEL_EDGE = 64; // screen margin, same as .transport
+  const PANEL_GAP = 18; // px of air over the button
+  const PANEL_EDGE = 80; // screen margin, same as .transport
   const PANEL_TOP = 24; // headroom a long list has to leave at the top of the screen
 
   /** @param {string} pill the opening button's data-focus @param {string} [menuId] */
@@ -161,58 +161,60 @@
       <div class="ttitle">{title}</div>
       {#if epLine}<div class="tep">{epLine}</div>{/if}
       <div class="tsum">{osdTechSummary()}</div>
-      <div class="ttime">
-        <span class="cur">{curText}</span> <span class="sep">/ <span>{fmtTime(P.dur)}</span></span> <span class="ends">· ends {endsAt()}</span>
-      </div>
+      <div class="ends">ends {endsAt()}</div>
     </div>
 
-    <button
-      class="scrubber focus"
-      data-focus="c-scrub"
-      aria-label="Seek"
-      bind:this={scrubEl}
-      onclick={onScrubClick}
-      onmousedown={onScrubDown}
-    >
-      <div class="track">
-        <div class="fill" style="width:{pct}%"></div>
-        <!-- chapter boundaries: thin gaps cut into the bar (the first chapter
-             starts at 0:00 and needs no mark) -->
-        {#if P.dur}
-          {#each P.chapters as c, i (i)}
-            {#if c.at > 1 && c.at < P.dur - 1}<div class="tick" style="left:{(c.at / P.dur) * 100}%"></div>{/if}
-          {/each}
-        {/if}
-        <div class="thumb" style="left:{pct}%"></div>
-      </div>
-      {#if tp}
-        <div
-          class="trick"
-          style="left:{previewLeft}px; width:{pw}px; height:{ph}px; background-image:url('{tp.url}');
-            background-size:{/** @type {VR.TrickLayout} */ (P.trick).cols * pw}px auto;
-            background-position:-{tp.x * PREVIEW_SCALE}px -{tp.y * PREVIEW_SCALE}px"
-        >
-          <span>{curText}{#if jumpText}<small>{jumpText}</small>{/if}</span>
-          {#if curChapter}<em class="tchap">{curChapter.name}</em>{/if}
+    <div class="bar" class:hours={P.dur >= 3600}>
+      <span class="cur">{curText}</span>
+      <button
+        class="scrubber focus"
+        data-focus="c-scrub"
+        aria-label="Seek"
+        bind:this={scrubEl}
+        onclick={onScrubClick}
+        onmousedown={onScrubDown}
+      >
+        <div class="track">
+          <div class="fill" style="width:{pct}%"></div>
+          <!-- chapter boundaries: thin gaps cut into the bar (the first chapter
+               starts at 0:00 and needs no mark) -->
+          {#if P.dur}
+            {#each P.chapters as c, i (i)}
+              {#if c.at > 1 && c.at < P.dur - 1}<div class="tick" style="left:{(c.at / P.dur) * 100}%"></div>{/if}
+            {/each}
+          {/if}
+          <div class="thumb" style="left:{pct}%"></div>
         </div>
-      {/if}
-    </button>
+        {#if tp}
+          <div
+            class="trick"
+            style="left:{previewLeft}px; width:{pw}px; height:{ph}px; background-image:url('{tp.url}');
+              background-size:{/** @type {VR.TrickLayout} */ (P.trick).cols * pw}px auto;
+              background-position:-{tp.x * PREVIEW_SCALE}px -{tp.y * PREVIEW_SCALE}px"
+          >
+            <span>{curText}{#if jumpText}<small>{jumpText}</small>{/if}</span>
+            {#if curChapter}<em class="tchap">{curChapter.name}</em>{/if}
+          </div>
+        {/if}
+      </button>
+      <span class="dur">{fmtTime(P.dur)}</span>
+    </div>
 
     <div class="controls">
       <button
         class="cbtn sm focus"
         data-focus="c-rew"
         aria-label="Back {SEEK_BACK} seconds"
-        onclick={() => seekBy(-SEEK_BACK)}><Icon name="back10" /></button
+        onclick={() => seekBy(-SEEK_BACK)}><Icon name="back10" /><span class="lab">Back {SEEK_BACK} s</span></button
       >
-      <button class="cbtn play focus" data-focus="c-play" onclick={togglePause}>
-        <Icon name={P.paused ? 'play' : 'pause'} />
+      <button class="cbtn play focus" data-focus="c-play" aria-label={P.paused ? 'Play' : 'Pause'} onclick={togglePause}>
+        <Icon name={P.paused ? 'play' : 'pause'} /><span class="lab">{P.paused ? 'Play' : 'Pause'}</span>
       </button>
       <button
         class="cbtn sm focus"
         data-focus="c-ff"
         aria-label="Forward {SEEK_FWD} seconds"
-        onclick={() => seekBy(SEEK_FWD)}><Icon name="fwd30" /></button
+        onclick={() => seekBy(SEEK_FWD)}><Icon name="fwd30" /><span class="lab">Forward {SEEK_FWD} s</span></button
       >
       <!-- Next episode: rolls on exactly like the Up Next card (playNext), but
            reports the real position unless the credits have been reached. -->
@@ -228,8 +230,7 @@
             class:on={P.panel === 'chapters'}
             data-focus="c-chap"
             aria-label="Chapters"
-            title="Chapters"
-            onclick={() => openPanel('chapters', 'c-chap')}><Icon name="chapters" /></button
+            onclick={() => openPanel('chapters', 'c-chap')}><Icon name="chapters" /><span class="lab">Chapters</span></button
           >
         {/if}
         {#if !P.trailer}
@@ -238,8 +239,7 @@
           class:on={P.panel === 'audio'}
           data-focus="c-audio"
           aria-label="Audio track"
-          title="Audio"
-          onclick={() => openPanel('audio', 'c-audio')}><Icon name="audio" /></button
+          onclick={() => openPanel('audio', 'c-audio')}><Icon name="audio" /><span class="lab">Audio</span></button
         >
         {/if}
         {#if !P.trailer || P.source?.MediaStreams?.some((m) => m.Type === 'Subtitle')}
@@ -248,8 +248,7 @@
           class:on={P.panel === 'subs'}
           data-focus="c-subs"
           aria-label="Subtitles"
-          title="Subtitles"
-          onclick={() => openPanel('subs', 'c-subs')}><Icon name="subs" /></button
+          onclick={() => openPanel('subs', 'c-subs')}><Icon name="subs" /><span class="lab">Subtitles</span></button
         >
         {/if}
         {#if P.picSvc}
@@ -258,8 +257,7 @@
           class:on={P.panel === 'picture'}
           data-focus="c-pic"
           aria-label="Picture mode"
-          title="Picture"
-          onclick={() => openPanel('picture', 'c-pic')}><Icon name="picture" /></button
+          onclick={() => openPanel('picture', 'c-pic')}><Icon name="picture" /><span class="lab">Picture</span></button
         >
         {/if}
       </div>

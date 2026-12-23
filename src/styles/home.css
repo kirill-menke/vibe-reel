@@ -1,0 +1,72 @@
+/* Home (Home.svelte): the billboard and the rails under it.
+
+   Two states. The *stage*: the title's artwork fills the screen, its info and
+   buttons sit over it, and the first rail (Continue Watching) stands whole at the
+   bottom — focus moves between the tab row, the buttons and that rail without
+   anything on the page moving; only the billboard's title changes. From the
+   second rail on it is *compact*: a sticky 500px strip of the same artwork, and
+   the focused rail snaps in right under it (COMPACT_H in Home.svelte).
+   The billboard takes the same room in the flow either way (708px), so switching
+   between the two never shifts the rails. */
+.hero { position: relative; overflow: hidden; }
+/* z-index: a stacking context of its own, so the layered images stay under the scrim */
+.hero .backdrop { position: absolute; left: 0; top: 0; z-index: 0; width: 1920px; height: 1080px; background: #101014; }
+.hero .backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
+.hero .scrim { position: absolute; inset: 0; pointer-events: none; }
+.hero .info { position: absolute; left: var(--gut); display: flex; flex-direction: column; align-items: flex-start; }
+
+/* ---------- the title: a logo, else text (TitleArt.svelte) ---------- */
+.hero .title { font-size: 88px; line-height: .98; font-weight: 800; letter-spacing: -.035em; text-wrap: balance; }
+.hero .title.long { font-size: 68px; line-height: 1.02; }
+.title.waiting .tt { visibility: hidden; }
+.title.logo { font-size: 0 !important; line-height: 0 !important; }
+.title.logo img { width: calc(var(--w) * var(--logo, 1)); height: calc(var(--h) * var(--logo, 1)); object-fit: contain; object-position: left bottom; }
+.title.logo .tt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- the stage ---------- */
+.hero.home { height: 1080px; margin-bottom: -372px; }
+/* The artwork ends where the scrim is solid, behind the first rail: a quarter less
+   to upload, raster and blend on every swap (home-dwell on the TV, 3 runs each:
+   7.2 → 5.3 % dropped frames, GPU 4.35 → 3.8 s). */
+.hero.home .backdrop { height: 832px; background: none; }
+.hero.home .backdrop img { height: 832px; object-position: center top; }
+.hero.home .scrim { background:
+  linear-gradient(0deg, var(--bg) 23.2%, rgba(var(--bg-rgb), .86) 30%, rgba(var(--bg-rgb), .62) 38%, rgba(var(--bg-rgb), .2) 52%, rgba(var(--bg-rgb), 0) 64%),
+  linear-gradient(90deg, rgba(var(--bg-rgb), .9) 0%, rgba(var(--bg-rgb), .72) 24%, rgba(var(--bg-rgb), .3) 46%, rgba(var(--bg-rgb), 0) 64%); }
+/* bottom-anchored: a longer synopsis grows upwards, the buttons stay put */
+.hero.home .info { bottom: 420px; width: 1240px; }
+.hero.home .metarow { margin-top: 28px; }
+.hero.home .epline { margin-top: 14px; font-size: 28px; line-height: 36px; font-weight: 700; }
+.hero.home .overview { margin-top: 14px; max-width: 800px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.hero.home .hero-cta { margin-top: 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+
+/* ---------- compact ---------- */
+.hero.home.compact { position: sticky; top: 0; z-index: 4; height: 500px; margin-bottom: 208px; }
+.hero.home.compact .scrim { background:
+  linear-gradient(0deg, var(--bg) 0%, rgba(var(--bg-rgb), .8) 20%, rgba(var(--bg-rgb), .3) 48%, rgba(var(--bg-rgb), 0) 72%),
+  linear-gradient(90deg, rgba(var(--bg-rgb), .92) 0%, rgba(var(--bg-rgb), .76) 26%, rgba(var(--bg-rgb), .3) 50%, rgba(var(--bg-rgb), 0) 68%); }
+.hero.home.compact .info { bottom: 34px; --logo: .66; }
+.hero.home.compact .title { font-size: 60px; }
+.hero.home.compact .title.long { font-size: 52px; }
+.hero.home.compact .metarow { margin-top: 18px; font-size: 24px; }
+.hero.home.compact .epline { margin-top: 8px; font-size: 25px; line-height: 32px; }
+.hero.home.compact .overview { margin-top: 8px; max-width: 900px; font-size: 25px; line-height: 35px; -webkit-line-clamp: 2; }
+.hero.home.compact .hero-cta { display: none; }
+
+/* Both backdrop <img>s and .info are permanent compositor layers (ON — the TV runs
+   the stock 60 Hz UI). A crossfade otherwise promotes/demotes them around every
+   swap and re-rasters the billboard (~55 tiles in a frame); it swaps on every D-pad
+   rest. At 60 Hz, with preload()'s own-task resolve in Home.svelte, 40 presses in
+   the rails (2026-09-29, deployed build vs an override): 130 ms 2.2–3.6 % → 0.4–0.5 %
+   dropped, 70 ms 2.1–3.1 % → 0.5–1.3 %, raster halved. The images keep one size in
+   both states, so switching between them only moves the clip.
+   ⚠️ Take this off again if the TV's UI is ever made to run at 120 Hz: a full-size
+   layer is overdraw on every frame (48 → 118 quads), an idle Home with any animation
+   then dropped 6–10 % of frames instead of 0. */
+.hero.home .backdrop img, .hero.home .info { will-change: opacity; }
+.hero.home .backdrop img { position: absolute; inset: 0; opacity: 0; transition: opacity .4s linear; }
+.hero.home .backdrop img.on { opacity: 1; z-index: 1; }
+
+/* ---------- the rails ---------- */
+.rails { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 34px; padding-bottom: 130px; }

@@ -200,6 +200,8 @@ declare namespace Jf {
     ParentBackdropImageTags?: string[];
     ParentThumbItemId?: string | null;
     ParentThumbImageTag?: string | null;
+    ParentLogoItemId?: string | null;
+    ParentLogoImageTag?: string | null;
     SeriesPrimaryImageTag?: string | null;
 
     ProviderIds?: ProviderIds;

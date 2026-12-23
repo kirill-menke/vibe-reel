@@ -1,18 +1,18 @@
 <script>
   /* A Search result as a library tile: the same .tile.v shell as Tile.svelte /
-   * PendingTile.svelte — poster, caption under it, top-left badge — so the
-   * results grid reads exactly like the Movies/Shows grids. The badge slot that
-   * holds the tech badge there says where the title stands here (In library /
-   * Added / Failed); a title with downloads in flight wears the same pulsing
-   * .dlring a library tile does. OK opens the title's detail screen (see
-   * openResult in Search.svelte); adding happens from there. */
+   * PendingTile.svelte — poster, caption under it — so the results grid reads
+   * exactly like the Movies/Shows grids. The badge says where the title stands
+   * here (in the library / just added / failed / a grab's progress). OK opens
+   * the title's detail screen (see openResult in Search.svelte); adding happens
+   * from there. */
   import Icon from './Icon.svelte';
   import { posterThumb } from '../lib/medialib.js';
   import { MON } from '../lib/format.js';
   import { addState, lookupGroup } from '../lib/lookup.svelte.js';
-  import { act, tileStatus, ringClass } from '../lib/activity.svelte.js';
+  import { act, tileStatus } from '../lib/activity.svelte.js';
+  import { plainTitle } from '../lib/words.js';
 
-  /* `rank`: a chart position (Search's browse categories), shown top-right.
+  /* `rank`: a chart position (Search's browse categories), in the poster's corner.
    * `hidden`: laid out of the way by Browse's windowing, still mounted.
    * `showYear`: false on Home's Trending rails, where every title is this year's. */
   /** @type {{ item: VR.LookupTileItem, eager?: boolean, rank?: number, hidden?: boolean, showYear?: boolean, onopen: (item: Reel.LookupResult) => void }} */
@@ -34,11 +34,11 @@
    * ever eats the votes) — and, for a movie still in cinemas, when it
    * comes out digitally (a line of its own: with the votes it no longer fits
    * beside them). Until then there is nothing to download. */
-  const star = $derived(item.rating ? '★ ' + item.rating.toFixed(1) : '');
+  const STAR = '*';   // the rating's place in the line, drawn with an icon
+  const star = $derived(item.rating ? STAR : '');
+  const votes = $derived(item.rating_votes ? ' (' + fmtVotes(item.rating_votes) + ')' : '');
   const sub = $derived(
-    item.rating_votes
-      ? [showYear && item.year, star + ' (' + fmtVotes(item.rating_votes) + ')'].filter(Boolean).join(' · ')
-      : [item.year, item.type === 'movie' ? 'Movie' : 'Show', star].filter(Boolean).join(' · ')
+    (item.rating_votes ? [showYear && item.year, star] : [item.year, item.type === 'movie' ? 'Movie' : 'Show', star]).filter(Boolean)
   );
   const digital = $derived.by(() => {
     const d = item.rating && item.digital_release && new Date(item.digital_release + 'T00:00');
@@ -65,27 +65,28 @@
            /original is ~900 KB at 2000×3000); decoding that into a 236px box is
            the stall the D-pad hits. -->
       <img loading={eager ? 'eager' : 'lazy'} decoding="async" src={art} alt="" onerror={() => (broken = art)} />
-    {:else}<div class="ph">{item.type === 'tv' ? 'show' : 'movie'}</div>{/if}
+    {:else}<div class="ph">{item.title}</div>{/if}
 
     {#if dl}
       <div class="techbadge lk dl"><Icon name="download" inline /> {dl}</div>
     {:else if addSt === 'added'}
-      <div class="techbadge lk"><Icon name="check" inline /> In library</div>
+      <!-- just the tick: a list where half the titles read "In library" is a wall
+           of badges; the page behind OK says it in words -->
+      <div class="techbadge lk have"><Icon name="check" inline /><span class="sr">In library</span></div>
     {:else if addSt === 'done'}
       <div class="techbadge lk ok"><Icon name="check" inline /> Added</div>
     {:else if addSt === 'error'}
       <div class="techbadge lk err">Add failed</div>
     {/if}
     {#if rank}<div class="runbadge rank">#{rank}</div>{/if}
-    {#if pend}<i class="dlring {ringClass(pend)}"></i>{/if}
     {#if addSt === 'adding'}
       <div class="mlover"><span class="mlbars"><i></i><i></i><i></i></span>Adding…</div>
     {/if}
   </div>
 
   <div class="cap">
-    <div class="t"><span class="ti">{item.title}</span></div>
-    <div class="s">{sub}</div>
+    <div class="t"><span class="ti">{plainTitle(item.title, item.year)}</span></div>
+    <div class="s">{#each sub as p, i (i)}{#if i}{' · '}{/if}{#if p === STAR}<Icon name="star" inline />{' '}{item.rating?.toFixed(1)}{votes}{:else}{p}{/if}{/each}</div>
     {#if digital}<div class="s">{digital}</div>{/if}
   </div>
 </button>

@@ -2,7 +2,6 @@
   import { onDestroy, untrack } from 'svelte';
   import Loading from './Loading.svelte';
   import Icon from './Icon.svelte';
-  import Wordmark from './Wordmark.svelte';
   import LookupTile from './LookupTile.svelte';
   import Browse from './Browse.svelte';
   import Keyboard from './Keyboard.svelte';
@@ -10,7 +9,8 @@
   import { mlLookup } from '../lib/medialib.js';
   import { rankLookup, aliasesFor } from '../lib/searchrank.js';
   import { seedAdds, lookupOpener, trending, refreshTrending } from '../lib/lookup.svelte.js';
-  import { focusKey, hasKey } from '../lib/focus.js';
+  import { focusKey, hasKey, focusables, focusEl } from '../lib/focus.js';
+  import { plainTitle } from '../lib/words.js';
 
   /* The Sonarr/Radarr lookup. (Music search moved to VibeSpin.) */
   let term = $state('');
@@ -29,10 +29,10 @@
   const EAGER = 2 * 7;
 
   /* ---- recent searches ----
-   * The last few queries, as chips under the bar that re-run them. A
-   * query counts once it was worth something: a result opened from it, or
-   * Search closed while it had results — never every debounced keystroke.
-   * They persist in localStorage `reel.recentSearches`. */
+   * The titles last opened from a search, as chips under the bar that look them
+   * up again. The title, not what was typed to find it: with a remote that stops
+   * at "stanl", which says nothing a week later. They persist in localStorage
+   * `reel.recentSearches`. */
   const RECENT_KEY = 'reel.recentSearches';
   const RECENT_MAX = 8;
   function readRecent() {
@@ -65,14 +65,7 @@
     focusKey('q2');
   }
 
-  $effect(() => {
-    if (S.search) return;
-    untrack(() => {
-      if (results.length) remember(term);
-    });
-  });
-
-  /* Trending under the recent queries (default mode, nothing typed): the same
+  /* Trending under the lists (default mode, nothing typed): the same
    * session list Home's rails show, fetched here only if Home never did. */
   const trendTv = $derived(trending.tv || []);
   const trendMv = $derived(trending.movie || []);
@@ -220,7 +213,7 @@
     if (opening) return;
     opening = true;
     S.searchKb = false;
-    remember(term);
+    if (term.trim()) remember(plainTitle(item.title, item.year));
     const chart = S.searchChart;
     try {
       const open = await lookupOpener(item);
@@ -234,7 +227,7 @@
   }
 
   /* The browse screen fades out underneath while this is up — body.search-on
-   * in style.css. */
+   * in search.css. */
   $effect(() => {
     document.body.classList.toggle('search-on', S.search);
   });
@@ -253,6 +246,17 @@
     });
   });
 
+  /* ▼ off the bar goes to the start of what is under it: the bar is two columns
+   * wide, and geometry took whatever stood below its middle. */
+  /** @param {KeyboardEvent} e */
+  function barKey(e) {
+    const to = e.keyCode === 40 && !S.searchKb && focusables()[1];   // [0] is the bar
+    if (!to) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusEl(to);
+  }
+
   onDestroy(() => {
     clearTimeout(timer);
   });
@@ -261,7 +265,7 @@
 <!-- Not a screen: an overlay that stays mounted for the session (so the last
      query and its results survive closing it) and is summoned by ▲ past the tab
      bar — see Keys.svelte. Its bar takes the tab bar's exact slot while the
-     browse screen underneath fades out (body.search-on in style.css). `inert`
+     browse screen underneath fades out (body.search-on in search.css). `inert`
      while closed keeps it out of Tab/pointer focus; focusables() only looks in
      here while S.search is on. -->
 <div id="search" class:on={S.search} class:kb={S.searchKb} inert={!S.search}>
@@ -269,21 +273,21 @@
     <div class="top">
       <!-- A button, not an <input>: a focused text field opens the system
            keyboard (see openKb). -->
-      <div class="sbar focus" class:typing={S.searchKb} data-focus="q2" role="button" tabindex="0" onclick={openKb} onkeydown={null}>
+      <div class="sbar focus" class:typing={S.searchKb} data-focus="q2" role="button" tabindex="0" onclick={openKb} onkeydown={barKey}>
         <Icon name="search" />
-        <span class="sq" class:ph={!term}>{#if term}{term}{:else if !S.searchKb}Search for a show or a movie to add…{/if}{#if S.searchKb}<i class="caret"></i>{/if}</span>
+        <span class="sq" class:ph={!term}>{#if term}{term}{:else if !S.searchKb}Search movies and shows{/if}{#if S.searchKb}<i class="caret"></i>{/if}</span>
         {#if !S.searchKb}<span class="skhint">OK to type</span>{/if}
       </div>
-      <Wordmark size={30} />
     </div>
     <div class="grid-wrap">
       {#if !term.trim()}
+        {#if !S.searchChart}{@render recents()}{/if}
+        <!-- the lists first: they exist only here, Trending is on Home as well -->
+        <Browse onopen={openResult} />
         {#if !S.searchChart}
-          {@render recents()}
           {#if trendTv.length}{@render trendRail('Trending · Shows', trendTv)}{/if}
           {#if trendMv.length}{@render trendRail('Trending · Movies', trendMv)}{/if}
         {/if}
-        <Browse onopen={openResult} />
       {:else if term.trim().length < 2}
         <div class="shint">Type at least 2 characters to search.</div>
       {/if}
@@ -305,7 +309,7 @@
       {/if}
 
       {#if searched && !loading && !error && !results.length}
-        {@render emptyCard('Nothing found', 'No show or movie matches that — try another spelling or the original title.')}
+        {@render emptyCard('Nothing found', 'No movie or show matches that. Try another spelling, or the original title.')}
       {/if}
     </div>
   </div>
@@ -316,24 +320,23 @@
   {/if}
 </div>
 
-<!-- No results / a failed lookup: Library's empty-state card, not a bare line.
+<!-- No results / a failed lookup: the app's empty card, not a bare line.
      Nothing focusable — the D-pad stays in the search bar, where retyping retries. -->
 {#snippet emptyCard(/** @type {string} */ t, /** @type {string} */ sub)}
-  <div class="libempty compact">
-    <div class="icon"><Icon name="search" /></div>
+  <div class="emptycard">
     <div class="t">{t}</div>
     {#if sub}<div class="s">{sub}</div>{/if}
   </div>
 {/snippet}
 
-<!-- Recent queries as chips; OK re-runs one and puts focus back in the bar. -->
+<!-- Recent queries on one line; OK re-runs one and puts focus back in the bar. -->
 {#snippet recents()}
   {#if recent.length}
     <div class="recents">
-      <div class="rhead">Recent searches</div>
+      <div class="rhead">Recent</div>
       <div class="rchips">
         {#each recent as q, i (q)}
-          <button class="rchip focus" data-focus="rs-{i}" onclick={() => rerun(q)}><Icon name="search" inline />{q}</button>
+          <button class="rchip focus" data-focus="rs-{i}" onclick={() => rerun(q)}>{q}</button>
         {/each}
       </div>
     </div>
@@ -342,7 +345,7 @@
 
 {#snippet trendRail(/** @type {string} */ title, /** @type {Reel.TrendingItem[]} */ items)}
   <div class="rail strend">
-    <h2>{title}</h2>
+    <div class="railhead"><h2>{title}</h2></div>
     <div class="strip">
       {#each items as item (item.type + item.id)}
         <LookupTile {item} onopen={openResult} />

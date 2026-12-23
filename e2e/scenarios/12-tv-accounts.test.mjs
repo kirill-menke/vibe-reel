@@ -61,8 +61,7 @@ test('tv accounts: add account (Back keeps alice), sign in bob → reload into b
     await steer(page, 'ac-add', { settle: 150 });
     await page.key('OK', { settle: 300 });
     await page.waitFor(() => document.querySelector('.screen.login'), { what: 'Login', timeout: 8000 });
-    const sub = await page.eval(() => document.querySelector('.screen.login .sub')?.textContent.trim());
-    assert.equal(sub, 'Add an account — ' + srv.urls.jf);
+    assert.deepEqual(await page.eval(() => ['h1', '.serverline b'].map((s) => document.querySelector('.screen.login ' + s)?.textContent.trim())), ['Add an account', srv.urls.jf]);
     assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants on Login');
     await page.key('Back', { settle: 400 });
     await page.waitFor(() => document.querySelector('.screen.home'), { what: 'Home after Back', timeout: 8000 });
@@ -75,7 +74,7 @@ test('tv accounts: add account (Back keeps alice), sign in bob → reload into b
     await steer(page, 'ac-add', { settle: 150 });
     await page.key('OK', { settle: 300 });
     await expectReload(page, () => signInForm(page, 'bob', ''));
-    await page.waitFor(() => /Nothing to continue yet/.test(document.querySelector('.screen.home .homeempty')?.textContent || ''), { what: "bob's empty Home", timeout: 10000 });
+    await page.waitFor(() => document.querySelector('.screen.home .rails h2')?.textContent === 'Recently Added', { what: "bob's Home, with nothing to continue", timeout: 10000 });
     const s = await session(page);
     assert.equal(s.userId, bob.Id);
     assert.equal(s.userName, 'bob');
@@ -117,7 +116,7 @@ test('tv accounts: add account (Back keeps alice), sign in bob → reload into b
   });
 
   await t.step('sign out bob (the last account) → Login', async () => {
-    await page.waitFor(() => document.querySelector('.screen.home .homeempty'), { what: "bob's Home", timeout: 10000 });
+    await page.waitFor(() => document.querySelector('.screen.home .rails h2')?.textContent === 'Recently Added', { what: "bob's Home", timeout: 10000 });
     await openAvatar(page, bob.Id);
     await steer(page, 'ac-out', { settle: 150 });
     await expectReload(page, () => page.key('OK'));
@@ -126,7 +125,7 @@ test('tv accounts: add account (Back keeps alice), sign in bob → reload into b
     const s = await session(page);
     assert(!s.token && !s.userId, 'no session left: ' + JSON.stringify(s));
     assert.deepEqual(await lsJson(page, 'reel.accounts'), []);
-    assert.equal(await page.eval(() => document.querySelector('.screen.login .sub')?.textContent.trim()), 'Sign in to Jellyfin — ' + srv.urls.jf);
+    assert.deepEqual(await page.eval(() => ['h1', '.serverline b'].map((s) => document.querySelector('.screen.login ' + s)?.textContent.trim())), ['Sign in', srv.urls.jf]);
   });
 });
 

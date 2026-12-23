@@ -32,10 +32,10 @@ async function searchFor(page, q, n) {
   await steer(page, 'kb-clear');
   await page.key('OK', { settle: 100 });
   // the cleared query empties the grid / card after the debounce — only then is a count meaningful
-  await page.waitFor(() => !document.querySelector('#search .grid .tile.focus, #search .libempty.compact'), { what: 'results cleared', timeout: 5000 });
+  await page.waitFor(() => !document.querySelector('#search .grid .tile.focus, #search .emptycard'), { what: 'results cleared', timeout: 5000 });
   await page.chars(q);
   if (n) await page.waitFor((n) => document.querySelectorAll('#search .grid .tile.focus').length === n, { what: n + ' results for ' + q, timeout: 10000 }, n);
-  else await page.waitFor(() => document.querySelector('#search .libempty.compact'), { what: 'empty card for ' + q, timeout: 10000 });
+  else await page.waitFor(() => document.querySelector('#search .emptycard'), { what: 'empty card for ' + q, timeout: 10000 });
   await steer(page, 'kb-done');
   await page.key('OK', { settle: 250 });
   await page.waitFor(() => !document.querySelector('#search .skb'), { what: 'keyboard folded' });
@@ -111,7 +111,7 @@ test("tv search: 'Nothing found' and a failing lookup are cards the D-pad can't 
   await bootSearch(t);
 
   const card = () => page.eval(() => {
-    const c = document.querySelector('#search .libempty.compact');
+    const c = document.querySelector('#search .emptycard');
     return c && { t: c.querySelector('.t')?.textContent.trim(), s: c.querySelector('.s')?.textContent.trim(), focusable: !!c.querySelector('.focus, button, [tabindex]') };
   });
   const staysInBar = async () => {
@@ -211,4 +211,37 @@ test("tv search: Back from a result whose card is gone lands on the bar, not on 
   await page.waitFor(() => document.getElementById('search')?.classList.contains('on'), { what: 'Search raised again' });
   await page.waitFor(() => document.activeElement && document.activeElement !== document.body, { what: 'focus off <body>', timeout: 3000 }).catch(() => {});
   assert.equal(await focused(page), 'q2', 'focus falls back to the bar (it was <body>)');
+});
+
+test('tv search: Recent keeps the title a search opened, not the letters typed to find it; a look without opening anything leaves nothing', { fast: false, timeout: 60000 }, async (t) => {
+  const { page } = t;
+  await bootSearch(t);
+  const chips = () => page.eval(() => [...document.querySelectorAll('#search .rchip')].map((e) => e.textContent.trim()));
+  const clear = async () => {
+    await steer(page, 'q2', { settle: 150 });
+    await page.key('OK', { settle: 200 });
+    await steer(page, 'kb-clear');
+    await page.key('OK', { settle: 100 });
+    await page.key('Back', { settle: 250 });
+    await waitFocus(page, 'q2');
+  };
+  assert.deepEqual(await chips(), [], 'a fresh TV has none');
+  await searchFor(page, 'iron t', matches(t.srv, 'iron t').length);
+  await clear();
+  assert.deepEqual(await chips(), [], 'nothing was opened');
+
+  await searchFor(page, 'iron t', matches(t.srv, 'iron t').length);
+  await steer(page, 'lk-movie-900002', { settle: 150 });
+  await page.key('OK', { settle: 300 });
+  await waitFocus(page, 'lk-add', 10000);
+  await page.key('Back', { settle: 400 });
+  await waitFocus(page, 'lk-movie-900002');
+  await clear();
+  assert.deepEqual(await chips(), ['Iron Tide']);
+
+  // the chip looks it up again; ▼ off the bar goes to the first of them
+  await page.key('Down', { settle: 200 });
+  await waitFocus(page, 'rs-0');
+  await page.key('OK', { settle: 200 });
+  await page.waitFor(() => document.querySelector('#search [data-focus="lk-movie-900002"]'), { what: 'Iron Tide found again', timeout: 8000 });
 });

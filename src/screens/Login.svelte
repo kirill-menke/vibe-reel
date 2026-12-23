@@ -8,11 +8,12 @@
 <script>
   import { onMount, onDestroy, tick } from 'svelte';
   import Wordmark from '../components/Wordmark.svelte';
+  import Scene from '../components/Scene.svelte';
   import { cfg, saveCfg } from '../lib/config.js';
   import { api, qs, errText } from '../lib/api.js';
   import { S, openHome } from '../lib/nav.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { focusFirst, focusNow, focusKey } from '../lib/focus.js';
+  import { focusNow, focusKey, hasKey } from '../lib/focus.js';
   import { rememberCurrent } from '../lib/account.svelte.js';
 
   let username = $state('');
@@ -81,6 +82,26 @@
     clearInterval(qcTimer);
     qcTimer = null;
     qcDead = why;
+    // nobody has started on the password: the next OK gets a new code
+    if (at() === 'login' && !username) focusKey('qc-new');
+  }
+
+  /* The two ways to sign in stand side by side and share no row, so geometry
+   * finds no way from one to the other: ◀ from the form (in a field, once the
+   * cursor is at its start) goes to the Quick Connect button when there is one,
+   * ▶ from that back to Sign in. */
+  const at = () => /** @type {HTMLElement | null} */ (document.activeElement)?.dataset.focus;
+  /** @param {KeyboardEvent} e */
+  function across(e) {
+    const field = /** @type {HTMLInputElement} */ (e.target);
+    const to =
+      e.keyCode === 39 && at() === 'qc-new' ? 'login'
+      : e.keyCode === 37 && (at() === 'login' || (field.tagName === 'INPUT' && !field.selectionEnd)) ? 'qc-new'
+      : '';
+    if (!to || !hasKey(to)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusNow(to);
   }
 
   function startQuickConnect() {
@@ -88,10 +109,10 @@
     qcCode = '';
     qcDead = '';
     qcAvailable = true;
-    qcNote = 'requesting a Quick Connect code…';
+    qcNote = 'Asking for a code…';
     const g = ++qcGen;
     if (!cfg.server) {
-      qcNote = 'enter your Jellyfin server below (e.g. http://192.168.1.10:8096)';
+      qcNote = 'Enter the address of your Jellyfin server first, e.g. http://192.168.1.10:8096';
       return;
     }
     /** @type {Promise<Jf.QuickConnectResult>} */ (api('/QuickConnect/Initiate', { method: 'POST' }))
@@ -168,8 +189,8 @@
   async function newCode() {
     startQuickConnect();
     await tick();
-    // the button just went away with the dead code; stay on the form
-    if (!document.activeElement || document.activeElement === document.body) focusNow('u');
+    // the button just went away with the dead code
+    if (!document.activeElement || document.activeElement === document.body) focusNow('login');
   }
 
   /* First press reveals the field, second applies it — same two-step as before. */
@@ -187,11 +208,13 @@
     startQuickConnect();
   }
 
+  /* Focus starts on the Sign in button, not in a field: the moment a field takes
+   * it, webOS raises its keyboard over the lower half of the screen — and the way
+   * in that needs no typing is the code. OK on it asks for the username. */
   onMount(() => {
     startQuickConnect();
     S.ready = true;
-    if (serverFirst) focusKey('srv');
-    else focusFirst();
+    focusKey(serverFirst ? 'srv' : 'login');
   });
 
   onDestroy(() => {
@@ -206,52 +229,57 @@
 </script>
 
 <div class="screen login">
-  <div class="card">
-    <div class="brand"><Wordmark size={64} /></div>
-    <div class="sub">{before ? 'Add an account' : 'Sign in to Jellyfin'} — {server}</div>
-
-    <div id="qc">
-      {#if qcCode && qcDead}
-        <div class="qc-dead">{qcDead}</div>
-        <button class="btn ghost big focus" data-focus="qc-new" onclick={newCode}>Get a new code</button>
-      {:else if qcCode}
-        <div style="color:var(--t3);font-size:20px">
-          Quick Connect — enter this code in Jellyfin (phone/web › your name › Quick Connect):
-        </div>
-        <div class="qc-code">{qcCode}</div>
-      {:else if !qcAvailable}
-        <div style="color:var(--t3)">Quick Connect unavailable — use your password below.</div>
-        <button class="btn ghost big focus" data-focus="qc-new" onclick={newCode}>Try Quick Connect again</button>
-      {:else}
-        <div class="loading" style="padding:0">{qcNote}</div>
-      {/if}
-    </div>
-
-    <div style="margin:34px 0 10px;color:var(--t3)">or sign in with your password</div>
-
-    {#if showServer}
-      <div class="field">
-        <label for="srv">Server URL</label>
-        <input id="srv" class="focus" data-focus="srv" bind:value={serverUrl} />
+  <Scene art="reel" />
+  <div class="loginbody">
+    <div class="brand"><Wordmark size={50} /></div>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="cols" onkeydown={across}>
+      <div id="qc">
+        <h1>{before ? 'Add an account' : 'Sign in'}</h1>
+        {#if !qcAvailable}
+          <div class="sub">Quick Connect is not available on this server. Use a password instead.</div>
+          <button class="btn focus" data-focus="qc-new" onclick={newCode}>Try Quick Connect again</button>
+        {:else}
+          <div class="sub">With your phone or computer, no typing here</div>
+          {#if qcCode && qcDead}
+            <div class="qc-dead">{qcDead}</div>
+            <button class="btn focus" data-focus="qc-new" onclick={newCode}>Get a new code</button>
+          {:else if qcCode}
+            <ol class="qcsteps">
+              <li>Open Jellyfin where you are signed in</li>
+              <li>Tap your picture, then Quick Connect</li>
+              <li>Enter this code</li>
+            </ol>
+            <div class="qc-code"><span>{qcCode.slice(0, 3)}</span><span>{qcCode.slice(3)}</span></div>
+          {:else}
+            <div class="loading">{qcNote}</div>
+          {/if}
+        {/if}
       </div>
-    {/if}
 
-    <div class="field">
-      <label for="u">Username</label>
-      <input id="u" class="focus" data-focus="u" autocomplete="off" enterkeyhint="next" onkeydown={userKey} bind:value={username} />
+      <div class="pw">
+        <h2>Or with a password</h2>
+        {#if showServer}
+          <div class="field">
+            <label for="srv">Server</label>
+            <input id="srv" class="focus" data-focus="srv" bind:value={serverUrl} />
+          </div>
+        {/if}
+        <div class="field">
+          <label for="u">Username</label>
+          <input id="u" class="focus" data-focus="u" autocomplete="off" enterkeyhint="next" onkeydown={userKey} bind:value={username} />
+        </div>
+        <div class="field">
+          <label for="p">Password</label>
+          <input id="p" type="password" class="focus" data-focus="p" enterkeyhint="go" bind:value={password} />
+        </div>
+        <div class="err">{err}</div>
+        <div class="row">
+          <button class="btn primary focus" class:busy data-focus="login" aria-disabled={busy} onclick={doLogin}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button class="btn focus" data-focus="server" onclick={changeServer}>{showServer ? 'Use this server' : 'Change server'}</button>
+        </div>
+      </div>
     </div>
-    <div class="field">
-      <label for="p">Password</label>
-      <input id="p" type="password" class="focus" data-focus="p" enterkeyhint="go" bind:value={password} />
-    </div>
-
-    <div class="err">{err}</div>
-
-    <div class="row">
-      <button class="btn primary big focus" class:busy data-focus="login" aria-disabled={busy} onclick={doLogin}
-        >{busy ? 'Signing in…' : 'Sign in'}</button
-      >
-      <button class="btn ghost big focus" data-focus="server" onclick={changeServer}>Change server</button>
-    </div>
+    <div class="serverline">{#if server}Server <b>{server}</b>{/if}</div>
   </div>
 </div>

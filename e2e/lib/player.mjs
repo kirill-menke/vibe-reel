@@ -58,7 +58,7 @@ export async function openMovieDetail(t, movie) {
   assert.equal(await page.eval(() => document.querySelector('.screen .hero .title')?.textContent.trim()), movie.Name);
 }
 
-export const playBtn = (page) => page.eval(() => document.querySelector('[data-focus="play"]')?.firstChild?.textContent.trim());
+export const playBtn = (page) => page.eval(() => document.querySelector('[data-focus="play"]')?.textContent.trim());
 
 export const vstate = (page) => page.eval(() => {
   const v = document.querySelector('#video-layer video') || document.querySelector('video');

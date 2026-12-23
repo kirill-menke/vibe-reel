@@ -47,7 +47,7 @@ test('tv picture: the panel lists the service modes with the current one marked;
   assert.deepEqual(rows.map((r) => r.key), ['filmMaker', 'cinema', 'standard', 'vivid', 'expert1'].map((m) => 'pm-pic-' + m), 'one row per mode, service order');
   assert.deepEqual(rows.filter((r) => r.sel).map((r) => r.key), ['pm-pic-filmMaker'], 'current marked');
   assert.equal(await focused(page), 'pm-pic-filmMaker', 'focus lands on the current mode');
-  assert.match(await page.eval(() => document.querySelector('#player-menu .eyebrow')?.textContent), /PICTURE MODE · SDR/);
+  assert.match(await page.eval(() => document.querySelector('#player-menu .eyebrow')?.textContent), /^Picture mode · SDR$/);
   assert.deepEqual(await checkFocusInvariants(page), [], 'panel modal');
   const label = rows.find((r) => r.key === 'pm-pic-cinema').text;
   const e0 = srv.events.length;

@@ -201,8 +201,8 @@ test('tv player stall: a trickle keeps the ring, gives the slow-link hint, never
   await waitFocus(page, 'err-back', 2000);
   await page.key('OK', { settle: 300 });
   await waitFocus(page, 'play', 10000);
-  const chip = await page.waitFor(() => [...document.querySelectorAll('.screen .tchip.plain')].map((e) => e.textContent.trim()).find((x) => /expect buffering/.test(x)), { what: 'the TechGrid slow-link chip', timeout: 5000 });
-  assert.equal(chip, `${need} Mbit/s · the TV got about ${gotDead} earlier, expect buffering`);
+  const chip = await page.waitFor(() => [...document.querySelectorAll('.screen .facts .more.warn')].map((e) => e.textContent.trim()).find((x) => /expect buffering/.test(x)), { what: 'the slow link among the file’s facts', timeout: 5000 });
+  assert.equal(chip, `the TV got about ${gotDead} earlier, expect buffering`);
 });
 
 test('tv player stall: a stream that never answers → "The video never started" at 60 s, not before → Retry plays from 0', { fast: false, timeout: 60000 }, async (t) => {

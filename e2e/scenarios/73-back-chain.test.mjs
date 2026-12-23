@@ -46,7 +46,7 @@ function whereInPage() {
   else if (scr.classList.contains('login')) s = 'login';
   else if (scr.querySelector('.personhead')) s = 'person';
   else if (scr.querySelector('[data-focus="lv-sort"]')) s = 'library:' + (q('.tab.active')?.dataset.focus || '').replace('tab-', '');
-  else if (scr.querySelector('[data-focus^="pd-"], [data-focus^="pdseason-"], .hero .btn.stat')) s = 'pending';
+  else if (scr.querySelector('[data-focus^="pd-"], [data-focus^="pdseason-"], .hero .dlline .stat')) s = 'pending';
   else if (scr.querySelector('[data-focus^="lk-"], [data-focus^="lkseason-"]')) s = 'lookup';
   else if (scr.querySelector('[data-focus="play"], [data-focus="watched"], [data-focus^="season-"], [data-focus="restart"]')) s = 'detail';
   else s = 'screen?';

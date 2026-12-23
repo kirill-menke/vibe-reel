@@ -162,7 +162,7 @@ export async function kbType(page, text) {
 
 /* Boot, open the `tab` tab (movies | shows), steer onto the grid tile `key`
  * (a PendingTile: 'pend-movie:<id>' / 'pend-tv:<id>') and OK into its
- * PendingDetail (waits for the greyed status badge). */
+ * PendingDetail (waits for its status line). */
 export async function openPendingTile(t, tab, key) {
   const { page } = t;
   await bootTv(t);
@@ -173,5 +173,19 @@ export async function openPendingTile(t, tab, key) {
   await page.waitFor((k) => document.querySelector(`.screen .grid [data-focus="${k}"]`), { what: key + ' in the grid', timeout: 10000 }, key);
   await steer(page, key, { settle: 200 });
   await page.key('OK', { settle: 400 });
-  await page.waitFor(() => document.querySelector('.screen .hero .btn.stat'), { what: 'PendingDetail', timeout: 10000 });
+  await page.waitFor(() => document.querySelector('.screen .hero .dlline .stat'), { what: 'PendingDetail', timeout: 10000 });
 }
+
+/* The episodes on screen (Episodes.svelte: the show page, a search result, a
+ * download), as their cards show them. */
+export const epCards = (page) => page.eval(() => [...document.querySelectorAll('.screen .episodes .tile.ep')].map((e) => ({
+  key: e.dataset.focus,
+  title: e.querySelector('.cap .t').textContent.trim(),
+  sub: e.querySelector('.cap .s').textContent.trim(),
+  watched: e.classList.contains('watched'),
+  tick: !!e.querySelector('.watched-dot'),
+  pend: e.classList.contains('pend')
+})));
+
+/* The heading and synopsis under them: the episode in focus, else the next one. */
+export const epInfo = (page) => page.eval(() => ['.ept', '.overview'].map((c) => document.querySelector('.screen .epinfo ' + c)?.textContent.trim() ?? null));

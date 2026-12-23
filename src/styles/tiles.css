@@ -1,0 +1,151 @@
+/* Rails, tiles and grids: posters (.v) and 16:9 cards (.w), from Jellyfin
+   (Tile), the download queue (PendingTile) and Sonarr/Radarr (LookupTile). */
+
+/* ---------- rails ---------- */
+/* positioned: on a title page the artwork behind the first screen is, too */
+.rail { position: relative; display: flex; flex-direction: column; }
+.railhead { display: flex; align-items: baseline; justify-content: space-between; gap: 40px; height: 42px; padding: 0 var(--gut); }
+.rail h2 { font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; }
+/* "4 films · 2 in your library" after a collection's title */
+.rail h2 .railsub { margin-left: 18px; font-size: 23px; font-weight: 500; letter-spacing: 0; color: var(--t3); }
+/* what OK and a held OK do here, while the rail has the focus */
+.railhead .rhint { font-size: 22px; font-weight: 500; color: var(--t3); white-space: nowrap; opacity: 0; }
+.rail:focus-within .rhint { opacity: 1; }
+.rhint b { font-weight: 700; color: var(--t1); }
+/* A horizontal scroller clips vertically too, so it carries the room the focused
+   tile's growth and ring need; the negative margin takes it back out of the layout. */
+.strip { display: flex; gap: 24px; padding: 36px var(--gut) 14px; margin-top: -10px; align-items: flex-start;
+  overflow-x: auto; overflow-y: hidden; }
+
+/* ---------- a tile ---------- */
+/* min-width:0 + width:100% on the caption: this webview floors an auto-width flex
+   item at its content's min-content size, so a nowrap title grew the tile and
+   painted over its neighbour. An explicit percentage cannot be floored. */
+.tile { position: relative; flex: none; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tile .poster { position: relative; overflow: hidden; border-radius: 10px; background: #1a1a1f; }
+.tile .poster img { width: 100%; height: 100%; object-fit: cover; }
+.tile.v { width: 236px; }
+.tile.v .poster { width: 236px; height: 354px; }
+.tile.w { width: 384px; }
+.tile.w .poster { width: 384px; height: 216px; }
+.tile .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 20px;
+  font-size: 23px; line-height: 30px; font-weight: 600; text-align: center; color: var(--t3); }
+/* Fixed line heights: the grid's contain-intrinsic-size counts on them. */
+.tile .cap { width: 100%; min-width: 0; overflow: hidden; }
+.tile .cap .t { display: block; width: 100%; font-size: 24px; line-height: 31px; font-weight: 650; letter-spacing: -.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .cap .s { width: 100%; margin-top: 2px; font-size: 21px; line-height: 28px; color: var(--t3); font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Long titles: clipped when idle, marquee on focus/hover. The text lives in an
+   inline-block .ti span whose width is the real text width on any engine, and the
+   marquee translates it — transform stays on the compositor. The timeline (still →
+   linear travel → hold → snap back, 3 loops) is built in marqueeFocus(). */
+.cap .t .ti { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+.cap .t.mq { text-overflow: clip; }
+.cap .t.mq .ti { max-width: none; text-overflow: clip; }
+
+/* .menued: the tile whose hold-OK menu has the focus (tilemenu.svelte.js). No
+   shadow: on a near-black page it only darkened the tile's own caption. */
+.tile.focus:focus .poster, .tile.menued .poster { outline: var(--ring); outline-offset: var(--ring-gap); }
+.tile { transform-origin: center bottom; }
+.tile.focus:focus, .tile.menued { z-index: 3; transform: scale(1.06); transition: transform .15s ease-out; }
+.tile.w.focus:focus, .tile.w.menued { transform: scale(1.05); }
+/* in a rail it grows both ways: all of it upwards put the ring into the heading */
+.strip .tile { transform-origin: center 70%; }
+.tile.focus:focus .cap .s, .tile.menued .cap .s { color: var(--t1); }
+/* Permanent layers, rails and grids alike: a transition otherwise promotes the tile
+   and folds it back into the page layer when it ends, and both switches re-raster
+   that strip of a very large layer. Home at 60 Hz (2026-09-29, 40 presses, 3 runs
+   each at 130 ms): 5.4–10.6 % → 3.3–4.8 % dropped frames, ~1100 → ~550 GPU raster
+   flushes. Library grids: Movies 3.3–4.4 % → 0–0.4 %, ~750 → ~270 flushes. */
+.strip .tile, .grid .tile { will-change: transform; }
+/* taken off Continue Watching / Next Up (Home.svelte removeTile): fade and
+   collapse, the negative margin eating the strip's gap, before it leaves the DOM */
+.strip .tile.gone { width: 0; margin-right: -24px; opacity: 0; transform: scale(.9); overflow: hidden;
+  transition: width .2s ease-out, margin .2s ease-out, opacity .15s linear, transform .15s ease-out; }
+
+/* ---------- on the artwork ----------
+   Dark glass with white content, so none of it competes with the focus. */
+.tile .progress, .still .progress { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 6px; border-radius: 3px; overflow: hidden;
+  background: rgba(20,20,24,.6); box-shadow: 0 0 0 1px rgba(255,255,255,.22); }
+.tile .progress > i, .still .progress > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.tag, .tile .runbadge, .tile .cntbadge, .tile .techbadge { position: absolute; display: inline-flex; align-items: center; gap: 7px;
+  height: 36px; padding: 0 12px; border-radius: 9px; background: rgba(10,10,12,.84); color: #fff;
+  font-size: 21px; line-height: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile .cntbadge { top: 10px; right: 10px; min-width: 36px; justify-content: center; }
+.tile .runbadge { right: 10px; bottom: 10px; }
+.tile .watched-dot { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: rgba(10,10,12,.84); color: var(--accent); }
+.tile .watched-dot .gi svg { width: 24px; height: 24px; }
+/* a chart position (Search → a list): the reason the grid is in this order */
+.tile .runbadge.rank { top: 0; right: auto; bottom: auto; left: 0; height: 46px; min-width: 46px; justify-content: center; padding: 0 13px;
+  border-radius: 10px 0 12px 0; font-size: 25px; line-height: 46px; font-weight: 800; letter-spacing: -.02em; }
+/* LookupTile: where the title stands here (in the library, just added, failed, a grab's %) */
+.tile .techbadge { top: 10px; right: 10px; }
+.techbadge .gi, .techbadge .gi svg { display: block; width: 21px; height: 21px; }
+.techbadge.lk.have { width: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+.techbadge.lk.have .gi, .techbadge.lk.have .gi svg { width: 24px; height: 24px; }
+.tile .cap .s .gi { color: var(--accent); vertical-align: -.1em; }
+.tile .cap .s .gi svg { width: .95em; height: .95em; }
+.techbadge.lk.ok { background: #fff; color: #111; }
+.techbadge.lk.err { color: var(--err); }
+/* OK plays this one (Continue Watching, Next Up): the focused card says so */
+.tile .playmark { position: absolute; left: 14px; bottom: 32px; width: 54px; height: 54px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-ink); opacity: 0; }
+.tile .playmark svg { width: 28px; height: 28px; }
+.tile.focus:focus .playmark, .tile.menued .playmark { opacity: 1; }
+
+/* ---------- still coming in ----------
+   A title from the download queue: its poster steps back and carries the grab's
+   own bar — white, because gold is how far you have *watched* (and what has the
+   focus, which is what the old pulsing gold ring looked like). The caption says
+   it in words, so the bar is never the only signal. Static on purpose: anything
+   that animates while a tile is on screen keeps the compositor drawing. */
+.dlmark { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,10,12,.96) 0%, rgba(10,10,12,.86) 18%, rgba(10,10,12,.46) 44%, rgba(10,10,12,.4) 100%); }
+.dlmark > b { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.28); }
+.dlmark > b > i { display: block; height: 100%; border-radius: 3px; background: #fff; }
+.dlmark > svg { position: absolute; left: 12px; bottom: 32px; width: 34px; height: 34px; color: #fff; }
+/* a title already in the library with more on its way: only the bar */
+.dlmark.bare { background: linear-gradient(0deg, rgba(10,10,12,.8) 0%, rgba(10,10,12,0) 22%); }
+.dlmark.queued > b > i, .dlmark.paused > b > i { opacity: .5; }
+.dlmark.warning > svg { color: var(--err); }
+.dlmark.warning > b > i { background: var(--err); }
+.dlmark.stale > svg, .dlmark.stale > b > i { opacity: .4; }
+.tile .cap .s.dlstat { color: var(--t1); }
+.tile .cap .s.dlstat.warning { color: var(--err); }
+.tile .cap .s.dlstat.stale { color: var(--t3); }
+/* the dimming overlay on a tile while its add is in flight */
+.mlover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; background: rgba(10,10,12,.7); font-size: 22px; font-weight: 650; }
+
+/* ---------- grids (Movies / Shows, Search, a list, a person) ---------- */
+.grid-wrap { padding: 176px var(--gut) 80px; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 44px 24px; }
+/* what the grid holds right now: "54 movies", "8 movies · Drama · unwatched" */
+.gridcount { height: 32px; margin: -52px 0 42px; font-size: 23px; line-height: 32px; color: var(--t3); font-variant-numeric: tabular-nums; }
+/* Offscreen rows skip layout, paint and image decode — a paged-in library runs to
+   hundreds of tiles whose decoded posters alone would blow the TV's 96 MB budget.
+   Width comes from the tile, so only the height estimate matters: a 230.86px
+   poster is 346.3 tall, + 12 gap + 61 caption. `auto` pins the real size after
+   the first render, and every row above a Back target that is still an estimate
+   shifts the page once it renders — keep the number in step with the tile.
+   Every tile, focused or not: switching content-visibility off on an element
+   (it used to be `:not(:focus)`) makes Chromium 120 keep that element — and
+   with it the whole detached Library screen — alive for the rest of the
+   session. Measured on the TV: ~350 DOM nodes leaked per Library visit, ~0
+   with it constant. The paint containment would clip the focused tile's ring,
+   so overflow-clip-margin lets it through. */
+.grid .tile { content-visibility: auto; contain-intrinsic-size: auto 231px auto 419px; overflow-clip-margin: 40px; }
+/* Search's charts lay out at most 12 rows (Browse.svelte), so
+   content-visibility buys nothing there, while its per-element visibility
+   tracking ran on every frame of a scroll glide. Constant `visible` (so the leak
+   above, which needs a *switch*, doesn't apply). A/B on the TV, Top 250, 40
+   presses, 3 runs each: IntersectionObserver work 636–721 → 410–459 ms, main-thread
+   tasks > 33 ms 17–41 → 14–22; dropped frames stayed within run-to-run noise. */
+#search .chart .grid .tile { content-visibility: visible; }
+.grid .tile.v, .grid .tile.v .poster { width: 100%; }
+.grid .tile.v .poster { height: 0; padding-bottom: 150%; }
+.grid .tile.v .poster img, .grid .tile.v .poster .ph { position: absolute; inset: 0; }
+/* a re-sort in flight: the old grid stays, dimmed, until the new order lands */
+.grid.dim, .emptycard.dim { opacity: .4; transition: opacity .15s ease; }
+.gridmore, .gridfail { display: flex; justify-content: center; padding: 48px 0 16px; }

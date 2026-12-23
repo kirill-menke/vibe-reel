@@ -14,22 +14,24 @@
    * activity poll (status/progress/speed, refreshed every 4s while mounted)
    * and mlMetadata(), which serves everything Sonarr/Radarr already know about
    * the title (overview, poster, fanart, runtime, genres, ratings, per-episode
-   * titles/overviews/air dates/stills). The layouts deliberately mirror
-   * MovieDetail / SeriesDetail — same hero, metarow, season pills and episode
-   * rows — with one difference: where the gold Play button would be there is a
-   * greyed, *unfocusable* status badge ("Queued", or the live
-   * "43% · 7.4 MB/s · 1:11:24 left"). It states the situation, there is nothing
-   * to activate on it, so the D-pad skips it. There is no Back button either —
-   * the remote's Back key (461, handled globally in Keys.svelte) is the way
-   * out and needs no focus. What can't exist
+   * titles/overviews/air dates/stills). The page is the same as a downloaded
+   * title's; the line above the buttons, where that one says how far you have
+   * watched, says how far the download is ("43% · 7.4 MB/s · 1h 11m left"). It
+   * states the situation, there is nothing to activate on it, so the D-pad skips
+   * it. There is no Back button either — the remote's Back key (461, handled
+   * globally in Keys.svelte) is the way out and needs no focus. What can't exist
    * yet is anything derived from the file itself (tech badges, audio tracks,
    * cast from Jellyfin); the release quality from the queue stands in. */
+  import DetailHero from '../components/DetailHero.svelte';
+  import MetaRow from '../components/MetaRow.svelte';
+  import Episodes from '../components/Episodes.svelte';
+  import Icon from '../components/Icon.svelte';
+  import { etaWords, plainTitle } from '../lib/words.js';
   import { fanartUrl } from '../lib/lookup.svelte.js';
-  import { decoded } from '../lib/decoded.js';
   import { onMount } from 'svelte';
   import { S } from '../lib/nav.svelte.js';
   import { TICKS } from '../lib/api.js';
-  import { fmtDate, fmtRuntime } from '../lib/format.js';
+  import { fmtRuntime } from '../lib/format.js';
   import { mlMetadata, mlLookup, mlProbe } from '../lib/medialib.js';
   import { groupByKey, STATUS_LABEL, statLabel, humanBytes, dlBar, dlTail } from '../lib/activity.svelte.js';
   import { canStream, playPending, sourceFromProbe } from '../lib/pendingplay.js';
@@ -40,7 +42,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { openItem } from '../lib/nav.svelte.js';
   import { api, itemsPath } from '../lib/api.js';
-  import { act, matchGroup } from '../lib/activity.svelte.js';
+  import { act, matchGroup, ringClass } from '../lib/activity.svelte.js';
   import { recoverFocus, focusLost } from '../lib/focus.js';
 
   const group = $derived(groupByKey(S.pendingKey));
@@ -49,10 +51,6 @@
    * last-seen snapshot so the screen doesn't blank mid-look — it flips to a
    * "landed in your library" note instead. */
   let snap = $state(lastSnap && lastSnap.key === S.pendingKey ? lastSnap.g : null);
-  /* Episode stills whose request failed (TVDB artwork is external and does go
-   * missing): show the .ph placeholder, not an empty dark box. By URL. */
-  /** @type {Record<string, boolean>} */
-  let badStill = $state({});
   $effect(() => {
     if (group) {
       const plain = $state.snapshot(group);
@@ -66,7 +64,7 @@
   /* Sonarr/Radarr metadata; null until it lands (or if the backend predates
    * /api/metadata, in which case mlLookup fills what it can). */
   /** Partial: the mlLookup() fallback below only has the lookup result's fields. @type {Partial<Reel.Metadata> | null} */
-  let meta = $state(/** @type {Partial<Reel.Metadata> | null} */ (null));
+  let info = $state(/** @type {Partial<Reel.Metadata> | null} */ (null));
 
   onMount(async () => {
     /* The only actionable thing in the hero is Play-while-downloading, and it
@@ -80,7 +78,7 @@
     if (!g) return;
     try {
       if (g.mediaId) {
-        meta = await mlMetadata(g.type, g.mediaId);
+        info = await mlMetadata(g.type, g.mediaId);
         return;
       }
     } catch {
@@ -91,7 +89,7 @@
       const hit =
         (r.results || []).find((x) => g.mediaId && x.id === g.mediaId) ||
         (r.results || []).find((x) => x.title.toLowerCase() === g.title.toLowerCase());
-      if (hit) meta = { ...hit, genres: [], episodes: [] };
+      if (hit) info = { ...hit, genres: [], episodes: [] };
     } catch {
       /* metadata is a bonus; the live queue state carries the screen */
     }
@@ -151,31 +149,34 @@
       const h = hdrLabel(v);
       if (h) out.push(h);
     }
-    const t = describeTracks(probeSrc, { Genres: meta?.genres });
+    const t = describeTracks(probeSrc, { Genres: info?.genres });
     const ab = audioBadge(streamByIndex(probeSrc, t.defaultAudio));
     if (ab) out.push(ab);
     return out;
   });
 
-  const bg = $derived(fanartUrl(meta?.fanart || meta?.poster || g?.poster));
-  const year = $derived(meta?.year || g?.year || null);
-  const runtime = $derived(meta?.runtime_min ? fmtRuntime(meta.runtime_min * 60 * TICKS) : '');
-  const genres = $derived(meta?.genres?.length ? meta.genres.slice(0, 3).join(' · ') : '');
+  const bg = $derived(fanartUrl(info?.fanart || info?.poster || g?.poster));
+  const year = $derived(info?.year || g?.year || null);
+  const runtime = $derived(info?.runtime_min ? fmtRuntime(info.runtime_min * 60 * TICKS) : '');
 
   const qualities = $derived(g ? [...new Set(g.items.map((i) => i.quality).filter(Boolean))] : []);
-  // per torrent, not per episode entry — see pendingGroups()
-  const totalSize = $derived(g?.size || 0);
+  /* The real file badges (from probing the partial file) beat the release-name
+   * quality, which stands in until the file's header is there. The size is per
+   * torrent, not per episode entry — see pendingGroups(). */
+  const badges = $derived(
+    /** @type {string[]} */ ([...(fileBadges.length ? fileBadges : qualities), humanBytes(g?.size)].filter(Boolean))
+  );
 
-  /* the hero button: aggregate for a show, the single grab for a movie (which
-   * is the one case a per-grab timeleft is meaningful on the button) */
+  /* the status line: aggregate for a show, the single grab for a movie (which is
+   * the one case a per-grab timeleft is meaningful) */
   const stat = $derived.by(() => {
     if (!g) return '';
-    if (done) return 'In your library';
+    if (done) return landed ? 'In your library' : 'Downloaded. It shows up in your library any moment now.';
     if (act.stale) return 'Download status unavailable';
     const one = g.type !== 'tv' && g.items.length === 1 ? g.items[0] : null;
-    return one
-      ? statLabel({ ...one, speed: one.download_speed })
-      : (g.type === 'tv' && g.status === 'downloading' ? 'Downloading · ' : '') + statLabel(g);
+    return etaWords(
+      one ? statLabel({ ...one, speed: one.download_speed }) : (g.type === 'tv' && g.status === 'downloading' ? 'Downloading · ' : '') + statLabel(g)
+    );
   });
 
   /* ---- tv: season pills + episode rows, like SeriesDetail ---- */
@@ -195,12 +196,18 @@
   /* per-episode metadata, keyed "season:episode" */
   const epMeta = $derived.by(() => {
     const m = new Map();
-    for (const e of meta?.episodes || []) m.set(e.season + ':' + e.episode, e);
+    for (const e of info?.episodes || []) m.set(e.season + ':' + e.episode, e);
     return m;
   });
 
   const seasonSum = $derived(
-    curSeason != null ? 'Season ' + curSeason + ' · ' + eps.length + (eps.length === 1 ? ' episode' : ' episodes') + ' on the way' : ''
+    (seasonNums.length === 1 ? 'Season ' + curSeason + ' · ' : '') + eps.length + (eps.length === 1 ? ' episode' : ' episodes') + ' on the way'
+  );
+  /** @type {VR.EpSeason[]} */
+  const pills = $derived(
+    seasonNums.length > 1
+      ? seasonNums.map((n) => ({ key: 'pdseason-' + n, name: 'Season ' + n, active: n === curSeason, pend: true, pick: () => (selSeason = n) }))
+      : []
   );
 
   /* ---- the title finished importing ----
@@ -215,7 +222,7 @@
   $effect(() => {
     const keys = new Set([
       ...eps.map((i) => 'pd-' + i.id),
-      ...seasonNums.map((n) => 'pdseason-' + n),
+      ...pills.map((s) => s.key),
       ...(!done && streamable ? ['pd-play'] : [])
     ]);
     untrack(() => {
@@ -284,142 +291,76 @@
     );
   }
 
-  /** @param {Reel.ActivityItem} it */
-  function epTitle(it) {
+  /** @param {Reel.ActivityItem} it @returns {VR.EpCard} */
+  function epCard(it) {
     const em = epMeta.get(it.season + ':' + it.episode);
-    const name = em?.title || it.episode_title || '';
-    return 'S' + (it.season || 0) + ':E' + (it.episode || 0) + (name ? ' · ' + name : '');
-  }
-
-  /* Only what precedes the inline progress bar; the speed / status word after it
-     comes from dlTail(). */
-  /** @param {Reel.ActivityItem} it */
-  function epSub(it) {
-    const em = epMeta.get(it.season + ':' + it.episode);
-    return [em?.air_date ? fmtDate(em.air_date) : '', it.quality].filter(Boolean).join(' · ');
-  }
-
-  /** @param {Reel.ActivityItem} it */
-  function epPlot(it) {
-    const em = epMeta.get(it.season + ':' + it.episode);
-    if (em?.overview) return em.overview;
-    return it.status === 'downloading'
-      ? 'Downloading — ' + Math.round((it.progress || 0) * 100) + '%'
-      : STATUS_LABEL[it.status] || it.status;
+    return {
+      key: 'pd-' + it.id,
+      num: it.episode,
+      name: em?.title || it.episode_title || '',
+      still: em?.still || null,
+      sub: starting === it.id ? 'Starting…' : etaWords(dlTail(it)),
+      plot: em?.overview || (it.status === 'downloading' ? 'Downloading — ' + Math.round((it.progress || 0) * 100) + '%' : STATUS_LABEL[it.status] || it.status),
+      plays: canStream(it),
+      dl: { state: ringClass(it), fill: dlBar(it).fill },
+      open: () => (canStream(it) ? startPlay(it, em) : pendClick(it))
+    };
   }
 </script>
 
 <div class="screen">
   <div class="page">
     {#if !g}
-      <!-- can only happen if the poll came back empty between click and mount -->
-      <div class="grid-wrap">
-        <!-- no Back button here either — the remote's Back key is the way out -->
-        <div class="loading" style="padding:20px 0">Nothing in progress for this title any more — it may already be in your library.</div>
+      <!-- can only happen if the poll came back empty between click and mount;
+           no Back button here either — the remote's Back key is the way out -->
+      <div class="emptycard">
+        <div class="t">Nothing in progress</div>
+        <div class="s">This title has left the download queue. It may already be in your library.</div>
       </div>
     {:else}
-      <div class="hero {g.type === 'tv' ? 'series' : 'movie'}">
-        <div class="backdrop">{#if bg}<img use:decoded={bg} alt="" />{/if}</div>
-        <div class="scrim-l"></div>
-        <div class="scrim-b"></div>
-        <div class="info">
-          <div class="title">{g.title}</div>
-          <div class="metarow">
-            {#if year}<span>{year}</span>{/if}
-            {#if runtime}<span class="dot">·</span><span>{runtime}</span>{/if}
-            {#if g.type === 'tv'}<span class="dot">·</span><span>{g.items.length}{g.items.length === 1 ? ' episode' : ' episodes'} on the way</span>{/if}
-            {#if meta?.certification}<span class="dot">·</span><span class="fsk">{meta.certification}</span>{/if}
-            {#if meta?.rating}<span class="star">★ {meta.rating.toFixed(1)}</span>{/if}
-            {#if genres}<span class="dot">·</span><span class="genres">{genres}</span>{/if}
-            {#if fileBadges.length || qualities.length || totalSize}
-              <div class="badgerow">
-                <!-- real file badges (from probing the partial file) beat the
-                     release-name quality; fall back to it until the header is in -->
-                {#if fileBadges.length}
-                  {#each fileBadges as b (b)}<span class="chip sm">{b}</span>{/each}
-                {:else}
-                  {#each qualities as q (q)}<span class="chip sm">{q}</span>{/each}
-                {/if}
-                {#if totalSize}<span class="chip sm">{humanBytes(totalSize)}</span>{/if}
-              </div>
-            {/if}
-          </div>
-          <!-- overview in the hero for a show, in .body for a movie — matching
-               where SeriesDetail and MovieDetail respectively put it -->
-          {#if g.type === 'tv' && meta?.overview}<div class="overview">{meta.overview}</div>{/if}
-          <div class="actions">
-            {#if !done && streamable}
-              <button
-                class="btn primary big focus"
-                data-focus="pd-play"
-                onclick={() => startPlay(streamable, g.type === 'tv' ? epMeta.get(streamable.season + ':' + streamable.episode) : null)}
-                >{starting === streamable.id ? 'Starting…' : '▶ ' + (g.type === 'tv' ? 'Play · S' + (streamable.season || 0) + ':E' + (streamable.episode || 0) : 'Play')}</button
-              >
-            {/if}
-            <!-- a badge, not a control: no .focus / data-focus, so the D-pad
-                 walks straight past it -->
-            <span class="btn stat big">{stat}</span>
-          </div>
+      <DetailHero kind={g.type === 'tv' ? 'series' : 'movie'} {bg} title={plainTitle(g.title, year)} overview={info?.overview}>
+        {#snippet meta()}
+          <MetaRow
+            parts={[year, runtime, g.type === 'tv' ? g.items.length + (g.items.length === 1 ? ' episode' : ' episodes') + ' on the way' : '']}
+            rating={info?.rating}
+            cert={info?.certification}
+            genres={info?.genres?.slice(0, 3)}
+            {badges}
+          />
+        {/snippet}
+        <div class="dlline {done ? 'done' : ringClass(g)}">
+          {#if !done}<div class="progbar"><i style="width:{Math.round((g.progress || 0) * 100)}%"></i></div>{:else}<Icon name="check" inline />{/if}
+          <div class="stat">{stat}</div>
         </div>
-      </div>
-
-      <div class="body">
-        {#if done}
-          <div class="loading" style="padding:8px 0 12px">
-            All done — “{g.title}” has been imported and should appear in your library now.
-          </div>
-          {#if landed}
-            <button class="btn primary big focus" data-focus="pd-open" onclick={() => openItem(/** @type {Jf.BaseItemDto} */ (landed).Id, /** @type {Jf.BaseItemDto} */ (landed).Type)}
+        <div class="actions">
+          {#if !done && streamable}
+            <button
+              class="btn primary focus"
+              data-focus="pd-play"
+              onclick={() => startPlay(streamable, g.type === 'tv' ? epMeta.get(streamable.season + ':' + streamable.episode) : null)}
+              ><Icon name="play" inline />{starting === streamable.id
+                ? 'Starting…'
+                : g.type === 'tv'
+                  ? 'Play S' + (streamable.season || 0) + ':E' + (streamable.episode || 0)
+                  : 'Play'}</button
+            >
+          {/if}
+          {#if done && landed}
+            <button class="btn primary focus" data-focus="pd-open" onclick={() => openItem(/** @type {Jf.BaseItemDto} */ (landed).Id, /** @type {Jf.BaseItemDto} */ (landed).Type)}
               >Open in library</button
             >
           {/if}
-        {/if}
+        </div>
+      </DetailHero>
 
-        {#if g.type === 'tv'}
-          {#if seasonNums.length > 1}
-            <div class="seasonrow">
-              {#each seasonNums as n (n)}
-                <button class="pill pend focus" class:active={n === curSeason} data-focus="pdseason-{n}" onclick={() => (selSeason = n)}
-                  >Season {n}</button
-                >
-              {/each}
-            </div>
-          {/if}
-          {#if seasonSum}<div class="season-sum">{seasonSum}</div>{/if}
-
-          <div class="eplist">
-            {#each eps as it (it.id)}
-              {@const em = epMeta.get(it.season + ':' + it.episode)}
-              {@const bar = dlBar(it)}
-              <button
-                class="eprow pend focus"
-                data-focus="pd-{it.id}"
-                onclick={() => (canStream(it) ? startPlay(it, em) : pendClick(it))}
-              >
-                <!-- Same shape as SeriesDetail's pending row: no bar under the
-                     thumbnail (that one is watch progress), download progress
-                     inline in the header line instead of a right-hand pill. -->
-                <div class="thumb">
-                  {#if em?.still && !badStill[em.still]}<img loading="lazy" src={em.still} alt="" onerror={() => (badStill[em.still] = true)} />{:else}<div class="ph">on the way</div>{/if}
-                </div>
-                <div class="meta">
-                  <div class="line">
-                    <div class="etitle">{epTitle(it)}</div>
-                    <div class="esub">
-                      {#if epSub(it)}<span>{epSub(it)}</span>{/if}
-                      <span class="dlbar" class:idle={!bar.active}><i style="width:{bar.fill}%"></i></span>
-                      <span>{starting === it.id ? 'Starting…' : dlTail(it)}</span>
-                    </div>
-                  </div>
-                  <div class="plot">{epPlot(it)}</div>
-                </div>
-              </button>
-            {/each}
-          </div>
-        {:else if meta?.overview}
-          <div class="overview">{meta.overview}</div>
-        {/if}
-      </div>
+      {#if g.type === 'tv' && eps.length}
+        <Episodes
+          seasons={pills}
+          eps={eps.map(epCard)}
+          list={String(curSeason)}
+          sum={seasonSum}
+        />
+      {/if}
     {/if}
   </div>
 </div>

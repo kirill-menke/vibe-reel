@@ -12,7 +12,7 @@
 
   const tracks = $derived(describeTracks(P.source, P.detailItem));
   const picHead = $derived(
-    'PICTURE MODE' + (P.pictureModes.length ? ' · ' + rangeLabel(P.pictureMode || P.pictureModes[0]) : '')
+    'Picture mode' + (P.pictureModes.length ? ' · ' + rangeLabel(P.pictureMode || P.pictureModes[0]) : '')
   );
 
   /* Subtitles: None, the Settings language, the audio's language — the rest is
@@ -73,7 +73,7 @@
 <div id="player-menu" bind:this={menuEl} hidden={!P.panel} onfocusin={keepInView}>
   {#if P.panel === 'audio'}
     <div class="sec">
-      <div class="eyebrow sm">AUDIO</div>
+      <div class="eyebrow">Audio</div>
       {#each tracks.audio as a (a.index)}
         <div
           class="opt focus"
@@ -84,7 +84,7 @@
           onclick={() => pmSetAudio(a.index)}
           onkeydown={null}
         >
-          <span>{a.label}</span>{#if a.codec === 'truehd'}<span class="mini">→ DD+ Atmos</span>{/if}{#if a.index === P.audioIndex}<span class="rdot">●</span>{/if}
+          <span>{a.label}</span>{#if a.codec === 'truehd'}<span class="mini">plays as DD+ Atmos</span>{/if}{#if a.index === P.audioIndex}<span class="rdot"><Icon name="checkthin" /></span>{/if}
         </div>
       {/each}
     </div>
@@ -99,11 +99,11 @@
         onclick={() => pmSetSub(s.index)}
         onkeydown={null}
       >
-        <span>{s.label}</span>{#if s.index === P.subIndex}<span class="rdot">●</span>{/if}
+        <span>{s.label}</span>{#if s.index === P.subIndex}<span class="rdot"><Icon name="checkthin" /></span>{/if}
       </div>
     {/snippet}
     <div class="sec">
-      <div class="eyebrow sm">SUBTITLES</div>
+      <div class="eyebrow">Subtitles</div>
       {#if showTiming}
         <div class="pmtiming pmsize">
           <span class="pmt-l">Size</span>
@@ -175,7 +175,7 @@
     </div>
   {:else if P.panel === 'picture'}
     <div class="sec">
-      <div class="eyebrow sm">{picHead}</div>
+      <div class="eyebrow">{picHead}</div>
       {#if P.pictureModes.length}
         {#each P.pictureModes as v (v)}
           <div
@@ -188,7 +188,7 @@
             onclick={() => setPictureMode(v)}
             onkeydown={null}
           >
-            <span>{prettyMode(v)}</span>{#if v === P.picPending}<span class="pmwait">Applying…</span>{:else if v === P.pictureMode}<span class="rdot">●</span>{/if}
+            <span>{prettyMode(v)}</span>{#if v === P.picPending}<span class="pmwait">Applying…</span>{:else if v === P.pictureMode}<span class="rdot"><Icon name="checkthin" /></span>{/if}
           </div>
         {/each}
       {:else if P.picErr}

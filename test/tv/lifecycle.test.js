@@ -124,7 +124,7 @@ describe('refresh60.js: the 60p clip that puts the panel back to 60 Hz', () => {
     await clock.tick(1);
     const [el] = clips();
     expect(el).toBeTruthy();
-    expect(document.body.firstElementChild).toBe(el);   // beneath the page (z-index −1 in style.css)
+    expect(document.body.firstElementChild).toBe(el);   // beneath the page (z-index −1 in base.css)
     expect(el.muted).toBe(true);
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.getAttribute('src')).toBe('refresh60.mp4');

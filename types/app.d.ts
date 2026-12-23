@@ -161,7 +161,7 @@ declare namespace VR {
   }
 
   /** `P.link`: the last slowNet measurement (Mbit/s) and when (Date.now() ms), kept 30 min for
-   * TechGrid's "expect buffering" chip. */
+   * the "expect buffering" note among the film's facts. */
   interface LinkSample {
     got: number;
     at: number;
@@ -752,11 +752,13 @@ declare namespace VR {
     | { jf: Jf.BaseItemDto; browse?: boolean; lk?: undefined; meta?: Reel.Metadata | null }
     | { jf?: undefined; browse?: undefined; lk: Reel.TrendingItem; meta?: Reel.Metadata | null };
 
-  /** Home.svelte's module-level `lastPick`: restored before the first paint on a Back onto `key`. */
+  /** Home.svelte's module-level `lastPick`: restored before the first paint on a Back onto `key`
+   * (`rail`: the index of the rail that tile is in). */
   interface HomeLastPick {
     key: string;
     sel: HomePick | null;
     selBg: string | null;
+    rail: number;
   }
 
   /** Home.svelte paint(): the Jellyfin rail answers (UserItems/Resume, Shows/NextUp, and
@@ -765,6 +767,57 @@ declare namespace VR {
     resume: Jf.QueryResult<Jf.BaseItemDto>;
     nextup: Jf.QueryResult<Jf.BaseItemDto>;
     latest: Jf.BaseItemDto[];
+  }
+
+  /** What logoUrl() (logo.js) reads: a Jellyfin item, or the player's idea of one. */
+  type LogoSource = Partial<Pick<Jf.BaseItemDto, 'ImageTags' | 'ParentLogoItemId' | 'ParentLogoImageTag'>> & { Id?: string | null };
+
+  /** logo.js: a title's logo as TitleArt draws it — its box in CSS px, the `object-view-box` that trims a
+   * transparent margin (null: none), and the brightness() a dark one is lifted by (1: none). */
+  interface TitleLogo {
+    src: string;
+    w: number;
+    h: number;
+    view: string | null;
+    lift: number;
+  }
+
+  /** Episodes.svelte: a season in the row of pills. `key`/`EpCard.key` are data-focus keys. */
+  interface EpSeason {
+    key: string;
+    name: string;
+    active: boolean;
+    /** every episode watched */
+    done?: boolean;
+    /** exists only in the download queue so far */
+    pend?: boolean;
+    /** what a second hold would do ("Hold again to …"), once the first one armed it */
+    armed?: string;
+    pick: () => void;
+    hold?: () => void;
+    blur?: () => void;
+  }
+
+  /** Episodes.svelte: one episode as a card. */
+  interface EpCard {
+    key: string;
+    num?: number | null;
+    name: string;
+    still: string | null;
+    /** the line under the name: how long, when it aired, or how its download is doing */
+    sub: string;
+    plot: string;
+    /** OK plays it (else OK only says why not) */
+    plays: boolean;
+    watched?: boolean;
+    /** 0–100 watched, for the bar on the still */
+    pct?: number;
+    /** still coming in: `fill` 0–100 downloaded */
+    dl?: { state: string; fill: number } | null;
+    open: () => void;
+    hold?: () => void;
+    enter?: () => void;
+    leave?: () => void;
   }
 
   /** clock.svelte.js `clock`: ms since the epoch, moved on while a screen shows an end time. */

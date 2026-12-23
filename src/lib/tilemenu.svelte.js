@@ -19,7 +19,7 @@ import { findShowTrailer, openTrailer, pickTrailer, trailerIds } from './trailer
 /** @type {VR.TileMenuState} */
 export const TM = $state(/** @satisfies {VR.TileMenuState} */ ({ open: null }));
 
-/* The tile under the menu keeps its focus look (.menued, style.css). */
+/* The tile under the menu keeps its focus look (.menued, tiles.css). */
 /** @type {Element | null} */
 let tile = null;
 

@@ -97,6 +97,7 @@ export default defineConfig({
         'src/lib/lifecycle.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/lib/livefeed.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/lib/lookup.svelte.js': { statements: 100, branches: 96.3, functions: 100, lines: 100 },
+        'src/lib/logo.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/lib/me.svelte.js': { statements: 100, branches: 98.7, functions: 100, lines: 100 },
         'src/lib/medialib.js': { statements: 97.9, branches: 99, functions: 97.2, lines: 98.3 },
         'src/lib/nav.svelte.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
@@ -115,6 +116,7 @@ export default defineConfig({
         'src/lib/tracks.js': { statements: 100, branches: 99.7, functions: 100, lines: 100 },
         'src/lib/trailer.js': { statements: 98.5, branches: 96, functions: 100, lines: 100 },
         'src/lib/trailerstream.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/lib/words.js': { statements: 100, branches: 100, functions: 100, lines: 100 },
 
         /* phone/src/lib — per file, raise-only like the rest. */
         // round 3, lane r3-phone-offline (test/phone/offline.*.test.js, swupdate.test.js)

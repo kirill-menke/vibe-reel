@@ -11,7 +11,7 @@ import { S } from './nav.svelte.js';
  * layout and walks the ancestors — while `checkVisibility()` gives the same set
  * (no box ⇒ false; none of these elements is position:fixed, the one case where
  * offsetParent differs) in ~1 ms. `:not([hidden])` drops the chart's windowed-out
- * tiles (and every other `[hidden]`, which style.css forces to display:none)
+ * tiles (and every other `[hidden]`, which base.css forces to display:none)
  * inside the selector engine, before any per-element call. */
 const FOCUSABLE = '.focus:not([hidden]), .opt:not([hidden])';
 /** @param {Element & { disabled?: boolean }} e */
@@ -304,25 +304,41 @@ export function scrollElBy(el, dy) {
   if (el) scrollBy(el, 'y', dy);
 }
 
-/** Glide the enclosing `.strip`/`.cast-strip`, `.page` and `.qrows` so `elm` is in view.
+const GUT = 80;       // px: --gut in base.css, where a row's first tile stands
+const PILL_PEEK = 60; // px: how much of the next season shows past the one in focus
+const SNAP_PAD = 48;  // px of air around a section that is brought into view
+
+/** Glide the scrollers around `elm` so it is in view: its row (`.strip`,
+ * `.seasonrow`) sideways, the `.page` (and `.qrows`) up or down.
+ *
+ * On the page, what comes into view is not the element but what it belongs to:
+ * a rail with its heading and captions (`.rail`), the seasons with their episodes
+ * (`.snap`). Scrolling only as far as the tile itself used to leave half a
+ * heading at the top edge or cut the captions off at the bottom. A hero's
+ * controls are the top of their page, so they bring all of it back.
  * @param {Element | null | undefined} elm */
 export function ensureVisible(elm) {
   if (!elm || !elm.closest) return;
-  const strip = elm.closest('.strip, .cast-strip');
+  const strip = elm.closest('.strip, .seasonrow');
   if (strip) {
     const er = elm.getBoundingClientRect();
     const sr = strip.getBoundingClientRect();
-    const pad = 90;
+    const pad = strip.matches('.strip') ? GUT : PILL_PEEK;
     if (er.left < sr.left + pad) scrollBy(strip, 'x', er.left - (sr.left + pad));
     else if (er.right > sr.right - pad) scrollBy(strip, 'x', er.right - (sr.right - pad));
   }
   const page = elm.closest('.page');
-  if (page) {
-    const e2 = elm.getBoundingClientRect();
+  if (page && elm.closest('.hero')) scrollElTo(page, 0);
+  else if (page) {
     const pr = page.getBoundingClientRect();
-    const vp = 150;
-    if (e2.top < pr.top + vp) scrollBy(page, 'y', e2.top - (pr.top + vp));
-    else if (e2.bottom > pr.bottom - vp) scrollBy(page, 'y', e2.bottom - (pr.bottom - vp));
+    let box = (elm.closest('.rail, .snap') || elm).getBoundingClientRect();
+    let vp = SNAP_PAD;
+    if (box.height > pr.height - 2 * SNAP_PAD || !elm.closest('.rail, .snap')) {
+      box = elm.getBoundingClientRect();
+      vp = 150;
+    }
+    if (box.top < pr.top + vp) scrollBy(page, 'y', box.top - (pr.top + vp));
+    else if (box.bottom > pr.bottom - vp) scrollBy(page, 'y', box.bottom - (pr.bottom - vp));
   }
   const qrows = elm.closest('.qrows');
   if (qrows) {
@@ -455,6 +471,44 @@ function doSpatialMove(key) {
   }
   const c = cur.getBoundingClientRect();
   lastRect = rectOf(cur) || lastRect;
+  /* The tab row stays on the screen while a page scrolls under it, so from the
+   * middle of a grid it is nearer than the row above: ▲ gets there only when
+   * nothing is left to go up to. */
+  const page = key === 38 && !cur.closest('.top') ? all.filter((e) => !e.closest('.top')) : all;
+  let to = nearest(page, c, key) || nearest(all, c, key);
+  const row = to && (key === 38 || key === 40) ? rowBetween(cur, to, key) : null;
+  if (row) to = nearest(all.filter((e) => row.contains(e)), c, key) || to;
+  if (to) focusEl(to);
+}
+
+/* ▲▼ never jump over a row of its own: a short one (a single Next Up card at the
+ * left) loses on distance to the card straight below it in the row after, and
+ * could not be reached from the right half of the screen at all. */
+const ROWS = '.rail, .cats';
+
+/** The row nearest to `cur` that lies wholly between it and `to`, if there is one.
+ * @param {Element} cur @param {Element} to @param {number} key @returns {Element | null} */
+function rowBetween(cur, to, key) {
+  const c = cur.getBoundingClientRect();
+  const t = to.getBoundingClientRect();
+  let far = key === 40 ? t.top : -t.bottom;   // measured downwards for ▼, upwards for ▲
+  let row = null;
+  for (const e of scopeRoot().querySelectorAll(ROWS)) {
+    if (e.contains(cur) || e.contains(to)) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.height) continue;   // not laid out
+    const [near, end] = key === 40 ? [r.top - c.bottom, r.bottom] : [c.top - r.bottom, -r.top];
+    if (near < -ROW_SLACK || end > far) continue;
+    far = key === 40 ? r.top : -r.bottom;
+    row = e;
+  }
+  return row;
+}
+const ROW_SLACK = 12;   // px a focused tile's growth may reach into the next row
+
+/** The candidate a press of `key` leads to from the rect `c`.
+ * @param {Element[]} all @param {DOMRect} c @param {number} key @returns {Element | null} */
+function nearest(all, c, key) {
   const cx = c.left + c.width / 2;
   const cy = c.top + c.height / 2;
   let best = null;
@@ -511,7 +565,7 @@ function doSpatialMove(key) {
       best = e;
     }
   }
-  if (best) focusEl(best);
+  return best;
 }
 
 /* A tile title longer than the tile stays clipped; on focus it scrolls so the

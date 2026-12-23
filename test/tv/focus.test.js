@@ -112,6 +112,14 @@ describe('focusables(): scoped to what is on top', () => {
     expect(keys(F.focusables())).toEqual(['lv-sort-1', 'lv-sort-2']);
   });
 
+  it("a tile's hold-OK menu, mounted beside the screen, is modal: only its rows", () => {
+    mk(screen(), { key: 'tile-1' });
+    const menu = mk(document.body, { cls: 'lvmenu', id: 'tile-menu' });
+    mk(menu, { cls: 'opt focus', key: 'tm-play' });
+    mk(menu, { cls: 'opt focus', key: 'tm-info' });
+    expect(keys(F.focusables())).toEqual(['tm-play', 'tm-info']);
+  });
+
   it('Search up: only #search (the faded screen behind it is out of reach)', () => {
     const scr = screen();
     mk(scr, { key: 'tile-1' });
@@ -479,6 +487,56 @@ describe('spatialMove: geometric D-pad', () => {
     expect(active()).toBe('still');
   });
 
+  it('▲ in a scrolled grid goes one row up, not to the tab row that stays on the screen above it', async () => {
+    const scr = screen();
+    mk(mk(scr, { cls: 'top', at: [0, 0, 1920, 128] }), { key: 'tab-home', at: [156, 34, 131, 60] });
+    mk(scr, { key: 'r4', at: [80, -313, 231, 419] });
+    mk(scr, { key: 'r5', at: [80, 125, 231, 419] });
+    F.focusNow('r5');
+    await press(U);
+    expect(active()).toBe('r4');
+    await press(U);            // the first row: now there is only the tab row
+    expect(active()).toBe('r4');
+    box(document.querySelector('[data-focus="r4"]'), 80, 176, 231, 419);   // the page has scrolled back up
+    await press(U);
+    expect(active()).toBe('tab-home');
+  });
+
+  it('▼▲ never jump over a rail: a short one is reached from anywhere in the rows around it', async () => {
+    const scr = screen();
+    const rail = (top, ...lefts) => {
+      const r = mk(scr, { cls: 'rail', at: [0, top, 1920, 400] });
+      lefts.forEach((x, i) => mk(r, { key: `r${top}-${i}`, at: [x, top + 60, 236, 300] }));
+      return r;
+    };
+    rail(0, 80, 1600);
+    rail(420, 80);          // one card, at the left
+    rail(840, 80, 1600);
+    F.focusNow('r0-1');
+    await press(40);
+    expect(active()).toBe('r420-0');
+    await press(40);
+    expect(active()).toBe('r840-0');
+    F.focusNow('r840-1');
+    await press(38);
+    expect(active()).toBe('r420-0');
+    // nothing in between: the card straight below, as ever
+    F.focusNow('r420-0');
+    await press(38);
+    expect(active()).toBe('r0-0');
+  });
+
+  it('a rail that is not laid out, or has nothing to focus, is no row to stop at', async () => {
+    const scr = screen();
+    mk(mk(scr, { cls: 'rail', at: [0, 0, 1920, 400] }), { key: 'a', at: [1600, 60, 236, 300] });
+    mk(mk(scr, { cls: 'rail', at: [0, 0, 0, 0] }), { key: 'gone', at: [0, 0, 0, 0] });
+    mk(scr, { cls: 'rail', at: [0, 420, 1920, 400] });
+    mk(mk(scr, { cls: 'rail', at: [0, 840, 1920, 400] }), { key: 'b', at: [1600, 900, 236, 300] });
+    F.focusNow('a');
+    await press(40);
+    expect(active()).toBe('b');
+  });
+
   it('▼ never lands on a sibling of the same row, even one scaled a few px lower (> 50 % overlap)', async () => {
     const scr = screen();
     mk(scr, { key: 'cur', at: [0, 0, 100, 100] });
@@ -604,7 +662,7 @@ describe('scrolling: the shared glide, jumpScroll, scrollElTo', () => {
     expect(el.isConnected).toBe(true);
   });
 
-  it('a .strip scrolls sideways with a 90 px margin', async () => {
+  it('a .strip scrolls sideways to the 80 px screen margin', async () => {
     const scr = screen();
     const s = mk(scr, { cls: 'strip', at: [0, 0, 1000, 300] });
     Object.defineProperty(s, 'scrollWidth', { value: 4000, configurable: true });
@@ -612,7 +670,7 @@ describe('scrolling: the shared glide, jumpScroll, scrollElTo', () => {
     mk(s, { key: 'tile', at: [1000, 0, 200, 300] });
     F.focusNow('tile');
     await clock.tick(1000);
-    expect(s.scrollLeft).toBe(290);   // 1200 − (1000 − 90)
+    expect(s.scrollLeft).toBe(280);   // 1200 − (1000 − 80)
   });
 
   it('a new target mid-glide bends the motion instead of restarting it from the old start', async () => {

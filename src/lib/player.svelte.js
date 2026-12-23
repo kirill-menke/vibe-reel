@@ -64,7 +64,7 @@ export const P = $state(/** @satisfies {VR.PlayerState} */ ({
   downloadId: null,   // pending streams: the grab's info-hash, for "Waiting for download — 43%"
   error: null,        // { title, detail, tech } while the playback error card is up
   slowNet: null,      // { need, got } Mbit/s once stalls show the link can't carry this file (stall watchdog)
-  link: null,         // { got, at }: the last slowNet measurement, kept across playbacks for TechGrid's detail-page note
+  link: null,         // { got, at }: the last slowNet measurement, kept across playbacks for the movie page (Facts.svelte)
   chapters: [],       // [{ at, name }] for the scrubber ticks and the Chapters list
   // phone: the stream's quality under the Settings cap (phoneQuality), null while uncapped
   ...(__PHONE__ ? { quality: null } : {})
@@ -1293,7 +1293,7 @@ function startStallWatch() {
           if (!P.slowNet || P.slowNet.got !== got || P.slowNet.need !== need) {
             P.slowNet = { need, got };
             P.link = { got, at: now };
-          } else if (P.link && now - P.link.at > 60000) P.link = { got, at: now };   // steady reading: keep TechGrid's 30-min clock from the latest measurement
+          } else if (P.link && now - P.link.at > 60000) P.link = { got, at: now };   // steady reading: keep the 30-min clock of the movie page's note from the latest measurement
         } else if (ratio >= SLOW_RATIO) {
           if (P.slowNet) P.slowNet = null;
           // The link now carries more than it measured before (e.g. moved to 5 GHz): forget it.

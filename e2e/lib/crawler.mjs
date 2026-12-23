@@ -31,7 +31,9 @@
  * nearest state that still has untried keys (BFS over the recorded edges).
  * Every state reachable by the given keys gets each key tried once (until a
  * limit). An edge whose landing differs from the recorded one (focus memory,
- * scroll position, a hero swap) is re-recorded and the walk re-planned.
+ * scroll position, a hero swap) is re-recorded and the walk re-planned without
+ * the hop that missed (▼ from Home's buttons returns to the tile you came from:
+ * the same plan again would go round for ever).
  *
  * An edge that changes the signature LEFT the screen (▲ on the tab row raises
  * Search, a dropdown opens …): it is recorded in `leaves`, Back is pressed,
@@ -74,6 +76,7 @@ export async function crawl(page, opts = {}) {
   const states = new Map(); // id → { id, key, tried: Set }
   const edges = new Map(); // id → Map(key → id)   (latest observation)
   const seenEdges = new Map(); // `${id} ${k}` → Set(target ids)  (every observation)
+  const missed = new Set(); // `${id} ${k} ${to}`: hops that landed elsewhere when last walked
   const leaves = [];
   const problems = [];
   const probSeen = new Set();
@@ -91,6 +94,7 @@ export async function crawl(page, opts = {}) {
     return states.get(s.id);
   };
   const record = (from, k, to) => {
+    missed.delete(from + ' ' + k + ' ' + to);
     if (!edges.has(from)) edges.set(from, new Map());
     edges.get(from).set(k, to);
     const sk = from + ' ' + k;
@@ -208,13 +212,17 @@ export async function crawl(page, opts = {}) {
       // each hop and re-plans on a miss. Self-loops and leaves never help.
       for (const k of keys) {
         for (const to of seenEdges.get(id + ' ' + k) || []) {
-          if (to === id || to.startsWith('LEAVE ') || prev.has(to)) continue;
+          if (to === id || to.startsWith('LEAVE ') || prev.has(to) || missed.has(id + ' ' + k + ' ' + to)) continue;
           prev.set(to, { from: id, k, to });
           q.push(to);
         }
       }
     }
-    return fallback ? pathTo(fallback) : null;
+    if (fallback) return pathTo(fallback);
+    // the missed hops were the only way: they may land again from here
+    if (!missed.size) return null;
+    missed.clear();
+    return plan(from);
   }
 
   let cur = start;
@@ -277,6 +285,7 @@ export async function crawl(page, opts = {}) {
       record(hop.from, hop.k, s.id);
       cur = s;
       if (s.id !== hop.to) {
+        missed.add(hop.from + ' ' + hop.k + ' ' + hop.to);
         addState(s);
         strayRun++;
         if (strayRun > 25 && (await doRestore('travel keeps landing elsewhere'))) strayRun = 0;
@@ -317,7 +326,8 @@ export function crawlSummary(r) {
  * the edges a crawl observed. Each hop is verified; a miss re-plans from where
  * focus actually landed. Returns true when focus is on the target. */
 export async function walkTo(page, r, target, { settle = 250, maxPresses = 80, log = () => {} } = {}) {
-  const obs = r.observed || r.edges;
+  const obs = [...(r.observed || r.edges)];
+  const missed = new Set(); // hops that landed elsewhere on this walk (see crawl)
   let presses = 0;
   let stepOff = 0;
   const trail = [];
@@ -333,10 +343,15 @@ export async function walkTo(page, r, target, { settle = 250, maxPresses = 80, l
     while (q.length && !prev.has(target)) {
       const id = q.shift();
       for (const e of obs) {
-        if (e.from !== id || e.to === id || e.to.startsWith('LEAVE ') || prev.has(e.to)) continue;
-        prev.set(e.to, { from: id, key: e.key });
+        if (e.from !== id || e.to === id || e.to.startsWith('LEAVE ') || prev.has(e.to) || missed.has(e)) continue;
+        prev.set(e.to, { from: id, key: e.key, edge: e });
         q.push(e.to);
       }
+    }
+    if (!prev.has(target) && missed.size) {
+      missed.clear();
+      presses++; // so that a walk with no way through ends at maxPresses
+      continue;
     }
     if (!prev.has(target)) {
       // a crawl that stopped at its limit can leave focus on a state it never
@@ -359,7 +374,11 @@ export async function walkTo(page, r, target, { settle = 250, maxPresses = 80, l
       await page.key(hop.key, { settle });
       const now = await probe(page);
       trail.push(hop.key + '→' + (now.id === hop.to ? '' : '!') + now.id.slice(0, 16));
-      if (now.id !== hop.to) break; // re-plan from here
+      if (now.id !== hop.to) {
+        missed.add(hop.edge);
+        if (!now.body) obs.push({ from: hop.from, key: hop.key, to: now.id });
+        break; // re-plan from here
+      }
     }
   }
 }

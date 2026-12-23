@@ -5,7 +5,7 @@
  * layout, a hero that never paints, tofu where an icon was.
  *
  * Volatile pixels are masked, not tolerated: the Quick Connect code (random),
- * the server URL (the fake's port differs per worker) and the end times. Everything else is
+ * the server URL (the fake's port differs per worker), the clock and the end times. Everything else is
  * the fixed seed (seed.mjs) at a fixed focus.
  *
  * Re-baseline after an intended visual change:
@@ -47,7 +47,10 @@ test('tv visual: Login', { fast: false, timeout: 60000, ...SIGNED_OUT_BOOT }, as
   await page.waitFor(() => /\d{6}/.test(document.querySelector('.qc-code')?.textContent || ''), { what: 'Quick Connect code' });
   await page.eval(() => document.querySelector('[data-focus="u"]').focus({ preventScroll: true }));
   await waitFocus(page, 'u');
-  await matchBaseline(t, 'tv-login', { mask: ['.screen.login .sub', '.qc-code', '#srv'] });
+  // the picture behind it loads; the baseline goes without it (a photo's grain is over the size limit)
+  await page.waitFor(() => document.querySelector('.scene img')?.naturalWidth > 0, { what: 'the picture behind sign-in', timeout: 5000 });
+  await page.eval(() => (document.querySelector('.scene').style.visibility = 'hidden'));
+  await matchBaseline(t, 'tv-login', { mask: ['.qc-code', '#srv', '.serverline'] });
 });
 
 test('tv visual: Home', { fast: false, timeout: 60000 }, async (t) => {
@@ -55,7 +58,7 @@ test('tv visual: Home', { fast: false, timeout: 60000 }, async (t) => {
   await bootTv(t);
   await waitFocus(page, 'tab-home');
   await page.waitFor(() => document.querySelectorAll('.screen.home .strip .tile').length >= 10 && document.querySelector('.hero.home .backdrop img'), { what: 'Home rails + hero backdrop', timeout: 10000 });
-  await matchBaseline(t, 'tv-home', { mask: ['.endsline'] });
+  await matchBaseline(t, 'tv-home', { mask: ['.clock', '.metarow .ends', '.endsline'] });
 });
 
 test('tv visual: Movies grid', { fast: false, timeout: 60000 }, async (t) => {
@@ -68,9 +71,10 @@ test('tv visual: Movies grid', { fast: false, timeout: 60000 }, async (t) => {
   await page.waitFor(() => document.querySelectorAll('.screen .grid .tile').length >= 20, { what: 'Movies grid', timeout: 10000 });
   await waitFocus(page, 'tab-movies');
   await page.key('Down', { settle: 250 });
-  // the seed's downloading movie leads the grid as a PendingTile (focus ring + ring breathing, then at rest)
+  // the seed's downloading movie leads the grid as a PendingTile (its bar and the focus ring)
   await page.waitFor(() => document.activeElement?.closest('.screen .grid'), { what: 'focus on the first grid tile' });
-  await matchBaseline(t, 'tv-movies');
+  // its title is too long for the tile, so it scrolls
+  await matchBaseline(t, 'tv-movies', { mask: ['.clock', '.tile:focus .cap .t'] });
 });
 
 test('tv visual: MovieDetail', { fast: false, timeout: 60000 }, async (t) => {
@@ -89,5 +93,5 @@ test('tv visual: MovieDetail', { fast: false, timeout: 60000 }, async (t) => {
   await page.key('OK', { settle: 300 });
   await waitFocus(page, 'play', 10000);
   await page.waitFor(() => document.querySelector('.screen .hero .backdrop img')?.complete, { what: 'detail backdrop', timeout: 10000 });
-  await matchBaseline(t, 'tv-movie-detail', { mask: ['.metarow .ends'] });
+  await matchBaseline(t, 'tv-movie-detail', { mask: ['.metarow .ends', '.endsline'] });
 });

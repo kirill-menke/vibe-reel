@@ -67,7 +67,7 @@ test('tv quota: nicole at 10/10 shows — a show’s Add reads "Quota full (10/1
     await openFromSearch(page, 'station', 'lk-tv-400003');
     await page.waitFor(() => document.querySelector('[data-focus="lk-add"]')?.textContent.trim() === 'Quota full (10/10 shows)', { what: 'the quota-full button', timeout: 8000 });
     assert.equal(await focused(page), 'lk-add', 'focus stayed on the (same) button');
-    assert(await page.eval(() => document.querySelector('[data-focus="lk-add"]').classList.contains('stat')), 'greyed like a status');
+    assert(await page.eval(() => document.querySelector('[data-focus="lk-add"]').classList.contains('quiet')), 'stepped back: not an offer');
     assert.equal(await page.eval(() => document.querySelector('.screen .lkhint')?.textContent.trim()), 'Delete a title in My library to make room.');
     await page.key('OK', { settle: 300 });
     await page.waitFor(() => /^You have 10 of 10 shows\. Delete one in My library/.test(document.querySelector('#toast.show')?.textContent || ''), { what: 'the toast', timeout: 3000 });

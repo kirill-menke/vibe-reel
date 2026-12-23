@@ -3,8 +3,8 @@
   import { LV, SORTS, viewOf, sortOf, setView, openMenu, closeMenu } from '../lib/libview.svelte.js';
   import { focusKey } from '../lib/focus.js';
 
-  /* The Movies / Shows bar: a second glass capsule on the tab row, holding
-   * Sort ▾, Genre ▾ and the Unwatched toggle. It sits on the same row as the
+  /* The Movies / Shows bar: Sort ▾, Genre ▾ and the Unwatched toggle, as pills at
+   * the right end of the tab row. It sits on the same row as the
    * tabs on purpose — ◀▶ walks straight from "Movies" onto "Sort", and ▼ from
    * any of them drops into the grid (Keys.svelte), so the grid never gets an
    * extra row of chrome to walk through.
@@ -102,7 +102,7 @@
   </div>
 
   <!-- A toggle, not a menu: one press flips it. The little switch is the state;
-       the whole pill also warms gold while it's on, like an active genre. -->
+       the whole pill is also lit while it's on, like an active genre. -->
   <button class="lvbtn focus" class:on={v.unwatched} data-focus="lv-unseen" aria-pressed={v.unwatched} onclick={toggleUnwatched}>
     <Icon name="unseen" /><span>Unwatched</span><i class="sw"><b></b></i>
   </button>

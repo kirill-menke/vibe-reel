@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { licenses } from './vite.licenses.js';
+import { fontLicense, licenses } from './vite.licenses.js';
 
 /* The TV runs Chromium 120.0.6099.270 / V8 12.0 (webOS 10.3.1).
  * Target it exactly: no point down-levelling further, and nothing newer is safe.
@@ -41,7 +41,7 @@ const lazyLibpgs = {
 };
 
 export default defineConfig({
-  plugins: [svelte(), stripCrossorigin, lazyLibpgs, licenses],
+  plugins: [svelte(), stripCrossorigin, lazyLibpgs, licenses, fontLicense("the TV's UI font")],
   // Shared src/lib code branches on __PHONE__ for the iPhone PWA (phone/vite.config.js
   // defines it true); here it is a constant false, so every phone branch is dropped.
   // __WEB__ likewise: true only in the desktop web build (web/).

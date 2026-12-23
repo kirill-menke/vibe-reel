@@ -31,7 +31,7 @@
   });
 
   // Splash: period 1/1.15s, bars offset by 1.7rad → 0.235s apart; heights
-  // sweep 48…108px, i.e. scaleY 0.444…1 (see .vload in style.css).
+  // sweep 48…108px, i.e. scaleY 0.444…1 (see .vload in styles/base.css).
   const STAGGER = 0.2353;
 </script>
 

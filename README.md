@@ -19,20 +19,21 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/screens/tv-home.png" width="63%" alt="TV: Home, the hero over the Continue Watching rail">
+  <img src="docs/readme/screens/tv-home.png" width="63%" alt="TV: Home, the artwork of the title in focus over the whole screen, Continue Watching below">
   <img src="docs/readme/screens/iphone-home.png" width="16.3%" alt="iPhone: Home">
   <img src="docs/readme/screens/iphone-player.png" width="16.3%" alt="iPhone: player">
 </p>
 
 <details>
-<summary><b>More screenshots</b>: detail page, player, search</summary>
+<summary><b>More screenshots</b>: movie page, player, show page, search</summary>
 <br>
 <p align="center">
-  <img src="docs/readme/screens/tv-detail.png" width="49%" alt="TV: movie detail with tech badges">
+  <img src="docs/readme/screens/tv-detail.png" width="49%" alt="TV: movie page with what the file holds">
   <img src="docs/readme/screens/tv-player.png" width="49%" alt="TV: player OSD">
 </p>
 <p align="center">
-  <img src="docs/readme/screens/tv-search.png" width="49%" alt="TV: search, with a download in progress merged into the results">
+  <img src="docs/readme/screens/tv-show.png" width="49%" alt="TV: show page, the season as a row of episodes with the synopsis of the one in focus">
+  <img src="docs/readme/screens/tv-search.png" width="49%" alt="TV: search, with a download in progress among the results">
 </p>
 </details>
 
@@ -238,7 +239,7 @@ and diffs its API against what the apps use — see
 ### Conventions
 
 - Svelte 5 runes. The TV runs Chromium 120, and Vite targets `chrome120`.
-- `src/style.css` is one global stylesheet for a fixed 1920×1080 layout.
+- `src/style.css` pulls the parts in `src/styles/` into one global stylesheet for a fixed 1920×1080 layout. Gold belongs to what has the focus: a control fills with it, artwork gets a gold ring, and nothing else on screen is filled with gold.
 - D-pad focus is geometric and reads the live DOM: every focusable element needs `class="focus"` and a unique `data-focus` key.
 - Icons are inline SVG (`src/lib/icons.js`). The webOS fonts render several common symbols as tofu.
 - Code shared with the phone (`src/lib`) branches on `__PHONE__`, which is constant-folded, so the TV bundle stays free of phone code. The web build sets `__WEB__` too, and branches on it only inside `__PHONE__` ones, so the TV and phone bundles stay byte-identical.
@@ -247,8 +248,9 @@ and diffs its API against what the apps use — see
 
 ```
 src/            TV app: lib/ (logic: player engine, device profile, D-pad focus, api),
-                screens/, components/, style.css
-public/         shipped verbatim: appinfo.json, a 60p clip that resets the TV's refresh rate
+                screens/, components/, styles/
+public/         shipped verbatim: appinfo.json, genre and background pictures, a 60p clip that
+                resets the TV's refresh rate
 service/        TV companion service for rooted TVs (luna bus → picture settings, HTTP on 127.0.0.1:8791)
 phone/          iPhone PWA: src/ (UI), dev/ (dev-server tooling), public/ (icons, sw.js)
 web/            desktop web client: src/ (desktop shell, player, swaps for phone modules), dev/, deploy.sh

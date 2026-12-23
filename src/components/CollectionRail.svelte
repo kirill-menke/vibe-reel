@@ -64,7 +64,7 @@
 
 {#if movies.length}
   <div class="rail coll">
-    <h2>{/** @type {Reel.CollectionResponse} */ (coll).title}<span class="railsub">{sub}</span></h2>
+    <div class="railhead"><h2>{/** @type {Reel.CollectionResponse} */ (coll).title}<span class="railsub">{sub}</span></h2></div>
     <div class="strip">
       {#each movies as item (item.id)}
         <LookupTile {item} onopen={open} />

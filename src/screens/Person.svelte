@@ -8,8 +8,10 @@
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
   import { api, imgUrl, GRID_FIELDS, itemPath, itemsPath } from '../lib/api.js';
+  import { fmtDate } from '../lib/format.js';
   import { S, takeDetailFocus, onBack } from '../lib/nav.svelte.js';
   import { focusKeyInstant, focusFirst } from '../lib/focus.js';
+  import { initials } from '../lib/words.js';
 
   let items = $state(/** @type {Jf.BaseItemDto[] | null} */ (null));
   let person = $state(/** @type {Jf.BaseItemDto | null} */ (null));
@@ -17,19 +19,19 @@
   const back = takeDetailFocus();
 
   const name = $derived(person?.Name || S.personName || '');
-  const photo = $derived(person ? imgUrl(person, 'Primary', { h: 280 }) : null);
-  const sub = $derived(
-    items
-      ? [items.length + (items.length === 1 ? ' title' : ' titles') + ' in your library', person?.ProductionLocations?.[0] || '']
-          .filter(Boolean)
-          .join(' · ')
+  const photo = $derived(person ? imgUrl(person, 'Primary', { h: 420 }) : null);
+  /* "Born 25 May 1976 · Cork, Ireland" */
+  const born = $derived(
+    person
+      ? [person.PremiereDate ? 'Born ' + fmtDate(person.PremiereDate) : '', person.ProductionLocations?.[0] || ''].filter(Boolean).join(' · ')
       : ''
   );
+  const count = $derived(items ? items.length + (items.length === 1 ? ' title' : ' titles') + ' in your library' : '');
 
   async function load() {
     // a retry keeps the LoadError card up ("Retrying…", focus on
     // person-err-retry) until it succeeds — no flash to the spinner
-    // the person's own record is only for the photo — its failure is harmless
+    // the person's own record is only for the head of the page — its failure is harmless
     /** @type {Promise<Jf.BaseItemDto>} */ (api(itemPath(/** @type {string} */ (S.personId))))
       .then((p) => (person = p))
       .catch(() => {});
@@ -62,10 +64,11 @@
 <div class="screen">
   <div class="page">
     <div class="personhead">
-      <div class="head">{#if photo}<img src={photo} alt="" />{/if}</div>
-      <div>
+      <div class="head">{#if photo}<img src={photo} alt="" />{:else if person}{initials(name)}{/if}</div>
+      <div class="who">
         <div class="title">{name}</div>
-        {#if sub}<div class="sub">{sub}</div>{/if}
+        <div class="sub">{born}</div>
+        <div class="overview">{person?.Overview || ''}</div>
       </div>
     </div>
     {#if error}
@@ -75,12 +78,13 @@
     {:else if !items.length}
       <!-- a guest star has no film or series of their own here: say so, and give
            focus somewhere to be (focusFirst lands on Back) instead of nowhere -->
-      <div class="loading" style="padding:40px 64px 28px">Nothing else with {name} in your library.</div>
-      <div style="padding:0 64px">
-        <button class="btn ghost big focus" data-focus="person-back" onclick={onBack}>Back</button>
+      <div class="emptycard under">
+        <div class="t">Nothing else with {name} in your library</div>
+        <div class="actions"><button class="btn focus" data-focus="person-back" onclick={onBack}>Back</button></div>
       </div>
     {:else}
       <div class="grid-wrap person">
+        <div class="gridcount">{count}</div>
         <div class="grid">
           {#each items as it (it.Id)}
             <Tile item={it} kind="added" />

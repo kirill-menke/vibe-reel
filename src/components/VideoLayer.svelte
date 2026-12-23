@@ -2,6 +2,7 @@
   import { decoded } from '../lib/decoded.js';
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
+  import TitleArt from './TitleArt.svelte';
   import Osd from './Osd.svelte';
   import PlayerMenu from './PlayerMenu.svelte';
   import { S } from '../lib/nav.svelte.js';
@@ -297,7 +298,7 @@
   {#if P.panel === 'chapters'}
     <div id="chapter-menu" bind:this={chapEl} onfocusin={keepChapInView}>
       <div class="sec">
-        <div class="eyebrow sm">CHAPTERS</div>
+        <div class="eyebrow">Chapters</div>
         {#each P.chapters as c, i (i)}
           <div
             class="opt focus"
@@ -346,18 +347,18 @@
     <Icon name="pause" inline />
     <span class="ptw">Paused</span>
     {#if loadTitle}<span class="ptt">{[loadTitle, loadSub].filter(Boolean).join(' · ')}</span>{/if}
-    <span class="ptpos">{fmtTime(P.pos)}{#if P.dur} / {fmtTime(P.dur)}{/if}</span>
+    <span class="ptpos">{fmtTime(P.pos) + (P.dur ? ' / ' + fmtTime(P.dur) : '')}</span>
   </div>
-  <!-- Loading card: backdrop + title + spinner until the first frame; fades out
+  <!-- Loading card: backdrop + logo + spinner until the first frame; fades out
        (opacity) rather than vanishing, so the picture appears through it. -->
   <div id="play-loading" class:show={P.loading && !P.error} aria-hidden={!P.loading}>
     {#if loadImg}<img class="plbg" use:decoded={loadImg} alt="" />{/if}
     <div class="plshade"></div>
     <div class="plbody">
-      <div class="ring"></div>
-      <div class="pltitle">{loadTitle}</div>
+      <TitleArt item={loadItem} text={loadTitle} />
       {#if loadSub}<div class="plsub">{loadSub}</div>{/if}
       {#if P.loadingFrom > 30}<div class="plfrom">Resuming from {fmtTime(P.loadingFrom)}</div>{/if}
+      <div class="ring"></div>
       {#if waitText}<div class="waitmsg">{waitText}</div>{/if}
     </div>
   </div>
@@ -369,8 +370,8 @@
         {#if P.error.detail}<div class="pedetail">{P.error.detail}</div>{/if}
         {#if P.error.tech}<div class="petech">{P.error.tech}</div>{/if}
         <div class="perow">
-          <button class="btn big primary focus" data-focus="err-retry" onclick={retryPlayback}>Retry</button>
-          <button class="btn big ghost focus" data-focus="err-back" onclick={exitPlayer}>Back</button>
+          <button class="btn primary focus" data-focus="err-retry" onclick={retryPlayback}>Retry</button>
+          <button class="btn focus" data-focus="err-back" onclick={exitPlayer}>Back</button>
         </div>
       </div>
     </div>

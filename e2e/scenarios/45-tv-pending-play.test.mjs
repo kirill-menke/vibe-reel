@@ -59,7 +59,7 @@ test('tv pending play: Play on a downloading movie streams /api/downloads/{id}/s
     await pressPlay(page);
     await page.waitFor(() => window.__e2eCard.at, { what: 'loading card', timeout: 3000, interval: 20 });
     await page.waitFor(() => document.querySelector('#play-loading .waitmsg')?.textContent.trim() === 'Waiting for download — 43%', { what: 'waiting text with the feed %', timeout: 6000 });
-    assert.equal(await page.eval(() => document.querySelector('#play-loading .pltitle')?.textContent.trim()), TITLE, 'the card names the title');
+    assert.equal(await page.eval(() => document.querySelector('#play-loading .title')?.textContent.trim()), TITLE, 'the card names the title');
     // PendingDetail probed on open (file badges); Play reuses that answer (mlProbe's session cache)
     assert(srv.requests({ origin: 'ml', path: `/api/downloads/${ID}/probe` }).length >= 1, 'the partial file was probed');
     // the feed moves on while the request is held: the card follows the 4 s poll
@@ -85,7 +85,7 @@ test('tv pending play: Play on a downloading movie streams /api/downloads/{id}/s
     await page.key('Back', { settle: 250 });
     assert(await page.eval(() => !document.getElementById('video-layer')?.hidden), 'first Back only hid the OSD');
     await page.key('Back', { settle: 100 });
-    await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .btn.stat'), { what: 'back on PendingDetail', timeout: 8000 });
+    await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .dlline .stat'), { what: 'back on PendingDetail', timeout: 8000 });
     assert.equal(await page.eval(() => document.querySelector('.screen .hero .title')?.textContent.trim()), TITLE);
     await page.waitFor(() => document.activeElement && document.activeElement !== document.body, { what: 'focus restored', timeout: 5000 });
     assert.equal(await focused(page), 'pd-play', 'focus on Play again');
@@ -139,7 +139,7 @@ test('tv pending play: a stream that ends at 0:20 of a 1:52:00 probe is "The dow
     await page.key('Right', { settle: 120 });
     await waitFocus(page, 'err-back');
     await page.key('OK', { settle: 200 });
-    await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .btn.stat'), { what: 'back on PendingDetail', timeout: 8000 });
+    await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .dlline .stat'), { what: 'back on PendingDetail', timeout: 8000 });
     await waitFocus(page, 'pd-play', 5000);
     assertNoJellyfinPlayback(srv, l0);
   });
@@ -161,7 +161,7 @@ test('tv pending play: a stream that 404s (the grab left the download client aft
   await page.key('Right', { settle: 120 });
   await waitFocus(page, 'err-back');
   await page.key('OK', { settle: 200 });
-  await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .btn.stat'), { what: 'back on PendingDetail', timeout: 8000 });
+  await page.waitFor(() => document.getElementById('video-layer')?.hidden && document.querySelector('.screen .hero .dlline .stat'), { what: 'back on PendingDetail', timeout: 8000 });
   await waitFocus(page, 'pd-play', 5000);
   assertNoJellyfinPlayback(srv, l0);
 });

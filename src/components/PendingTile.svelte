@@ -2,9 +2,9 @@
   /* A grid tile for a title that is still downloading/importing and therefore
    * has no Jellyfin item yet. Same .tile.v shell as Tile.svelte so it sits in
    * the grid indistinguishably: the poster comes from Sonarr/Radarr via the
-   * activity payload (or a placeholder against an older backend), the
-   * in-flight state is carried entirely by the pulsing .dlring, and OK opens
-   * PendingDetail. */
+   * activity payload (or a placeholder against an older backend), dimmed under
+   * the download's own bar (.dlmark in tiles.css), and OK opens PendingDetail. */
+  import Icon from './Icon.svelte';
   import { openPending } from '../lib/nav.svelte.js';
   import { posterThumb } from '../lib/medialib.js';
   import { tileStatus, ringClass } from '../lib/activity.svelte.js';
@@ -18,14 +18,14 @@
    * what used to stall the D-pad the moment it reached a queued tile. */
   const poster = $derived(posterThumb(group.poster));
 
-  /* The status word leads the caption (the ring's pulse/colour alone doesn't
-   * say which state it is), then what is coming: "Downloading 43% · 3
-   * episodes", "Queued · 2024". Status first, so an ellipsis only ever eats
+  /* The status word leads the caption (the bar alone doesn't say which state it
+   * is), then how much is coming for a show: "Downloading
+   * 43% · 3 episodes". Status first, so an ellipsis only ever eats
    * the count. */
   const sub = $derived(
     [
       tileStatus(group),
-      group.type === 'tv' ? group.items.length + (group.items.length === 1 ? ' episode' : ' episodes') : group.year || ''
+      group.type === 'tv' ? group.items.length + (group.items.length === 1 ? ' episode' : ' episodes') : ''
     ]
       .filter(Boolean)
       .join(' · ')
@@ -40,9 +40,9 @@
   <div class="poster">
     {#if poster && broken !== poster}
       <img loading={eager ? 'eager' : 'lazy'} decoding="async" src={poster} alt="" onerror={() => (broken = poster)} />
-    {:else}<div class="ph">{group.type === 'tv' ? 'show' : 'movie'}</div>{/if}
+    {:else}<div class="ph">{group.title}</div>{/if}
 
-    <i class="dlring {ringClass(group)}"></i>
+    <i class="dlmark {ringClass(group)}"><Icon name={group.status === 'warning' ? 'warn' : 'download'} /><b><i style="width:{Math.round((group.progress || 0) * 100)}%"></i></b></i>
   </div>
 
   <div class="cap">

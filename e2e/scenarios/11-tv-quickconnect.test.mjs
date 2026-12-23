@@ -48,18 +48,22 @@ test('tv quick connect: a code the server forgot says it expired and offers a ne
   const { page, srv } = t;
   await bootTv(t, { signedIn: false });
   const first = await qcCode(page);
-  await waitFocus(page, 'u'); // focusFirst() lands on the form, under the code
+  await waitFocus(page, 'login'); // on the button: a focused field would raise the TV's keyboard over the code
   // the server forgets the secret (Jellyfin drops it after ~10 min)
   const f = srv.fault({ origin: 'jf', method: 'GET', path: '/QuickConnect/Connect' }, { status: 404, text: 'Unknown secret' });
   await page.waitFor(() => /This code has expired\./.test(document.querySelector('#qc .qc-dead')?.textContent || ''), { what: 'expired note', timeout: 6000 });
   assert(await page.eval(() => !document.querySelector('.qc-code')), 'the dead code is no longer shown');
   const hits = f.hits;
   await holds(() => f.hits === hits, 2500, 'the poll stopped after the 404');
-  assert((await focused(page)) !== '<body>', 'focus not on body');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants with the dead code');
 
-  // ▲ from the username field reaches "Get a new code"; OK asks for a fresh code
+  // nothing typed yet: focus is already on "Get a new code"; ▶ and ◀ go to the form and back
+  await waitFocus(page, 'qc-new');
+  await page.key('Right', { settle: 120 });
+  await waitFocus(page, 'login');
   await page.key('Up', { settle: 120 });
+  await waitFocus(page, 'p');
+  await page.key('Left', { settle: 120 });
   await waitFocus(page, 'qc-new');
   assert.match(await page.eval(() => document.querySelector('[data-focus="qc-new"]').textContent), /Get a new code/);
   f.remove();
@@ -69,7 +73,7 @@ test('tv quick connect: a code the server forgot says it expired and offers a ne
   assert.equal(srv.requests({ method: 'POST', path: '/QuickConnect/Initiate' }).length, 2, 'two Initiates');
   const fo = await focused(page);
   assert(fo !== '<body>', 'focus not on body after the button went away (got ' + fo + ')');
-  assert.equal(fo, 'u', 'focus back on the form');
+  assert.equal(fo, 'login', 'focus back on the form');
   // and the new code works
   srv.approveQuickConnect(second);
   await page.waitFor(() => document.querySelector('.screen.home'), { what: 'Home after the second code', timeout: 8000 });
@@ -82,25 +86,26 @@ test('tv quick connect: disabled on the server shows "unavailable" and Try again
   const { page, srv } = t;
   srv.world.quickConnectEnabled = false;
   await bootTv(t, { signedIn: false });
-  await page.waitFor(() => /Quick Connect unavailable/.test(document.getElementById('qc')?.textContent || ''), { what: 'unavailable note' });
+  const off = () => page.waitFor(() => /Quick Connect is not available/.test(document.getElementById('qc')?.textContent || ''), { what: 'unavailable note' });
+  await off();
   assert.equal(srv.requests({ method: 'POST', path: '/QuickConnect/Initiate' })[0]?.status, 401, 'Initiate answered 401');
   assert.equal(srv.requests({ method: 'GET', path: '/QuickConnect/Connect' }).length, 0, 'nothing to poll');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants');
-  await waitFocus(page, /^(qc-new|u)$/);
-  if ((await focused(page)) === 'u') await page.key('Up', { settle: 120 });
+  await waitFocus(page, 'login');
+  await page.key('Left', { settle: 120 });
   await waitFocus(page, 'qc-new');
   assert.match(await page.eval(() => document.querySelector('[data-focus="qc-new"]').textContent), /Try Quick Connect again/);
 
   // still off: the same note comes back
   await page.key('OK', { settle: 150 });
-  await page.waitFor(() => /Quick Connect unavailable/.test(document.getElementById('qc')?.textContent || ''), { what: 'unavailable again' });
+  await off();
   assert.equal(srv.requests({ method: 'POST', path: '/QuickConnect/Initiate' }).length, 2, 'retried');
   assert((await focused(page)) !== '<body>', 'focus not on body after a failed retry');
 
   // switched on: Try again shows a code
   srv.world.quickConnectEnabled = true;
   if ((await focused(page)) !== 'qc-new') {
-    await page.key('Up', { settle: 120 });
+    await page.key('Left', { settle: 120 });
     await waitFocus(page, 'qc-new');
   }
   await page.key('OK', { settle: 120 });
@@ -121,20 +126,16 @@ test('tv login: Change server reveals the field, then applies it and re-initiate
   const { page, srv } = t;
   await bootTv(t, { signedIn: false });
   await qcCode(page);
-  await waitFocus(page, 'u');
+  await waitFocus(page, 'login');
   assert(await page.eval(() => !document.querySelector('[data-focus="srv"]')), 'no server field at first');
-
-  // D-pad to "Change server" (▼ from the password field lands on the button row)
-  await page.key('Down', { settle: 100 });
-  await waitFocus(page, 'p');
-  await toServerButton(page);
+  await page.key('Right', { settle: 100 });
+  await waitFocus(page, 'server');
 
   await page.key('OK', { settle: 150 });
   await waitFocus(page, 'srv'); // first press: the field appears, focused
   const shown = await page.eval(() => document.querySelector('[data-focus="srv"]').value);
   assert.equal(shown, srv.urls.jf, 'the field starts with the current server');
-  assert.equal(await page.eval(() => document.querySelector('.screen.login .sub')?.textContent),
-    'Sign in to Jellyfin — ' + srv.urls.jf, 'the header names the current server');
+  assert.equal(await page.eval(() => document.querySelector('.screen.login .serverline b')?.textContent), srv.urls.jf, 'the page names the current server');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants with the server field');
 
   // the same fake Jellyfin, under another name: requests must follow the new value
@@ -152,9 +153,9 @@ test('tv login: Change server reveals the field, then applies it and re-initiate
   await toServerButton(page);
   await page.key('OK', { settle: 150 });
   await page.waitFor((u) => document.querySelector('#toast.show')?.textContent === 'Server: ' + u, { what: 'toast names the new server' }, next);
-  // the "Sign in to Jellyfin — <server>" line follows the change (it kept the old URL: F-007)
-  await page.waitFor((u) => document.querySelector('.screen.login .sub')?.textContent === 'Sign in to Jellyfin — ' + u,
-    { what: 'the header names the new server (F-007)' }, next);
+  // the "Server <url>" line follows the change (it kept the old URL: F-007)
+  await page.waitFor((u) => document.querySelector('.screen.login .serverline b')?.textContent === u,
+    { what: 'the page names the new server (F-007)' }, next);
   const saved = await page.eval(() => localStorage.getItem('reel.server'));
   assert.equal(saved, next, 'reel.server saved');
   await qcCode(page);

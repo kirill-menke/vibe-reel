@@ -65,10 +65,10 @@
   <div class="t">{title}</div>
   {#if why}<div class="why">{why}</div>{/if}
   <div class="actions">
-    <button class="btn primary big focus" class:busy={busy || running} data-focus={rkey} onclick={run}
+    <button class="btn primary focus" class:busy={busy || running} data-focus={rkey} onclick={run}
       >{busy || running ? 'Retrying…' : 'Retry'}</button
     >
     {@render children?.()}
-    {#if back && !inline}<button class="btn ghost big focus" data-focus="{fkey}-back" onclick={onBack}>Back</button>{/if}
+    {#if back && !inline}<button class="btn focus" data-focus="{fkey}-back" onclick={onBack}>Back</button>{/if}
   </div>
 </div>

@@ -94,8 +94,8 @@ export const MUTANTS = [
     file: 'src/lib/focus.js',
     from: '  if (el) focusEl(el);\n  else document.body.focus();',
     to: '  document.body.focus();',
-    grep: 'tv login: password sign-in|tv home: rails reflect play state',
-    expect: /focus is on <body>/
+    grep: 'tv person: cast → Person',   // its filmography opens on focusFirst()
+    expect: /focus on the first title: "<body>"/
   }
 ];
 export const CONTROL = { name: 'control', why: 'unmodified copy: every guarding scenario passes', grep: MUTANTS.map((m) => m.grep).join('|') };

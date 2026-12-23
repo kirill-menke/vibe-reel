@@ -61,6 +61,16 @@ export const ICONS = {
   trailer:
     '<rect x="3" y="4.5" width="18" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="2.1"/>' +
     '<path d="M10 9.3v5.4a.6.6 0 0 0 .92.5l4.1-2.7a.6.6 0 0 0 0-1l-4.1-2.7a.6.6 0 0 0-.92.5z"/>',
+  /* rating star (★ comes from a fallback font on the TV, off the baseline) */
+  star: '<path d="M12 2.6l2.83 5.94 6.52.83-4.78 4.52 1.22 6.46L12 17.2l-5.79 3.15 1.22-6.46L2.65 9.37l6.52-.83z"/>',
+  /* info — a title's page, from Home's hero */
+  info:
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/>' +
+    '<rect x="10.8" y="10.6" width="2.4" height="6.6" rx="1.2"/><circle cx="12" cy="7.5" r="1.45"/>',
+  /* a grab that needs a look (PendingTile, Pending's status) */
+  warn:
+    '<path d="M12 3.6 21.6 20H2.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>' +
+    '<rect x="10.9" y="9.4" width="2.2" height="5.4" rx="1.1"/><circle cx="12" cy="17.2" r="1.3"/>',
   /* plus — the idle "add to library" affordance */
   plus: '<rect x="10.8" y="4" width="2.4" height="16" rx="1.2"/><rect x="4" y="10.8" width="16" height="2.4" rx="1.2"/>',
   /* minus — the subtitle-timing step down (player subtitle menu) */

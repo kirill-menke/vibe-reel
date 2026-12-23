@@ -1,12 +1,12 @@
-/* TV MovieDetail (MovieDetail.svelte, TechGrid, CollectionRail): opened from
+/* TV MovieDetail (MovieDetail.svelte, Facts, CollectionRail): opened from
  * the Movies grid by D-pad, what it shows from GET /Items/{id} (title, year,
- * runtime, overview, hero badges, tech chips), the Watched toggle against
+ * runtime, overview, hero badges, the file's facts), the Watched toggle against
  * /UserPlayedItems (12.1's route — the legacy /Users/{uid}/PlayedItems is
  * gone), the TMDB collection rail from reel-api, More Like This from
- * /Items/{id}/Similar, MovieDetail's own ▼/▲ routing between the buttons and
+ * /Items/{id}/Similar, ▼/▲ between the buttons and
  * the first rail, and Back onto the grid tile it was opened from. */
 import { test, assert } from '../lib/runner.mjs';
-import { bootTv, waitFocus, focused, checkFocusInvariants } from '../lib/tv.mjs';
+import { bootTv, waitFocus, focused, steer, checkFocusInvariants } from '../lib/tv.mjs';
 import { TICKS } from '../../e2e/server/seed.mjs';
 
 async function openMovies(t) {
@@ -41,8 +41,8 @@ const detail = (page) =>
       meta: [...s.querySelectorAll('.hero .metarow > span')].map((e) => e.textContent.trim()).filter((x) => x && x !== '·'),
       badges: [...s.querySelectorAll('.hero .badgerow .chip')].map((e) => e.textContent.trim()),
       overview: txt('.hero .overview'),
-      video: [...s.querySelectorAll('.techgrid .eyebrow')].find((e) => e.textContent === 'VIDEO')?.nextElementSibling ? [...[...s.querySelectorAll('.techgrid .eyebrow')].find((e) => e.textContent === 'VIDEO').nextElementSibling.querySelectorAll('.tchip')].map((e) => e.textContent.trim()) : [],
-      rails: [...s.querySelectorAll('.page > .rail > h2')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()),
+      facts: Object.fromEntries([...s.querySelectorAll('.facts .fact')].map((f) => [f.querySelector('dt').textContent, [...f.querySelectorAll('dd')].map((e) => e.textContent)])),
+      rails: [...s.querySelectorAll('.page > .rail h2')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()),
       buttons: [...s.querySelectorAll('.hero .actions .focus')].map((b) => b.dataset.focus)
     };
   });
@@ -75,12 +75,14 @@ test('tv movie detail: opened from the grid shows /Items/{id}; 4K DV + DD+ Atmos
   assert(d0.meta.includes(m.OfficialRating), 'rating in the metarow');
   assert.equal(d0.overview, m.Overview, 'overview');
   assert.deepEqual(d0.badges, ['4K', 'Dolby Vision', 'DD+ Atmos'], 'hero badges');
-  assert(d0.video.includes('3840 × 2160'), 'video chip resolution: ' + d0.video.join(' | '));
-  assert(d0.video.includes('DV Profile 8.1') && d0.video.includes('HDR10 fallback'), 'DV profile chips: ' + d0.video.join(' | '));
-  assert.deepEqual(d0.buttons, ['play', 'watched', 'trailer'], 'action buttons (no resume, has a trailer)');
+  assert.match(d0.facts.Video[0], /^3840 × 2160 · HEVC( 10-bit)?$/, 'the file: ' + JSON.stringify(d0.facts));
+  assert.match(d0.facts.Video[1], /^DV profile 8\.1 · HDR10 fallback/, 'and its HDR');
+  assert.match(d0.facts.Audio[0], /^DD\+ Atmos 5\.1 · English$/, 'the track that will play');
+  assert(['Subtitles', 'File'].every((k) => d0.facts[k]), 'subtitles and file: ' + JSON.stringify(d0.facts));
+  assert.deepEqual(d0.buttons, ['play', 'trailer', 'watched'], 'action buttons (no resume, has a trailer)');
 
   // the rails land asynchronously: collection + More Like This
-  await page.waitFor(() => document.querySelectorAll('.screen .page > .rail > h2').length >= 3, { what: 'cast + collection + similar rails', timeout: 8000 });
+  await page.waitFor(() => document.querySelectorAll('.screen .page > .rail h2').length >= 3, { what: 'cast + collection + similar rails', timeout: 8000 });
   const d1 = await detail(page);
   assert.equal(d1.rails[0], 'Cast', 'Cast first');
   assert.equal(d1.rails[1], 'Harbor Collection3 films · 1 in your library', 'collection rail heading (title + .railsub)');
@@ -97,14 +99,20 @@ test('tv movie detail: opened from the grid shows /Items/{id}; 4K DV + DD+ Atmos
   const simTiles = await page.eval(() => [...document.querySelectorAll('.screen .page > .rail:last-child .tile')].map((e) => e.dataset.focus));
   assert(simTiles.length > 0 && !simTiles.includes('tile-' + m.Id), 'More Like This has tiles, not the film itself');
 
-  // ▼ from any action button → the first rail (Cast), ▲ from there → back to a button (MovieDetail pageKey)
+  // ▼ from any action button → the first rail (Cast), ▲ from there → back to a button
   await page.key('Right', { settle: 150 });
-  await waitFocus(page, 'watched');
+  await waitFocus(page, 'trailer');
   await page.key('Down', { settle: 300 });
   const c = await focused(page);
-  assert.match(c, /^cast-/, '▼ from Watched went straight to the cast rail');
+  assert.match(c, /^cast-/, '▼ from Trailer went to the cast rail');
+  // the whole rail is in view with its heading, not just the face that took the focus
+  await page.waitFor(() => {
+    const r = document.activeElement.closest('.rail').getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  }, { what: 'the cast rail in view, heading and names', timeout: 3000 });
   await page.key('Up', { settle: 300 });
-  assert(['play', 'watched', 'trailer'].includes(await focused(page)), '▲ from the cast rail went straight back to a button: ' + (await focused(page)));
+  assert(['play', 'watched', 'trailer'].includes(await focused(page)), '▲ from the cast rail went back to a button: ' + (await focused(page)));
+  await page.waitFor(() => document.querySelector('.screen .page').scrollTop === 0, { what: 'the page back at its top', timeout: 3000 });
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants on MovieDetail');
 
   // Back → the grid, on the tile it was opened from
@@ -133,8 +141,7 @@ test('tv movie detail: Watched sends POST then DELETE /UserPlayedItems/{id}?user
     return { text: b.textContent.trim(), on: b.classList.contains('on') };
   });
   assert.deepEqual(await btn(), { text: 'Mark watched', on: false });
-  await page.key('Right', { settle: 150 });
-  await waitFocus(page, 'watched');
+  await steer(page, 'watched', { settle: 150 });
   const played = () => srv.requests({ origin: 'jf', path: '/UserPlayedItems/' + m.Id });
   await page.key('OK', { settle: 200 });
   await page.waitFor(() => document.querySelector('[data-focus="watched"]').classList.contains('on'), { what: 'button on', timeout: 5000 });
@@ -165,7 +172,7 @@ test('tv movie detail: Watched sends POST then DELETE /UserPlayedItems/{id}?user
   await waitFocus(page, 'play', 10000);
   const d2 = await detail(page);
   assert.deepEqual(d2.badges, ['1080p', 'DD+'], '1080p badges');
-  assert(d2.video.includes('1920 × 1080'), 'video chip 1920 × 1080');
-  assert.deepEqual(d2.buttons.slice(0, 3), ['play', 'restart', 'watched'], 'resume → Start over button');
-  assert.match(await page.eval(() => document.querySelector('[data-focus="play"]').textContent.trim()), /^▶ Resume · /, 'Resume label');
+  assert.match(d2.facts.Video[0], /^1920 × 1080 · /, 'the file: ' + JSON.stringify(d2.facts));
+  assert.deepEqual(d2.buttons.slice(0, 2), ['play', 'restart'], 'resume → Start over button');
+  assert.match(await page.eval(() => document.querySelector('[data-focus="play"]').textContent.trim()), /^Resume · /, 'Resume label');
 });

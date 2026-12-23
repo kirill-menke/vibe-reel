@@ -1,0 +1,123 @@
+/* Title pages: a film or an episode (MovieDetail), a show (SeriesDetail), a title
+   you don't have (LookupDetail) or that is coming in (PendingDetail), and a
+   person's (Person). */
+
+/* ---------- the hero (DetailHero.svelte) ----------
+   The artwork covers the whole first screen; the hero box only says where the
+   info ends, and the page's sections stand on the artwork's dark lower edge
+   right under it. Bottom-anchored: a longer synopsis grows upwards, the buttons
+   and everything below them keep their place on every page. */
+.hero.detail { overflow: visible; }
+.hero.detail .scrim { inset: 0 0 auto 0; height: 1080px; background:
+  linear-gradient(0deg, var(--bg) 0%, rgba(var(--bg-rgb), .92) 20%, rgba(var(--bg-rgb), .5) 42%, rgba(var(--bg-rgb), 0) 72%),
+  linear-gradient(90deg, rgba(var(--bg-rgb), .92) 0%, rgba(var(--bg-rgb), .76) 28%, rgba(var(--bg-rgb), .34) 52%, rgba(var(--bg-rgb), 0) 72%); }
+/* a show's episodes start higher up, so its artwork has to give way sooner */
+.hero.detail.series .scrim { background:
+  linear-gradient(0deg, var(--bg) 0%, rgba(var(--bg-rgb), .97) 34%, rgba(var(--bg-rgb), .8) 46%, rgba(var(--bg-rgb), .3) 68%, rgba(var(--bg-rgb), 0) 86%),
+  linear-gradient(90deg, rgba(var(--bg-rgb), .92) 0%, rgba(var(--bg-rgb), .76) 28%, rgba(var(--bg-rgb), .34) 52%, rgba(var(--bg-rgb), 0) 72%); }
+.hero.detail .info { bottom: 0; width: 1360px; }
+.hero.movie { height: 800px; }
+/* the first screen ends right under the episodes' captions; their synopsis comes
+   up with the row (ensureVisible brings the whole .snap section into view) */
+.hero.series { height: 640px; }
+.hero.series .info { --logo: .8; }
+.hero.series .title { font-size: 74px; }
+.hero.series .title.long { font-size: 58px; }
+
+.hero.detail .tagline { margin-top: 22px; font-size: 28px; line-height: 36px; font-weight: 500; color: var(--t1); }
+.hero.detail .metarow { margin-top: 26px; }
+.hero.detail .tagline + .metarow { margin-top: 14px; }
+.hero.detail .epline { font-size: 28px; line-height: 36px; font-weight: 700; }
+.hero.detail .info > .epline { margin-top: 14px; }
+.hero.detail .overview { margin-top: 16px; max-width: 980px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.hero.series .overview { -webkit-line-clamp: 3; }
+.hero.detail .info > .progline { margin-top: 24px; }
+/* a show: the next episode, how far in, when it ends — what Play will do */
+.nextline { display: flex; align-items: center; gap: 28px; margin-top: 22px; max-width: 100%; }
+.nextline .epline { min-width: 0; max-width: 760px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero.detail .actions { margin-top: 24px; }
+.watchbtn .gi { color: var(--t3); }
+.watchbtn.on .gi { color: var(--accent); }
+.watchbtn.focus:focus .gi { color: inherit; }
+/* a state, not an offer: "In your library", "Quota full (10/10 movies)" */
+.btn.quiet:not(:focus) { background: rgba(255,255,255,.07); color: var(--t1); }
+/* what Add to library will do */
+.lkhint { margin-top: 22px; min-height: 34px; font-size: 24px; line-height: 34px; color: var(--t2); }
+/* how a download is doing: its bar is white (gold is what you have watched) */
+.dlline { display: flex; align-items: center; gap: 18px; min-height: 34px; margin-top: 24px; font-size: 25px; line-height: 34px; font-weight: 600;
+  font-variant-numeric: tabular-nums; }
+.dlline .progbar { width: 320px; }
+.dlline .progbar > i { background: #fff; }
+.dlline.queued .progbar > i, .dlline.paused .progbar > i { opacity: .5; }
+.dlline.warning .progbar > i { background: var(--err); }
+.dlline.warning .stat { color: var(--err); }
+.dlline.stale { opacity: .6; }
+.dlline .gi { color: var(--accent); font-size: 30px; }
+
+/* ---------- the file and the makers (Facts.svelte) ---------- */
+.facts { position: relative; display: flex; gap: 56px; padding: 40px var(--gut) 0; }
+.fact { flex: 0 1 auto; min-width: 0; max-width: 480px; }
+.fact .main { margin-top: 4px; font-size: 23px; line-height: 31px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fact .more { font-size: 21px; line-height: 29px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.fact .more.warn { color: var(--err); }
+
+/* ---------- seasons and episodes (Episodes.svelte) ---------- */
+.episodes { position: relative; padding-top: 40px; min-height: 600px; }
+.seasonbar { display: flex; align-items: center; gap: 28px; padding: 0 var(--gut); }
+/* one line of pills; a long-running show's scroll sideways */
+.seasonrow { display: flex; gap: 10px; min-width: 0; overflow-x: auto; overflow-y: hidden; border-radius: 28px; }
+.pill { display: inline-flex; align-items: center; gap: 10px; flex: none; height: 56px; padding: 0 26px; border-radius: 28px;
+  font-size: 25px; font-weight: 600; color: var(--t2); background: rgba(255,255,255,.07); white-space: nowrap; }
+.pill.active { color: #fff; background: var(--glass2); }
+.pill.done .gi { color: var(--accent); }
+.pill.done.focus:focus .gi { color: inherit; }
+/* in the download queue, not in the library yet */
+.pill.pend:not(.active) { background: none; box-shadow: inset 0 0 0 2px rgba(255,255,255,.16); }
+/* first hold on a season arms it ("Hold again to mark … watched") */
+.pill.armed { font-weight: 750; }
+.season-sum { flex: none; font-size: 23px; color: var(--t3); font-variant-numeric: tabular-nums; }
+/* the only season, and nothing to do to it: a heading like a rail's */
+.season-sum:first-child { height: 56px; font-size: 32px; line-height: 56px; font-weight: 700; letter-spacing: -.015em; color: #fff; }
+.episodes .strip { margin-top: -8px; }
+/* watched ones step back until the focus is on them */
+.ep.watched .poster img { opacity: .5; }
+.ep.watched.focus:focus .poster img { opacity: 1; }
+.ep .cap .t { font-size: 24px; }
+.epinfo { position: relative; padding: 14px var(--gut) 0; min-height: 168px; }
+.epinfo .ept { max-width: 1240px; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* not beside the seasons: there it took the room of the sixth */
+.epinfo .rhint { position: absolute; top: 18px; right: var(--gut); font-size: 22px; line-height: 30px; color: var(--t3); opacity: 0; }
+.episodes:focus-within .rhint { opacity: 1; }
+.epinfo .overview { margin-top: 8px; max-width: 1240px; font-size: 25px; line-height: 36px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.epnone { padding: 34px var(--gut); }
+.epnone .loaderr { padding: 0; }
+
+/* ---------- the rails under it ---------- */
+.page > .rail { padding-top: 44px; }
+.page > .rail:last-child { padding-bottom: 56px; }
+.cast { flex: none; width: 184px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* the face, not its box, stands at the margin */
+.cast:first-child { margin-left: -10px; }
+.cast .head { width: 164px; height: 164px; border-radius: 50%; overflow: hidden; background: #1c1c21; display: flex; align-items: center;
+  justify-content: center; font-size: 44px; font-weight: 650; color: var(--t3); }
+.cast .head img { width: 100%; height: 100%; object-fit: cover; }
+.cast .n { margin-top: 14px; font-size: 22px; line-height: 28px; font-weight: 650; }
+.cast .r { margin-top: 3px; font-size: 20px; line-height: 26px; color: var(--t3); max-height: 52px; overflow: hidden; }
+.cast.focus:focus { transform: scale(1.05); transition: transform .15s ease-out; }
+.cast.focus:focus .head { outline: var(--ring); outline-offset: var(--ring-gap); }
+.cast.focus:focus .r { color: var(--t1); }
+
+/* ---------- a person ---------- */
+.personhead { display: flex; align-items: center; gap: 48px; padding: 72px var(--gut) 0; }
+.personhead .head { flex: none; width: 240px; height: 240px; border-radius: 50%; overflow: hidden; background: #1c1c21; display: flex; align-items: center;
+  justify-content: center; font-size: 72px; font-weight: 650; color: var(--t3); }
+.personhead .head img { width: 100%; height: 100%; object-fit: cover; }
+.personhead .title { font-size: 68px; line-height: 76px; font-weight: 800; letter-spacing: -.03em; }
+.personhead .sub { margin-top: 8px; font-size: 25px; line-height: 34px; min-height: 34px; color: var(--t2); }
+.personhead .overview { margin-top: 12px; max-width: 1240px; font-size: 24px; line-height: 34px; color: var(--t2);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.grid-wrap.person { padding-top: 92px; }
+.emptycard.under { padding-top: 60px; }

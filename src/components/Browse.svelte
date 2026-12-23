@@ -20,11 +20,11 @@
 <script>
   /* What the Search overlay shows under its bar before anything is typed:
    * category cards in reel-api's rows (/api/charts, `group`): a lead row of
-   * Top 250s (IMDb's movies and shows, Letterboxd's films), then Critics &
-   * awards (Sight and Sound's poll, AFI's 100, the Best Picture winners), More
-   * from IMDb (its English, Indian and lowest-rated lists) and the 100
-   * best-rated movies and shows of each genre. A card's kicker says who
-   * publishes the list. OK on a card opens that category in place
+   * Top 250s (IMDb's movies and shows, Letterboxd's films), then the 100
+   * best-rated movies and shows of each genre, Critics & awards (Sight and
+   * Sound's poll, AFI's 100, the Best Picture winners) and More from IMDb (its
+   * English, Indian and lowest-rated lists). A list says who publishes it and
+   * wears its leading posters, a genre has a picture of its own. OK on a card opens that category in place
    * (S.searchChart) as an ordinary grid of LookupTiles, so a title opens and
    * adds exactly like a search result — and Back from its detail screen lands
    * here again, on the same tile. A genre holds two lists, shown one at a time
@@ -70,10 +70,15 @@
   });
   /** @type {{ group: Reel.ChartGroup, head: string }[]} */
   const HEADED = [
+    { group: 'genre', head: 'Best by genre' },
     { group: 'canon', head: 'Critics & awards' },
-    { group: 'more', head: 'More from IMDb' },
-    { group: 'genre', head: 'Top 100 by genre' }
+    { group: 'more', head: 'More from IMDb' }
   ];
+  /* The genres with a picture (public/genres, made for this app); one IMDb adds
+   * later gets the posters until it has its own. */
+  const PICTURED = new Set(
+    'Action Adventure Animation Comedy Crime Documentary Drama Family Fantasy History Horror Music Mystery Romance Sci-Fi Sport Thriller War Western'.split(' ')
+  );
 
   let idleId = 0;
   let prewarmTimer = 0;
@@ -338,8 +343,8 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="chart" onkeydown={chartKey}>
     <div class="chhead">
-      <div class="chk">{chart.group === 'genre' ? 'Top rated' : chart.source}</div>
       <div class="cht">{chart.title}</div>
+      <div class="chk">{chart.group === 'genre' ? 'The best rated on ' : ''}{chart.source}{list ? ' · ' + list.results.length + ' titles' : ''}</div>
       {#if lists.length > 1}
         <div class="chkinds">
           {#each lists as l, k (l.type)}
@@ -369,8 +374,8 @@
     {#each HEADED as h (h.group)}
       {#if rows[h.group].length}
         <div class="bhead">{h.head}</div>
-        <div class="cats">
-          {#each rows[h.group] as c (c.key)}{@render card(c, h.group === 'genre' ? 'Top 100' : c.source)}{/each}
+        <div class="cats" class:genres={h.group === 'genre'}>
+          {#each rows[h.group] as c (c.key)}{@render card(c, h.group === 'genre' ? '' : c.source)}{/each}
         </div>
       {/if}
     {/each}
@@ -381,17 +386,21 @@
   <Loading inline delay={300} />
 {/if}
 
-<!-- A category card: kicker + title on the left over a solid fade, a stack of
-     the category's leading posters on the right. -->
+<!-- A category card: its name (and who publishes the list) on the left; on the
+     right a stack of its leading posters, or the genre's picture across it. -->
 {#snippet card(/** @type {Reel.ChartCategory} */ c, /** @type {string} */ kicker)}
-  <button class="catcard focus" class:busy={opening === c.key} data-focus="cat-{c.key}" onclick={() => openChart(c)}>
+  {@const pic = c.group === 'genre' && PICTURED.has(c.title)}
+  <button class="catcard focus" class:pic class:busy={opening === c.key} data-focus="cat-{c.key}" onclick={() => openChart(c)}>
     <div class="ccart">
-      {#each c.posters as p, i (p)}
-        <img src={p} alt="" decoding="async" style="--i:{i}" />
-      {/each}
+      {#if pic}<img class="whole" src="./genres/{c.title}.webp" alt="" decoding="async" />
+      {:else}
+        {#each c.posters as p, i (p)}
+          <img src={p} alt="" decoding="async" style="--i:{i}" />
+        {/each}
+      {/if}
     </div>
     <div class="cctxt">
-      <div class="cck">{kicker}</div>
+      {#if kicker}<div class="cck">{kicker}</div>{/if}
       <div class="cct" class:long={c.title.length > 18}>{c.title}</div>
     </div>
     {#if opening === c.key}<span class="mlbars"><i></i><i></i><i></i></span>{/if}

@@ -140,8 +140,7 @@ test('tv home errors: Change server opens Login on the server field; Back return
   await page.key('OK', { settle: 200 });
   await page.waitFor(() => document.querySelector('.screen.login'), { what: 'Login' });
   await waitFocus(page, 'srv');
-  const sub = await page.eval(() => document.querySelector('.screen.login .sub').textContent);
-  assert.match(sub, /^Add an account — /, 'add-account mode (the session underneath stays)');
+  assert.equal(await page.eval(() => document.querySelector('.screen.login h1').textContent), 'Add an account', 'add-account mode (the session underneath stays)');
   assert.equal(await page.eval(() => document.querySelector('[data-focus="srv"]').value), srv.urls.jf, 'field shows the current server');
   assert.deepEqual(await checkFocusInvariants(page), [], 'focus invariants on Login');
   f.remove();

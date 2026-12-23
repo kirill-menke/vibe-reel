@@ -321,7 +321,7 @@ describe('the shared glide loop', () => {
     expect(raf).toHaveBeenCalledTimes(1);
     await clock.tick(1000);
     expect(p.scrollTop).toBe(300);
-    expect(s.scrollLeft).toBe(290);
+    expect(s.scrollLeft).toBe(280);
     const frames = raf.mock.calls.length;
     await clock.tick(1000);
     expect(raf.mock.calls.length).toBe(frames);   // landed: the loop stopped
@@ -500,7 +500,7 @@ describe('the shared glide loop', () => {
     F.jumpScroll(s, 0);
     await clock.tick(1000);
     expect(s.scrollTop).toBe(0);
-    expect(s.scrollLeft).toBe(390);   // 1300 − (1000 − 90)
+    expect(s.scrollLeft).toBe(380);   // 1300 − (1000 − 80)
   });
 
   it('a retarget mid-glide keeps the frame clock (timer-driven frames stay 32 ms steps)', async () => {
@@ -557,21 +557,21 @@ describe('ensureVisible: each scroller, both directions, and in view', () => {
     return s;
   }
 
-  it('a .strip tile left of the 90 px margin scrolls left by exactly the shortfall', async () => {
+  it('a .strip tile left of the 80 px margin scrolls left by exactly the shortfall', async () => {
     const s = strip();
     s.scrollLeft = 500;
     const t = mk(s, { key: 't', at: [40, 0, 200, 300] });
     F.ensureVisible(t);
     await clock.tick(1000);
-    expect(s.scrollLeft).toBe(450);   // 500 − (90 − 40)
+    expect(s.scrollLeft).toBe(460);   // 500 − (80 − 40)
   });
 
   it('a .strip tile exactly on either margin, or inside, does not scroll', async () => {
     const s = strip();
     s.scrollLeft = 500;
-    const t = mk(s, { key: 't', at: [90, 0, 200, 300] });
+    const t = mk(s, { key: 't', at: [80, 0, 200, 300] });
     F.ensureVisible(t);
-    box(t, 710, 0, 200, 300);   // right edge 910 = 1000 − 90
+    box(t, 720, 0, 200, 300);   // right edge 920 = 1000 − 80
     F.ensureVisible(t);
     box(t, 400, 0, 200, 300);
     F.ensureVisible(t);
@@ -590,21 +590,21 @@ describe('ensureVisible: each scroller, both directions, and in view', () => {
 
   it('a .strip tile inside the right margin scrolls by exactly the overlap', async () => {
     const s = strip();
-    const t = mk(s, { key: 't', at: [750, 0, 200, 300] });   // right edge 950 > 1000 − 90
+    const t = mk(s, { key: 't', at: [750, 0, 200, 300] });   // right edge 950 > 1000 − 80
     F.ensureVisible(t);
     await clock.tick(1000);
-    expect(s.scrollLeft).toBe(40);
+    expect(s.scrollLeft).toBe(30);
   });
 
-  it('a .cast-strip is a strip too', async () => {
+  it('a row of season pills scrolls too, with 60 px of the next one in view', async () => {
     const scr = screen();
-    const s = mk(scr, { cls: 'cast-strip', at: [0, 0, 1000, 300] });
+    const s = mk(scr, { cls: 'seasonrow', at: [80, 0, 1000, 60] });
     Object.defineProperty(s, 'scrollWidth', { value: 4000, configurable: true });
     Object.defineProperty(s, 'clientWidth', { value: 1000, configurable: true });
-    const t = mk(s, { key: 't', at: [1000, 0, 200, 300] });
+    const t = mk(s, { key: 't', at: [1000, 0, 200, 60] });   // right edge 1200 > 1080 − 60
     F.ensureVisible(t);
     await clock.tick(1000);
-    expect(s.scrollLeft).toBe(290);
+    expect(s.scrollLeft).toBe(180);
   });
 
   it('a .page row above the 150 px margin scrolls up by exactly the shortfall', async () => {
@@ -640,6 +640,52 @@ describe('ensureVisible: each scroller, both directions, and in view', () => {
     expect(p.scrollTop).toBe(150);
   });
 
+  /* A rail or the seasons-and-episodes section comes into view whole: with its
+   * heading above and its captions below the tile that took the focus. */
+  it.each(['rail', 'snap'])('a tile in a .%s brings the whole section into view, 48 px clear of either edge', async (cls) => {
+    const p = page(screen());
+    const r = mk(p, { cls, at: [0, 700, 1920, 500] });
+    const t = mk(r, { key: 't', at: [80, 760, 200, 300] });
+    F.ensureVisible(t);
+    await clock.tick(1000);
+    expect(p.scrollTop).toBe(248);   // 1200 − (1000 − 48)
+    p.scrollTop = 1000;
+    box(r, 0, -100, 1920, 500);
+    box(t, 80, -40, 200, 300);
+    F.ensureVisible(t);
+    await clock.tick(1000);
+    expect(p.scrollTop).toBe(852);   // 1000 − (48 + 100)
+  });
+
+  it('a section that is already whole on screen does not scroll, wherever the tile in it is', async () => {
+    const p = page(screen());
+    p.scrollTop = 500;
+    const r = mk(p, { cls: 'rail', at: [0, 48, 1920, 904] });
+    const t = mk(r, { key: 't', at: [80, 60, 200, 300] });   // inside the 150 px a lone row would keep
+    F.ensureVisible(t);
+    await clock.tick(1000);
+    expect(p.scrollTop).toBe(500);
+  });
+
+  it('a section taller than the screen falls back to the element itself', async () => {
+    const p = page(screen());
+    const r = mk(p, { cls: 'rail', at: [0, 100, 1920, 1200] });
+    const t = mk(r, { key: 't', at: [80, 900, 200, 300] });
+    F.ensureVisible(t);
+    await clock.tick(1000);
+    expect(p.scrollTop).toBe(350);   // 1200 − (1000 − 150)
+  });
+
+  it('a control in a hero brings the page back to its top', async () => {
+    const p = page(screen());
+    p.scrollTop = 300;
+    const h = mk(p, { cls: 'hero', at: [0, -300, 1920, 800] });
+    const t = mk(h, { key: 'play', at: [80, 400, 200, 68] });   // in view as it is
+    F.ensureVisible(t);
+    await clock.tick(1000);
+    expect(p.scrollTop).toBe(0);
+  });
+
   it('a .qrows row exactly on either margin does not scroll', async () => {
     const scr = screen();
     const q = mk(scr, { cls: 'qrows', at: [0, 100, 600, 500] });
@@ -663,7 +709,7 @@ describe('ensureVisible: each scroller, both directions, and in view', () => {
     const t = mk(s, { key: 't', at: [1000, 900, 200, 300] });
     F.ensureVisible(t);
     await clock.tick(1000);
-    expect(s.scrollLeft).toBe(290);
+    expect(s.scrollLeft).toBe(280);
     expect(p.scrollTop).toBe(350);
   });
 });

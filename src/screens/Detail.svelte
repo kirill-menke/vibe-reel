@@ -4,6 +4,7 @@
   import SeriesDetail from './SeriesDetail.svelte';
   import Loading from '../components/Loading.svelte';
   import LoadError from '../components/LoadError.svelte';
+  import Scene from '../components/Scene.svelte';
   import { api, prefetch, seasonsPath, itemPath } from '../lib/api.js';
   import { S } from '../lib/nav.svelte.js';
 
@@ -30,7 +31,7 @@
 </script>
 
 {#if error}
-  <div class="screen"><div class="page"><LoadError {error} retry={load} fkey="detail-err" /></div></div>
+  <div class="screen"><div class="page"><Scene /><LoadError {error} retry={load} fkey="detail-err" /></div></div>
 {:else if !item}
   <div class="screen"><div class="page"><Loading /></div></div>
 {:else if item.Type === 'Series'}

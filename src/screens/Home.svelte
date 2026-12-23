@@ -15,11 +15,17 @@
   import Rail from '../components/Rail.svelte';
   import LookupTile from '../components/LookupTile.svelte';
   import Icon from '../components/Icon.svelte';
+  import TitleArt from '../components/TitleArt.svelte';
+  import MetaRow from '../components/MetaRow.svelte';
+  import ProgLine from '../components/ProgLine.svelte';
+  import Scene from '../components/Scene.svelte';
   import { cfg } from '../lib/config.js';
   import { qs, empty, imgUrl, cached, revalidate, errText, ITEM_FIELDS } from '../lib/api.js';
+  import { logoUrl, loadLogo } from '../lib/logo.js';
   import { fmtRuntime, fmtTime, ticksToSec, yearOf } from '../lib/format.js';
+  import { plainTitle } from '../lib/words.js';
   import { heroBadges } from '../lib/tracks.js';
-  import { S, openItem, takeHomeFocus, peekHomeFocus, openLogin, openLibrary } from '../lib/nav.svelte.js';
+  import { S, openItem, takeHomeFocus, peekHomeFocus, openLogin, openLibrary, openSearch } from '../lib/nav.svelte.js';
   import { loginOpts } from './Login.svelte';
   import { lookupOpener, trending as trend, refreshTrending, lookupBackdrop, inLibrary } from '../lib/lookup.svelte.js';
   import { playItem, playFromHome } from '../lib/player.svelte.js';
@@ -29,6 +35,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import { focusKey, focusKeyInstant, focusEl, scrollElTo } from '../lib/focus.js';
   import { onReconnect } from '../lib/reconnect.js';
+  import { HM } from '../lib/header.svelte.js';
 
   let loading = $state(true);
   /* ---- Jellyfin unreachable ----
@@ -91,41 +98,55 @@
   const trendShows = $derived(trend.tv || []);
   const trendMovies = $derived(trend.movie || []);
 
-  /* ---- the hero follows the focused tile ----
+  /* ---- the billboard follows the focused tile ----
    * `sel` is the rail tile the D-pad last settled on: { jf } a Jellyfin item
    * (`browse`: from Recently Added, whose OK opens the page — such a hero has
    * no buttons, like a Trending one), or { lk, meta } a Trending result
-   * (Sonarr/Radarr metadata). With nothing picked yet the hero is the first
-   * thing to continue. `railFocus` is true while focus is in the rails: the
-   * hero then compacts into a sticky billboard (smaller title, no buttons) and
-   * each rail snaps in right under it, so the hero stays in view while you
-   * browse. */
-  /* Back onto the rail tile the hero was showing: start from that pick, compact,
-   * instead of painting the default hero and crossfading to the tile's own
-   * backdrop ~250 ms + a 1920 decode later. A Jellyfin pick is re-matched by
-   * Id when the rails paint (paint() below). */
+   * (Sonarr/Radarr metadata). With nothing picked yet it is the first thing to
+   * continue, else the newest title in the library.
+   *
+   * `railIdx`: the rail the focus is in, -1 = none. While that is the first one
+   * and it holds cards (Continue Watching / Next Up: `stage`), the page stays as
+   * it opened — artwork, info, buttons and that rail all fit on one screen. From
+   * the next rail on the billboard is `compact` (home.css): a sticky strip the
+   * focused rail snaps in under. `scrolled` keeps it compact while the page
+   * glides back up, so the rails slide out from under it, not over its text. */
+  /* Back onto the rail tile the hero was showing: start from that pick, in the
+   * state it was left in, instead of painting the default hero and crossfading to
+   * the tile's own backdrop ~250 ms + a 1920 decode later. A Jellyfin pick is
+   * re-matched by Id when the rails paint (paint() below). */
   const restored = lastPick && lastPick.key === peekHomeFocus() ? lastPick : null;
   let sel = $state(restored ? restored.sel : null);
   let selBg = $state(restored ? restored.selBg : null);
-  let railFocus = $state(!!restored);
-  const hero = $derived(sel ? sel.jf || null : resume[0] || nextUp[0] || null);
+  let railIdx = $state(restored ? restored.rail : -1);
+  let scrolled = $state(!!restored && restored.rail > 0);
+  const stage = $derived(resume.length > 0 || nextUp.length > 0);
+  const compact = $derived(railIdx > 0 || (railIdx === 0 && (scrolled || !stage)));
+  const upFirst = $derived(resume[0] || nextUp[0] || null);   // what the billboard offers to play
+  const hero = $derived(sel ? sel.jf || null : upFirst || recent[0] || null);
   const heroLk = $derived(sel?.lk || null);
-  const browsing = $derived(!!(sel?.lk || sel?.browse));   // a pick without buttons
+  const browsing = $derived(!!(sel?.lk || sel?.browse));   // a pick whose OK opens its page
+  const playable = $derived(!!hero && !browsing && !!(sel || upFirst));
   const lkMeta = $derived(sel?.meta || null);
   const heroBg = $derived(heroLk ? selBg : hero ? jfBg(hero) : null);
   /* The backdrop crossfade is two permanent <img> layers and a CSS opacity
-   * transition (.hero.home .backdrop img.on in style.css): a new backdrop goes
+   * transition (.hero.home .backdrop img.on in home.css): a new backdrop goes
    * into the hidden layer, which then becomes the top, visible one. It used to
    * be {#key heroBg}<img transition:fade>, whose JS transition (getComputedStyle,
    * a 25-keyframe animate() per img, an element remount) cost ~6 ms of main
    * thread per swap on the TV, competing with the next D-pad press. A change
-   * from or to no backdrop cuts instead of fading, exactly like the old {#if}. */
+   * from or to no backdrop cuts instead of fading, exactly like the old {#if}.
+   * The new one is uploaded and rastered while it is still transparent, and only
+   * then fades: doing both at once dropped the fade's first frames. */
+  const RASTER_MS = 50;
+  let bgFlip = 0;
   let bgL = $state(/** @type {(string | null)[]} */ ([null, null]));
   let bgOn = $state(0);
   $effect.pre(() => {
     const u = heroBg;
     untrack(() => {
       const cur = bgL[bgOn];
+      clearTimeout(bgFlip);
       if (u === cur) return;
       if (!u || !cur) {
         bgL[bgOn] = u;
@@ -133,32 +154,26 @@
         return;
       }
       bgL[bgOn ^ 1] = u;
-      bgOn ^= 1;
+      bgFlip = setTimeout(() => (bgOn ^= 1), RASTER_MS);
     });
   });
+  onDestroy(() => clearTimeout(bgFlip));
   const heroKey = $derived(heroLk ? 'lk-' + heroLk.type + '-' + heroLk.id : hero?.Id || '');
   const heroUd = $derived(hero ? hero.UserData || {} : {});
   const heroResumeSec = $derived(ticksToSec(heroUd.PlaybackPositionTicks));
   const heroCanResume = $derived(heroResumeSec > 30);
   const heroPct = $derived(heroUd.PlayedPercentage ? Math.min(100, heroUd.PlayedPercentage) : 0);
   const heroIsEp = $derived(hero?.Type === 'Episode');
-  const heroTitle = $derived(hero ? (heroIsEp ? hero.SeriesName || hero.Name : hero.Name) : '');
+  const heroTitle = $derived(hero ? (heroIsEp ? hero.SeriesName || hero.Name : hero.Name) || '' : '');
+  const heroEp = $derived(
+    hero && heroIsEp ? ['S' + (hero.ParentIndexNumber ?? 0) + ':E' + (hero.IndexNumber ?? 0), hero.SeriesName ? hero.Name : ''].filter(Boolean).join(' · ') : ''
+  );
   /* "1h 54m left · ends 22:41" — a show has no one runtime to end */
   const heroEnds = $derived(hero && hero.Type !== 'Series' ? endsLine(hero) : '');
+  /* … with the bar over the buttons while there are some, else in the facts line */
+  const heroBar = $derived(playable && heroCanResume && !compact);
   onMount(watchClock);
 
-  /* The home hero is 880px tall and its buttons sit near its bottom, so
-   * ensureVisible() — which only nudges the focused element far enough to clear
-   * the viewport padding — parks the page mid-hero when focus comes back up from
-   * the rails, cutting off the title and backdrop. Snap the whole billboard back
-   * instead.
-   *
-   * Deferred to a microtask on purpose: focusin is dispatched *inside*
-   * focusEl()'s el.focus(), i.e. before focusEl's own ensureVisible() and before
-   * the window-level one in Keys.svelte, and whichever scrollBy() runs last wins
-   * the retarget. A microtask runs after the whole focus turn has unwound, so
-   * `0` is the target the shared animator actually glides to — and because it is
-   * the same animator, this bends the in-flight motion instead of fighting it. */
   let opening = false;
   /** @param {Reel.LookupResult} item */
   async function openTrending(item) {
@@ -171,18 +186,12 @@
     }
   }
 
-  /** @param {FocusEvent} e */
-  function heroFocus(e) {
-    const page = /** @type {Element} */ (e.currentTarget).closest('.page');
-    if (page) queueMicrotask(() => scrollElTo(page, 0));
-  }
-
   /** @param {Jf.BaseItemDto} it @returns {string | null} */
   function jfBg(it) {
     return imgUrl(it, 'Backdrop', { w: 1920 }) || imgUrl(it, 'Primary', { h: 1080 });
   }
 
-  /* Height of the compact hero (.hero.home.compact in style.css): the slot a
+  /* Height of the compact hero (.hero.home.compact in home.css): the slot a
    * focused rail's top edge is scrolled to. */
   const COMPACT_H = 500;
   const TREND_MAX_AGE = 10 * 60 * 1000;   // see refreshTrending()
@@ -252,13 +261,13 @@
       let bg = null;
       if (entry.jf) {
         if (hero && hero.Id === entry.jf.Id && !heroLk) {
-          lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel: entry, selBg: null });
+          lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel: entry, selBg: null, rail: railIdx });
           return;
         }
         bg = jfBg(entry.jf);
       } else {
         if (heroLk && heroLk === entry.lk) {
-          lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel, selBg });
+          lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel, selBg, rail: railIdx });
           return;
         }
         const r = await lookupBackdrop(entry.lk);
@@ -266,75 +275,92 @@
         bg = r.bg;
         entry.meta = r.meta;
       }
-      await preload(bg);
+      // the logo too: measured before the swap, it fades in with the artwork
+      await Promise.all([preload(bg), entry.jf ? Promise.race([loadLogo(logoUrl(entry.jf)), new Promise((r) => setTimeout(r, 800))]) : null]);
       if (mine !== pickGen) return;
       selBg = bg;
       sel = entry;
-      lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel: entry, selBg: bg });
+      lastPick = /** @type {VR.HomeLastPick} */ ({ key, sel: entry, selBg: bg, rail: railIdx });
     }, PICK_DELAY);
   }
 
-  /* Focus moving within the page: into a rail → compact hero, pick the tile,
-   * and snap the rail under the hero. Deferred for the same reason as
-   * heroFocus (the last scroll retarget of the focus turn wins), plus a tick
-   * so the measurement sees the compacted hero. Anywhere else (hero buttons,
-   * the tab row) → the full hero again; a Recently Added or Trending pick has
-   * no Play, so it gives way to the default item there. */
+  /* Focus moving within the page. Into a rail: pick the tile, and put the page
+   * where that rail belongs — the first one on the stage at the top, any other
+   * snapped under the compact billboard. Anywhere else (the tab row, a menu, the
+   * billboard's buttons) is the top of the page; a Recently Added or Trending
+   * pick has nothing to play, so it gives way to the default title there.
+   * Deferred to a microtask on purpose: focusin is dispatched *inside* focusEl()'s
+   * el.focus(), i.e. before its own ensureVisible() and before the window-level
+   * one in Keys.svelte, and whichever retargets the glide last wins. Plus a tick,
+   * so the measurement sees the billboard in its new state. */
   /** @param {FocusEvent} e */
   function pageFocus(e) {
     const t = /** @type {HTMLElement | null} */ (e.target);
-    const rail = t?.closest?.('.rails .rail');
+    const page = t?.closest?.('.page');
+    if (!t || !page) return;
+    const rail = t.closest('.rails .rail');
     if (!rail) {
-      railFocus = false;
+      railIdx = -1;
       pickGen++;
       clearTimeout(pickTimer);
-      // (with nothing to continue there is no default to fall back to — and
-      // dropping the hero would remount the TopNav that focus just moved into)
-      if (browsing && (resume[0] || nextUp[0])) sel = null;
+      // (with nothing to continue there is no default to fall back to)
+      if (browsing && upFirst) sel = null;
+      queueMicrotask(() => scrollElTo(page, 0));
       return;
     }
-    railFocus = true;
-    pick(/** @type {HTMLElement} */ (t).dataset?.focus);
-    const page = /** @type {HTMLElement} */ (rail.closest('.page'));
+    railIdx = [.../** @type {Element} */ (rail.parentElement).children].indexOf(rail);
+    pick(t.dataset?.focus);
     queueMicrotask(async () => {
       await tick();
       if (!rail.isConnected || document.activeElement !== t) return;
+      if (stage && railIdx === 0) return scrollElTo(page, 0);
       const pr = page.getBoundingClientRect();
       const rr = rail.getBoundingClientRect();
       scrollElTo(page, page.scrollTop + rr.top - pr.top - COMPACT_H);
     });
   }
 
-  /* ▲ from the first rail: the hero's buttons are hidden while it is compact,
-   * so geometry alone would skip them for the tab row. Expand it and land on
-   * its primary button — which then acts on the item the hero shows. The rails
-   * above any other rail are still in the DOM (scrolled under the hero), so
-   * plain geometry handles those. */
+  /** @param {Event} e */
+  function onScroll(e) {
+    const now = /** @type {Element} */ (e.currentTarget).scrollTop > 40;
+    if (now !== scrolled) scrolled = now;
+  }
+
+  const heroButton = () => document.querySelector('.hero.home .info:not([inert]) .hero-cta .focus');   // not the old .info still fading out (F-006)
+
+  /* Between the billboard's buttons and the first rail the way is fixed: ▲ from any
+   * of its tiles lands on the main button — which acts on the title the billboard
+   * shows, i.e. the tile you came from — and ▼ from any button on that tile again.
+   * Geometry would pick whichever button or card happens to sit nearest. */
   /** @param {KeyboardEvent} e */
   async function pageKey(e) {
-    /* ▼ from the tab row onto the "Nothing to continue" card: it sits centred,
-     * so geometry (3× orthogonal penalty) would jump past it to Trending. */
-    if (e.keyCode === 40 && document.activeElement?.closest?.('.tabs')) {
-      const b = document.querySelector('.homeempty .focus');
-      if (!b) return;
+    const a = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (e.keyCode === 40) {
+      /* ▼ from the tab row onto the empty card: it stands at the left, so geometry
+       * would jump past it to a rail from the right half of the row. */
+      const to = a?.closest('.top')
+        ? !HM.open && (document.querySelector('.emptycard .focus') || heroButton())
+        : a?.closest('.hero-cta')
+          ? (hero && document.querySelector('.rails .rail:first-child [data-focus="tile-' + hero.Id + '"]')) || document.querySelector('.rails .strip .focus')
+          : null;
+      if (!to) return;
       e.preventDefault();
       e.stopPropagation();
-      focusEl(b);
+      focusEl(to);
       return;
     }
-    if (e.keyCode !== 38 || !railFocus) return;
-    const rail = document.activeElement?.closest?.('.rails .rail');
+    if (e.keyCode !== 38) return;
+    const rail = a?.closest?.('.rails .rail');
     if (!rail || rail.previousElementSibling) return;
-    if (browsing && (resume[0] || nextUp[0])) sel = null;
-    if (!hero || browsing) return; // no hero buttons: the tab row is the right target
+    if (browsing && upFirst) sel = null;
+    if (!hero || heroLk || (sel?.browse && !upFirst)) return; // no buttons: the tab row is the right target
     e.preventDefault();
     e.stopPropagation();
     pickGen++;
     clearTimeout(pickTimer);
-    railFocus = false;
+    railIdx = -1;
     await tick();
-    // not the old .info still fading out after a hero swap: it is inert (F-006)
-    focusEl(document.querySelector('.hero.home .info:not([inert]) .hero-cta .focus'));
+    focusEl(heroButton());
   }
 
   onDestroy(() => clearTimeout(pickTimer));
@@ -372,7 +398,7 @@
   /** @param {Jf.BaseItemDto} item */
   const playTile = (item) => playFromHome(item, 'tile-' + item.Id);
 
-  const REMOVE_MS = 200;   // .strip .tile.gone in style.css
+  const REMOVE_MS = 200;   // .strip .tile.gone in tiles.css
 
   /* Where focus goes when `el` leaves: the next tile, else the previous one,
    * else the first tile of the rail below (or above) — the rail itself is
@@ -393,9 +419,8 @@
     await tick();
     const a = document.activeElement;
     if (a && a !== document.body && a.isConnected) return;
-    // the last tile of both rails went: the hero's button, or the
-    // "Nothing to continue" card, or at worst the tab row
-    for (const k of ['hero-resume', 'home-movies', 'tab-home']) if (await focusKey(k)) return;
+    // the last tile of both rails went: the hero's button, or at worst the tab row
+    for (const k of ['hero-resume', 'hero-info', 'tab-home']) if (await focusKey(k)) return;
   }
 
   /** @param {'cw' | 'nextup'} kind @param {Jf.BaseItemDto} item */
@@ -448,7 +473,7 @@
     const U = {
       resume:
         '/UserItems/Resume' +
-        qs({ userId: uid, Limit: 16, MediaTypes: 'Video', Fields: ITEM_FIELDS, EnableImageTypes: 'Primary,Backdrop,Thumb' }),
+        qs({ userId: uid, Limit: 16, MediaTypes: 'Video', Fields: ITEM_FIELDS, EnableImageTypes: 'Primary,Backdrop,Thumb,Logo' }),
       /* The episode after the last one watched, per series. Resumable ones are
        * left out — they are already in Continue Watching — and so is anything
        * the user finished and never came back to within the server's
@@ -456,7 +481,7 @@
       nextup:
         '/Shows/NextUp' +
         qs({
-          UserId: uid, Limit: 16, Fields: ITEM_FIELDS, EnableImageTypes: 'Primary,Backdrop,Thumb',
+          UserId: uid, Limit: 16, Fields: ITEM_FIELDS, EnableImageTypes: 'Primary,Backdrop,Thumb,Logo',
           EnableResumable: false, EnableRewatching: false
         }),
       /* The newest movies and shows in one list. Jellyfin leaves watched titles
@@ -464,7 +489,7 @@
        * MediaSources: the compact hero shows no tech badges, OK opens the page. */
       latest:
         '/Items/Latest' +
-        qs({ userId: uid, Limit: 16, IncludeItemTypes: 'Movie,Series', Fields: 'Overview,Genres,ProductionYear,PremiereDate', EnableImageTypes: 'Primary,Backdrop' })
+        qs({ userId: uid, Limit: 16, IncludeItemTypes: 'Movie,Series', Fields: 'Overview,Genres,ProductionYear,PremiereDate', EnableImageTypes: 'Primary,Backdrop,Logo' })
     };
 
     /* Trending comes from the media-library service, not Jellyfin, and never
@@ -584,96 +609,79 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="screen home" onkeydown={pageKey}>
-  <div class="page" onfocusin={pageFocus}>
+  <div class="page" onfocusin={pageFocus} onscroll={onScroll}>
+    <!-- one tab row for every state of the page, outside the billboard: that clips
+         what hangs out of it, and a long menu used to be cut off at its edge -->
+    <TopNav active="home" />
     {#if loading}
-      <!-- header first, so a tab switch never blanks it out — only the content
-           area below is waiting -->
-      <TopNav active="home" />
       <Loading />
     {:else if failed}
       <!-- the nav is the only way off a failed screen — Back from Home is a no-op -->
-      <TopNav active="home" />
+      <Scene />
       <LoadError title={failed.title} reason={failed.reason} {retry} busy={retrying} retryKey="home-retry"
         fkey="home" under back={false} auto={false}
-        ><button class="btn ghost big focus" data-focus="home-server" onclick={changeServer}>Change server</button></LoadError
+        ><button class="btn focus" data-focus="home-server" onclick={changeServer}>Change server</button></LoadError
       >
     {:else}
       {#if hero || heroLk}
-        <div class="hero home" class:compact={railFocus}>
+        <div class="hero home" class:compact>
           <!-- two stacked layers: a new pick crossfades over the old one (bgL/bgOn
-               above, .hero.home .backdrop img in style.css) -->
+               above, .hero.home .backdrop img in home.css) -->
           <div class="backdrop">
             <img use:decoded={bgL[0]} alt="" class:on={bgOn === 0} /><img use:decoded={bgL[1]} alt="" class:on={bgOn === 1} />
           </div>
-          <div class="scrim-l"></div>
-          <div class="scrim-b"></div>
-          <TopNav active="home" />
+          <div class="scrim"></div>
           {#key heroKey}
           <div class="info" transition:fade={{ duration: 220 }}>
             {#if heroLk}
               {@render lookupInfo(heroLk, lkMeta)}
-            {:else}
-            <div class="title">{heroTitle}</div>
-            <div class="metarow">
-              <span>{yearOf(/** @type {NonNullable<typeof hero>} */ (hero))}</span>
-              {#if fmtRuntime((/** @type {NonNullable<typeof hero>} */ (hero)).RunTimeTicks)}<span class="dot">·</span><span>{fmtRuntime((/** @type {NonNullable<typeof hero>} */ (hero)).RunTimeTicks)}</span>{/if}
-              {#if (/** @type {NonNullable<typeof hero>} */ (hero)).OfficialRating}<span class="dot">·</span><span class="fsk">{(/** @type {NonNullable<typeof hero>} */ (hero)).OfficialRating}</span>{/if}
-              {#if (/** @type {NonNullable<typeof hero>} */ (hero)).CommunityRating}<span class="star">★ {(/** @type {NonNullable<typeof hero>} */ (hero)).CommunityRating.toFixed(1)}</span>{/if}
-              {#if (/** @type {NonNullable<typeof hero>} */ (hero)).Genres?.length}<span class="dot">·</span><span class="genres">{(/** @type {NonNullable<typeof hero>} */ (hero)).Genres.slice(0, 2).join(' · ')}</span>{/if}
-            </div>
-            {#if heroBadges(/** @type {NonNullable<typeof hero>} */ (hero)).length}
-              <div class="techbadges">
-                {#each heroBadges(/** @type {NonNullable<typeof hero>} */ (hero)) as b (b)}<span class="chip">{b}</span>{/each}
-              </div>
-            {/if}
-            <div class="overview">{(/** @type {NonNullable<typeof hero>} */ (hero)).Overview || ''}</div>
-            <!-- only while the rails have focus (compact hero, no buttons) -->
-            {#if railFocus}
-              <div class="railhint">{#if heroEnds}<span class="rhends">{heroEnds}</span>{' · '}{/if}{sel?.browse ? 'OK for details' : 'OK to play'} · Hold OK for more</div>
-            {/if}
-            {#if !sel?.browse}
-            <!-- buttons + progress bar share one shrink-wrapped column so the bar
-                 measures exactly as wide as the button row, whatever the labels say -->
-            <div class="hero-cta" onfocusin={heroFocus}>
-              <div class="actions">
-                <button
-                  class="btn primary big focus"
-                  data-focus="hero-resume"
-                  onclick={() => playItem(/** @type {NonNullable<typeof hero>} */ (hero), heroCanResume ? Math.floor(heroResumeSec) : 0)}
-                >▶ {heroCanResume ? 'Resume · ' + fmtTime(heroResumeSec) : 'Play'}</button>
-                {#if heroCanResume}
-                  <button class="btn ghost big focus" data-focus="hero-restart" onclick={() => playItem(/** @type {NonNullable<typeof hero>} */ (hero), 0)}
-                    ><Icon name="restart" inline />Start over</button
-                  >
-                {/if}
-                <button
-                  class="btn ghost big focus"
-                  data-focus="hero-info"
-                  onclick={() => openItem((/** @type {NonNullable<typeof hero>} */ (hero)).Id, (/** @type {NonNullable<typeof hero>} */ (hero)).Type)}
-                >More info</button>
-              </div>
-              {#if heroPct}<div class="resume-bar"><i style="width:{heroPct}%"></i></div>{/if}
-              {#if heroEnds}<div class="endsline">{heroEnds}</div>{/if}
-            </div>
-            {/if}
+            {:else if hero}
+              <TitleArt item={hero} text={heroTitle} />
+              <MetaRow
+                parts={[yearOf(hero), fmtRuntime(hero.RunTimeTicks)]}
+                ends={heroBar ? '' : heroEnds}
+                rating={hero.CommunityRating}
+                cert={hero.OfficialRating}
+                genres={hero.Genres?.slice(0, 2)}
+                badges={heroBadges(hero)}
+              />
+              {#if heroEp}<div class="epline">{heroEp}</div>{/if}
+              <div class="overview">{hero.Overview || ''}</div>
+              {#if !compact}
+                <div class="hero-cta">
+                  {#if heroBar}<ProgLine pct={heroPct} text={heroEnds} />{/if}
+                  <div class="actions">
+                    {#if playable}
+                      <button
+                        class="btn primary focus"
+                        data-focus="hero-resume"
+                        onclick={() => playItem(hero, heroCanResume ? Math.floor(heroResumeSec) : 0)}
+                      ><Icon name="play" inline />{heroCanResume ? 'Resume · ' + fmtTime(heroResumeSec) : 'Play'}</button>
+                      {#if heroCanResume}
+                        <button class="btn focus" data-focus="hero-restart" onclick={() => playItem(hero, 0)}
+                          ><Icon name="restart" inline />Start over</button
+                        >
+                      {/if}
+                    {/if}
+                    <button class="btn focus" class:primary={!playable} data-focus="hero-info" onclick={() => openItem(hero.Id, hero.Type)}
+                      ><Icon name="info" inline />More info</button
+                    >
+                  </div>
+                </div>
+              {/if}
             {/if}
           </div>
           {/key}
         </div>
       {:else}
-        <TopNav active="home" />
-        <!-- nothing to continue (a new account, or everything watched): say so and
-             offer the way on, instead of an 880px black gap above Trending -->
-        <div class="failcard homeempty">
-          <div class="t">Nothing to continue yet</div>
-          <div class="s">Titles you start watching show up here. Pick something from your library to begin.</div>
-          <div class="row">
-            <button class="btn primary big focus" data-focus="home-movies" onclick={() => openLibrary('movies')}
-              ><Icon name="film" inline />Browse Movies</button
-            >
-            <button class="btn ghost big focus" data-focus="home-shows" onclick={() => openLibrary('shows')}
-              ><Icon name="tv" inline />Browse Shows</button
-            >
+        <!-- a library with nothing in it yet: say so and offer the way on -->
+        <Scene />
+        <div class="emptycard">
+          <div class="t">Nothing to watch yet</div>
+          <div class="s">Your library is empty. Search for a movie or a show and add it; it plays while it is still downloading.</div>
+          <div class="actions">
+            <button class="btn primary focus" data-focus="home-search" onclick={openSearch}><Icon name="search" inline />Search</button>
+            <button class="btn focus" data-focus="home-movies" onclick={() => openLibrary('movies')}>Browse Movies</button>
           </div>
         </div>
       {/if}
@@ -689,19 +697,18 @@
   </div>
 </div>
 
-<!-- The hero for a Trending pick: the same title / metarow / overview as a
-     library item, from the lookup result plus its Sonarr/Radarr metadata. No
-     buttons — it only ever shows while focus is in the rails. -->
+<!-- The billboard for a Trending pick: the same lines as a library item, from the
+     lookup result plus its Sonarr/Radarr metadata. No buttons — it only ever shows
+     while focus is in the rails. -->
 {#snippet lookupInfo(/** @type {Reel.TrendingItem} */ it, /** @type {Reel.Metadata | null | undefined} */ meta)}
-  <div class="title">{it.title}</div>
-  <div class="metarow">
-    {#if it.year}<span>{it.year}</span>{/if}
-    {#if meta?.runtime_min}<span class="dot">·</span><span>{fmtRuntime(meta.runtime_min * 600000000)}</span>{/if}
-    {#if meta?.certification}<span class="dot">·</span><span class="fsk">{meta.certification}</span>{/if}
-    {#if it.rating || meta?.rating}<span class="star">★ {/** @type {number} */ (it.rating || /** @type {Reel.Metadata} */ (meta).rating).toFixed(1)}</span>{/if}
-    {#if meta?.genres?.length}<span class="dot">·</span><span class="genres">{meta.genres.slice(0, 2).join(' · ')}</span>{/if}
-  </div>
-  <div class="techbadges"><span class="chip" class:watched={inLibrary(it)}>{inLibrary(it) ? 'In your library' : 'Not in your library'}</span></div>
+  <TitleArt text={plainTitle(it.title, it.year)} />
+  <MetaRow
+    parts={[it.year, meta?.runtime_min ? fmtRuntime(meta.runtime_min * 600000000) : '']}
+    rating={it.rating || meta?.rating}
+    cert={meta?.certification}
+    genres={meta?.genres?.slice(0, 2)}
+    badges={[inLibrary(it) ? 'In your library' : 'Not in your library']}
+  />
   <div class="overview">{meta?.overview || it.overview || ''}</div>
 {/snippet}
 
@@ -710,7 +717,7 @@
      title is already in the library, else LookupDetail with Add to library. -->
 {#snippet trending(/** @type {string} */ title, /** @type {Reel.TrendingItem[]} */ items)}
   <div class="rail">
-    <h2>{title}</h2>
+    <div class="railhead"><h2>{title}</h2></div>
     <div class="strip">
       {#each items as item (item.type + item.id)}
         <LookupTile {item} showYear={false} onopen={openTrending} />

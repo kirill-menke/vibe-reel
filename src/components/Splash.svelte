@@ -47,6 +47,10 @@
    * wordmark had even started. By 1s the bars are visibly running, so a
    * genuinely impatient press still cuts straight to the fade. */
   const SKIP_GRACE = 1;
+  /* The finished lockup, centred: the mark (135px wide) moves SHIFT to the left of
+   * the middle and the name (404px in Inter) stands at WORD_X, `.sword`'s left. */
+  const SHIFT = 222;
+  const WORD_X = 843;
   const FINAL = [
     { dx: -57.75, h: 57 },
     { dx: -30.75, h: 93 },
@@ -80,7 +84,7 @@
     const barsIn = seg(T, 0.05, 0.55, eoc);
     const tp = Math.min(T, CUE.Mark);
     const conv = seg(T, CUE.Mark, CUE.Mark + 0.6, eioc);
-    const gx = 960 - 250 * seg(T, CUE.Word, CUE.Word + 0.85, eioc);
+    const gx = 960 - SHIFT * seg(T, CUE.Word, CUE.Word + 0.85, eioc);
     const ph = 48 + 60 * (0.5 + 0.5 * Math.sin(6.283 * (tp * 1.15) + i * 1.7));
     const px = (i - 2) * 36;
     let x, hgt, op;
@@ -173,7 +177,7 @@
     const triPop = seg(T, CUE.Mark + 0.3, CUE.Mark + 0.9, eob);
     const ringP = seg(T, CUE.Mark + 0.4, CUE.Mark + 1.05, eoc);
     const wordP = seg(T, CUE.Word, CUE.Word + 0.85, eioc);
-    const gx = 960 - 250 * wordP;
+    const gx = 960 - SHIFT * wordP;
     scene.style.opacity = fade;
     arrow.style.left = gx + 18 + 'px';
     arrow.style.top = 540 - 37.5 + 'px';
@@ -190,8 +194,10 @@
       ring.style.display = 'none';
     }
     word.style.opacity = wordP;
-    word.style.transform = 'translateX(' + (1 - wordP) * 44 + 'px)';
-    word.style.clipPath = 'inset(0 ' + (1 - wordP) * 100 + '% 0 0)';
+    const wx = (1 - wordP) * 44;
+    word.style.transform = 'translateX(' + wx + 'px)';
+    // the name comes out from behind the arrow's tip, never through the mark
+    word.style.clipPath = 'inset(0 ' + (1 - wordP) * 100 + '% 0 ' + Math.max(0, gx + 85 - WORD_X - wx) + 'px)';
   }
 
   export function skip() {

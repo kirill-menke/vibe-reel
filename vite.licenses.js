@@ -49,3 +49,18 @@ export const licenses = {
     });
   }
 };
+
+/* Inter (web/src/fonts) is the UI font of the web and TV builds: its SIL OFL goes
+ * into LICENSES.txt after the notices `licenses` wrote (generateBundle runs in
+ * plugin order). `use`: what this build uses it for. */
+export const fontLicense = (use) => ({
+  name: 'font-license',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    const out = bundle['LICENSES.txt'];
+    if (!out || out.type !== 'asset') throw new Error('font-license: no LICENSES.txt to add the Inter licence to');
+    const rule = '='.repeat(72);
+    const text = readFileSync(path.join(repo, 'web/src/fonts/Inter-LICENSE.txt'), 'utf8').trim();
+    out.source = String(out.source) + `\n${rule}\nInter 4.001 (web/src/fonts: ${use})\n${rule}\n\n${text}\n`;
+  }
+});

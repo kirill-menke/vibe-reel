@@ -1,0 +1,168 @@
+/* The tab row (TopNav.svelte), the library's sort & filter pills beside it
+   (LibraryBar.svelte), and every menu that drops from it or opens on a tile. */
+
+/* ---------- the row ----------
+   The brand mark, three words, and at the right end search, bell, avatar and the
+   time. No capsules around them: a scrim under the whole row keeps it readable
+   on any backdrop, and there is nothing to blur on every scroll frame. */
+.top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+  height: 128px; padding: 0 var(--gut); }
+.top::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 220px; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,5,6,.78) 0%, rgba(5,5,6,.5) 42%, rgba(5,5,6,0) 100%); }
+/* `solid` (the library): the grid scrolls under the row. Opaque down to just
+   under the pills, clear by 148px — where ensureVisible() parks a row's ring. */
+.top.solid::before { height: 148px; background: linear-gradient(180deg, var(--bg) 104px, rgba(var(--bg-rgb), 0)); }
+.top .brandmark { flex: none; width: 46px; height: 46px; margin-right: 22px; }
+.tabs { display: flex; align-items: center; gap: 6px; margin-left: -4px; }
+.tabs .tab { height: 60px; padding: 0 28px; border-radius: 30px; font-size: 27px; line-height: 60px; font-weight: 600;
+  letter-spacing: -.005em; color: var(--t2); white-space: nowrap; }
+.tabs .tab.active { color: #fff; background: var(--glass); }
+
+.top-extra { margin-left: auto; }
+.hbar { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.top-extra + .hbar { margin-left: 14px; }
+/* Above .menuscrim, so the group whose menu is down stays bright while the rest dims. */
+.top-extra, .hbar { position: relative; z-index: 2; }
+.hbtn { position: relative; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px;
+  border-radius: 50%; color: var(--t1); }
+.hbtn > svg { width: 30px; height: 30px; display: block; }
+.hbtn.open { background: var(--glass2); color: #fff; }
+/* how many unseen things the bell holds */
+.hcount { position: absolute; top: 4px; right: 2px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px;
+  background: #fff; color: #111; font-size: 17px; line-height: 26px; font-weight: 800; text-align: center; }
+.hbtn.avatar img, .hbtn.avatar span { width: 46px; height: 46px; border-radius: 50%; display: block; }
+.hbtn.avatar img { object-fit: cover; }
+.hbtn.avatar span { font-size: 23px; line-height: 46px; font-weight: 750; text-align: center; text-transform: uppercase;
+  background: var(--glass2); color: #fff; }
+.hbtn.avatar.focus:focus span { background: var(--accent-ink); color: var(--accent); }
+.clock { margin-left: 16px; font-size: 27px; font-weight: 600; color: var(--t1); font-variant-numeric: tabular-nums; }
+
+/* ---------- sort & filter pills ----------
+   Lit (.on) = this one narrows the grid. Sort never is: some order is always in
+   force, so lighting it would say nothing. */
+.lvbar { display: flex; align-items: center; gap: 10px; }
+.lvwrap { position: relative; }
+.lvbtn { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 22px; border-radius: 28px;
+  font-size: 23px; font-weight: 600; color: var(--t2); background: rgba(255,255,255,.07); white-space: nowrap; }
+.lvbtn > svg { width: 24px; height: 24px; display: block; flex: none; }
+.lvbtn .chev { display: flex; margin: 0 -6px 0 -4px; opacity: .6; }
+.lvbtn .chev svg { width: 22px; height: 22px; display: block; }
+.lvbtn.on { color: #fff; background: var(--glass2); }
+.lvbtn.open { color: #fff; background: var(--glass2); }
+/* a switch: the knob slides over and the track lights up */
+.sw { position: relative; width: 46px; height: 26px; border-radius: 13px; flex: none; background: rgba(255,255,255,.24); }
+.sw b { position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  transition: transform .16s ease; }
+.on > .sw { background: #fff; }
+.on > .sw b { transform: translateX(20px); background: #111; }
+.focus:focus > .sw { background: rgba(20,17,10,.3); }
+.focus.on:focus > .sw { background: var(--accent-ink); }
+.focus.on:focus > .sw b { background: var(--accent); }
+
+/* ---------- menus ----------
+   Solid, not glass: on this TV's graphics plane even a 97 %-alpha panel let a
+   bright poster show through at what looked like 25 % (measured with a screen
+   capture), and small text over a poster is where legibility goes first. */
+.menuscrim { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: rgba(0,0,0,.62);
+  animation: menuscrim .16s ease-out; }
+@keyframes menuscrim { from { opacity: 0; } to { opacity: 1; } }
+.lvmenu { position: absolute; top: calc(100% + 14px); left: 0; z-index: 20; min-width: 100%; width: 400px; max-height: 800px;
+  overflow-y: auto; padding: 14px; border-radius: 24px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 30px 70px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 2px;
+  animation: lvdrop .16s ease-out; }
+@keyframes lvdrop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.lvmenu .lvcap { flex: none; padding: 10px 18px 8px; font-size: 21px; line-height: 28px; font-weight: 600; color: var(--t3); }
+.lvmenu .opt { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 58px; flex: none; padding: 0 18px;
+  border-radius: 14px; font-size: 25px; font-weight: 550; color: var(--t1); text-align: left; }
+.lvmenu .opt > span:first-child { flex: 1; min-width: 0; }
+.lvmenu .opt svg { width: 28px; height: 28px; display: block; color: var(--t2); flex: none; }
+.lvmenu .opt.sel { color: #fff; font-weight: 700; }
+.lvmenu .opt.sel svg { color: var(--accent); }
+.lvmenu .opt.focus:focus svg { color: inherit; }
+
+/* a tile's hold-OK menu (TileMenu.svelte): fixed beside the poster (left/top set
+   there). Its scrim takes the pointer, unlike .menuscrim: a click beside the menu
+   closes it instead of starting the title under the cursor. */
+.tmscrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.62); animation: menuscrim .16s ease-out; }
+#tile-menu { position: fixed; z-index: 61; width: 580px; min-width: 0; }
+#tile-menu .tmhead { flex: none; padding: 10px 18px 16px; }
+#tile-menu .tmt { font-size: 28px; line-height: 36px; font-weight: 750; letter-spacing: -.01em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+#tile-menu .tms { margin-top: 2px; font-size: 22px; line-height: 30px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tile-menu .tmrow.armed { font-weight: 700; }
+
+/* the bell's and the avatar's, hung from the right edge */
+.lvmenu.hmenu { left: auto; right: 0; min-width: 0; max-height: 900px; }
+.lvmenu.news { width: 760px; }
+.lvmenu.account { width: 500px; }
+.nwrow { display: flex; align-items: stretch; gap: 6px; flex: none; }
+.lvmenu .opt.nwmain { flex: 1; width: auto; min-width: 0; gap: 20px; padding: 12px 16px 12px 12px; }
+.nwposter { width: 68px; height: 102px; flex: none; border-radius: 8px; overflow: hidden; background: #26262b; }
+.nwposter img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lvmenu .opt > .nwposter:first-child { flex: none; }
+.nwtext { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nwtitle { font-size: 26px; line-height: 34px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nwrow.fresh .nwtitle::before { content: ''; display: inline-block; width: 12px; height: 12px; margin: 0 12px 3px 0;
+  border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.nwseason { font-size: 22px; line-height: 30px; color: var(--t1); display: flex; align-items: center; gap: 12px; }
+.nwkind { padding: 0 10px; border-radius: 7px; background: var(--glass); font-style: normal; font-size: 18px; line-height: 28px; font-weight: 650; }
+/* up to two lines, then an ellipsis */
+.nwline { font-size: 21px; line-height: 28px; color: var(--t3); overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.nwline.found { color: var(--t1); }
+.nwline.none { color: var(--err); }
+.opt.focus:focus .nwtitle, .opt.focus:focus .nwseason, .opt.focus:focus .nwline, .opt.focus:focus .acsub { color: var(--accent-ink); }
+.opt.focus:focus .nwtitle::before { background: var(--accent-ink); }
+.opt.focus:focus .nwkind { background: rgba(20,17,10,.16); }
+.lvmenu .opt.nwget { width: 132px; flex: none; flex-direction: column; justify-content: center; gap: 6px;
+  padding: 0; font-size: 21px; font-weight: 650; background: rgba(255,255,255,.06); }
+.lvmenu .opt.nwget > span { flex: none; }
+.lvmenu .opt.nwget.done:not(:focus) { color: var(--t3); }
+.lvmenu .opt.nwget.focus:focus { background: var(--accent); }
+.nwempty { padding: 10px 18px 20px; font-size: 24px; line-height: 34px; color: var(--t2); }
+.acpic { width: 46px; height: 46px; flex: none; border-radius: 50%; overflow: hidden; display: flex; align-items: center;
+  justify-content: center; background: var(--glass2); color: #fff; font-size: 22px; font-weight: 750; text-transform: uppercase; }
+.lvmenu .opt.acrow { min-height: 70px; }
+.lvmenu .opt.acrow > .acpic { flex: none; }
+.acpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acpic.ic { background: var(--glass); }
+.lvmenu .opt .acpic.ic svg { width: 26px; height: 26px; color: #fff; }
+.lvmenu .opt.focus:focus .acpic { background: var(--accent-ink); color: var(--accent); }
+.lvmenu .opt.focus:focus .acpic.ic svg { color: var(--accent); }
+.acname { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acsub { display: block; font-size: 20px; line-height: 26px; font-weight: 450; color: var(--t3); overflow: hidden; text-overflow: ellipsis; }
+.acsep { height: 1px; flex: none; margin: 10px 18px; background: var(--line); }
+
+/* Settings (SettingsMenu.svelte): a choice row is "label ··· ‹ value ›" — OK and ▶
+   step forward, ◀ back; a switch row flips on OK. */
+.lvmenu.settings { width: 740px; }
+.setrow .setval { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 650; white-space: nowrap; }
+.setrow.focus:focus .setval { color: inherit; }
+.lvmenu .opt .setval svg { width: 24px; height: 24px; color: var(--t4); }
+.setval i { display: flex; font-style: normal; }
+.setval .l { transform: rotate(90deg); }
+.setval .r { transform: rotate(-90deg); }
+.setabout { flex: none; display: grid; grid-template-columns: 170px 1fr; gap: 8px 18px; padding: 2px 18px 14px;
+  font-size: 22px; line-height: 30px; color: var(--t1); }
+.setabout dt { color: var(--t3); }
+.setabout dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* My library (MyLibraryMenu.svelte): quota bars, then the account's own titles with a
+   Delete beside each. The confirmation replaces the list in the same spot. */
+.lvmenu.mylib { width: 760px; }
+.myquota { flex: none; display: flex; flex-direction: column; gap: 18px; padding: 2px 18px 16px; }
+.myqhead { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 10px; font-size: 23px; color: var(--t1); }
+.myqn { color: #fff; font-weight: 650; font-variant-numeric: tabular-nums; }
+.myq.full .myqn { color: var(--accent); }
+.mybar { height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.16); }
+.mybar b { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.myadmin { font-size: 24px; color: var(--t1); }
+.myrow.busy { opacity: .5; }
+.myconf { flex: none; display: flex; gap: 22px; padding: 6px 18px 20px; }
+.myconftext { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.myconfq { font-size: 28px; line-height: 36px; font-weight: 750; color: #fff; }
+.myconfbtns { flex: none; display: flex; gap: 12px; padding: 0 4px 4px; }
+.lvmenu .myconfbtns .opt { flex: 1; width: auto; justify-content: center; min-height: 64px; border-radius: 32px; font-weight: 650; background: var(--glass); }
+.lvmenu .myconfbtns .opt > span { flex: none; }
+.lvmenu .myconfbtns .opt.focus:focus { background: var(--accent); }
+.lvmenu .opt.mydanger:not(:focus), .lvmenu .opt.mydanger:not(:focus) svg { color: var(--err); }

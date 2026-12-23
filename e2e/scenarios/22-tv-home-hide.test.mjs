@@ -70,6 +70,8 @@ test('tv home hide: Remove takes a tile off Continue Watching, Play undoes, the 
   assert.equal(await focused(page), cw[1], 'focus on the next tile');
   // the series of the hidden episode doesn't surface in Next Up instead
   assert.deepEqual(await rail(page, 'Next Up'), nuBefore, 'Next Up unchanged');
+  // the billboard follows onto the neighbour: its old copy is inert until it has faded out
+  await page.waitFor(() => !document.querySelector('.screen [inert]') && document.querySelectorAll('.hero.home .info').length === 1, { what: 'the billboard settled', timeout: 3000 });
   assert.deepEqual(await checkFocusInvariants(page, { dupOk: ['tile-'] }), [], 'focus invariants after the removal');
   const uid = await page.eval(() => localStorage.getItem('reel.userId'));
   const stored = await page.eval((k) => JSON.parse(localStorage.getItem(k) || 'null'), 'reel.homeHidden.' + uid);
