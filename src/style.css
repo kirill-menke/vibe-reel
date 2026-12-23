@@ -751,7 +751,7 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 /* refresh60.js: the 1 s clip that puts the TV back to 60 Hz after a 50/48 Hz
    video. It must be on screen to count, so it plays under all page content. */
 video.rate60 { position: fixed; left: 0; top: 0; width: 128px; height: 72px; z-index: -1; pointer-events: none; }
-/* Search's charts lay out at most 12 rows anyway (Browse.svelte windows them), so
+/* Search's charts lay out at most 12 rows of a list, a genre's 16 (Browse.svelte), so
    content-visibility buys nothing there, while its per-element visibility
    tracking ran on every frame of a scroll glide. Constant `visible` (so the leak
    above, which needs a *switch*, doesn't apply). A/B on the TV, Top 250, 40

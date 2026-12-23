@@ -140,6 +140,45 @@ test('tv browse: chart index → Top 250 Movies grid with rank badges; held ▼ 
   });
 });
 
+test('tv browse: a genre of 50 movies + 50 shows opens on its first 4 rows, the rest mount after; held ▼ to the last show and ▲ back', { fast: false, seed: { bigCharts: true }, timeout: 120000 }, async (t) => {
+  const { page, srv } = t;
+  const movies = srv.world.ml.charts['top-movie'].sections[0].entries;
+  srv.world.ml.charts['genre-Drama'].sections = [
+    { type: 'movie', title: 'Movies', entries: movies.slice(0, 50) },
+    { type: 'tv', title: 'Shows', entries: movies.slice(50, 100).map((e, i) => ({ ...e, type: 'tv', id: String(990001 + i), title: 'Chart Show ' + (i + 1) })) }
+  ];
+  const ROWS = 16; // 8 of movies (the last holds one title), 8 of shows
+  await bootSearch(t);
+  await steer(page, 'cat-genre-Drama', { settle: 150 });
+  // tiles in the very flush that opens the chart: all 100 at once froze the TV for ~¼ s
+  await page.eval(() => {
+    const mo = new MutationObserver(() => {
+      const n = document.querySelectorAll('#search .chart .grid > .tile').length;
+      if (n) mo.disconnect(), (window.__firstFlush = n);
+    });
+    mo.observe(document.getElementById('search'), { childList: true, subtree: true });
+  });
+  await page.key('OK', { settle: 0 });
+  const list = served(srv, 'genre-Drama');
+  await waitFocus(page, list[0].k, 10000);
+  assert.equal(await page.eval(() => window.__firstFlush), 4 * COLS, 'tiles mounted when the chart opens');
+  await page.waitFor(() => document.querySelectorAll('#search .chart .grid > .tile').length === 100, { what: 'all 100 tiles mounted', timeout: 10000 });
+
+  const hold = async (key, n) => {
+    for (let i = 1; i <= n; i++) {
+      await page.key(key, { repeat: true, settle: 30 });
+      const st = await chartState(page);
+      assert(st.focus !== '<body>' && st.inSearch && !st.focusHidden, `${key} ${i}: focus on a laid-out tile (${st.focus})`);
+    }
+    return chartState(page);
+  };
+  let st = await hold('Down', ROWS - 1);
+  assert.deepEqual(st.keys, list.map((x) => x.k), 'both sections in chart order');
+  assert(st.focusIdx >= 98 && st.laidOut === 100, `focus on the last row (#${st.focusIdx}), every row laid out (${st.laidOut})`);
+  st = await hold('Up', ROWS - 1);
+  assert(st.focusIdx >= 0 && st.focusIdx < COLS, 'focus on the first row (#' + st.focusIdx + ')');
+});
+
 test('tv browse: a repeated type:id appears once; a genre chart has Movies + Shows sections; a chronological list has no #rank badges; typing drops the open category', { fast: false, timeout: 120000 }, async (t) => {
   const { page, srv } = t;
   // the server repeats a title (two IMDb ids resolving to one Radarr movie)
@@ -166,17 +205,19 @@ test('tv browse: a repeated type:id appears once; a genre chart has Movies + Sho
     assert.equal(g.sections.length, 2, 'the seed has Drama movies and shows');
     await steer(page, 'cat-genre-Drama', { settle: 150 });
     await page.key('OK', { settle: 300 });
-    await page.waitFor(() => document.querySelector('#search .chart'), { what: 'genre chart', timeout: 10000 });
+    // the rows mount bit by bit, a section with its first one
+    await page.waitFor((want) => {
+      const got = [...document.querySelectorAll('#search .chart .grid')].map((g) => g.querySelectorAll('.tile').length);
+      return JSON.stringify(got) === JSON.stringify(want);
+    }, { what: 'every title of both sections mounted', timeout: 10000 }, g.sections.map((s) => s.entries.length));
     const st = await page.eval(() => ({
       head: document.querySelector('#search .chart .cht')?.textContent.trim(),
       kicker: document.querySelector('#search .chart .chk')?.textContent.trim(),
-      sections: [...document.querySelectorAll('#search .chart .libhead')].map((e) => e.textContent.trim()),
-      perGrid: [...document.querySelectorAll('#search .chart .grid')].map((g) => g.querySelectorAll('.tile').length)
+      sections: [...document.querySelectorAll('#search .chart .libhead')].map((e) => e.textContent.trim())
     }));
     assert.equal(st.head, 'Drama');
     assert.equal(st.kicker, 'Top rated');
     assert.deepEqual(st.sections, ['Movies', 'Shows']);
-    assert.deepEqual(st.perGrid, g.sections.map((s) => s.entries.length), 'every title of both sections, unwindowed');
     assert(srv.requests({ origin: 'ml', path: '/api/charts/genre-Drama' }).length >= 1);
     await page.key('Back', { settle: 400 });
     await waitFocus(page, 'cat-genre-Drama');

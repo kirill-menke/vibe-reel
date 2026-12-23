@@ -22,8 +22,8 @@
    * category cards in reel-api's rows (/api/charts, `group`): a lead row of
    * Top 250s (IMDb's movies and shows, Letterboxd's films), then Critics &
    * awards (Sight and Sound's poll, AFI's 100, the Best Picture winners), More
-   * from IMDb (its English, Indian and lowest-rated lists) and the 20
-   * best-rated titles of each genre. A card's kicker says who publishes the
+   * from IMDb (its English, Indian and lowest-rated lists) and the 50
+   * best-rated movies and shows of each genre. A card's kicker says who publishes the
    * list. OK on a card opens that category in place (S.searchChart) as an
    * ordinary grid of LookupTiles, so a title opens and adds exactly like a
    * search result — and Back from its detail screen lands here again, on the
@@ -136,35 +136,53 @@
 
   const chart = $derived(S.searchChart ? chartCache.get(S.searchChart) || null : null);
 
-  /* A single-section list (a Top 250, the critics' 264) is windowed. With
-   * every tile laid out, each D-pad move cost a ~60 ms task on the TV — the
-   * geometric scan, style, pre-paint and paint all walk every tile box
-   * (measured 2026-09-28: 250 tiles → 55–70 ms a move, 84 → none over 50 ms).
-   * So:
+  /* A chart mounts its rows bit by bit; a single list is windowed too. With every
+   * tile laid out, each D-pad move cost a ~60 ms task on the TV — the geometric
+   * scan, style, pre-paint and paint all walk every tile box (measured
+   * 2026-09-28: 250 tiles → 55–70 ms a move, 84 → none over 50 ms). So:
    *   · tiles mount a row at a time in idle time between presses (`shown`),
    *     not on the press: mounting a row on the key path cost ~50 ms a move
-   *     on the first pass down, and 42 at once a 150 ms hitch;
-   *   · the next rows' posters are fetched and decoded in idle time too
+   *     on the first pass down, and 42 at once a 150 ms hitch (a genre's 100
+   *     at once: 230–410 ms, a row at a time 70–145 — 2026-12-23);
+   *   · of a single list at most WIN rows are laid out: rows scrolled well
+   *     above the focus are `hidden` (display:none, still mounted — no refetch,
+   *     no remount) and the grid's padding-top stands in for them, so nothing on
+   *     screen moves. The window follows the focus a row per idle period
+   *     (`want`), not on the press: re-anchoring 4–5 rows on the key path was a
+   *     53–67 ms task every 4–5 rows; a one-row step is a ~10 ms longer frame,
+   *     off the key path. The press re-anchors only if idle time fell behind
+   *     (a held ▼);
+   *   · a single list's next posters are fetched and decoded in idle time too
    *     (`ahead`): starting 7 fetches on the press was ~10 ms of it, and a
-   *     row decoded ahead is only a cache hit when the glide brings it in;
-   *   · at most WIN rows are laid out: rows scrolled well above the focus are
-   *     `hidden` (display:none, still mounted — no refetch, no remount) and the
-   *     grid's padding-top stands in for them, so nothing on screen moves.
-   *     The window follows the focus a row per idle period (`want`), not on
-   *     the press: re-anchoring 4–5 rows on the key path was a 53–67 ms task
-   *     every 4–5 rows; a one-row step is a ~10 ms longer frame, off the key
-   *     path. The press re-anchors only if idle time fell behind (a held ▼).
-   * A genre's two 20-title sections never reach either limit. */
+   *     row decoded ahead is only a cache hit when the glide brings it in.
+   * A genre's two sections (50 + 50 titles, 16 rows) get neither. Tried on the
+   * TV 2026-12-23: each step of a window over them re-laid out the grid (5–10 ms)
+   * inside a glide frame, 9 or more tasks over 33 ms in every pass; preloading
+   * put 19–26 ms of fetching between presses and gained nothing (tasks over 33 ms
+   * a pass: median 6 with it, 2 without, 5 runs each, overlapping). */
   const COLS = 7;
-  const WIN = 12; // rows laid out
+  const FIRST = 4; // rows mounted when a chart opens
+  const WIN = 12; // rows laid out of a single list
   const LEAD = 5; // rows kept above the focus row
-  let shown = $state(4 * COLS);
+  let shown = $state(FIRST); // rows mounted
   let win = $state(0); // first laid-out row
-  let ahead = 4 * COLS; // preload posters up to this index
+  let ahead = FIRST; // a single list: preload posters up to this row
   let preloaded = 0; // … done up to here
   let pad = $state(0); // px standing in for the hidden rows
   let want = 0; // first row the focus asks for (idle steps win toward it)
   let pitch = 0; // row pitch px (tile height + row gap), measured once per chart
+
+  /* The open chart's sections, their rows numbered through (movies 0–7, shows 8–15). */
+  const secs = $derived.by(() => {
+    let first = 0;
+    return (chart?.sections || []).map((sec) => {
+      const s = { sec, first, rows: Math.ceil(sec.results.length / COLS) };
+      first += s.rows;
+      return s;
+    });
+  });
+  const rowCount = $derived(secs.reduce((n, s) => n + s.rows, 0));
+  const windowed = $derived(secs.length === 1);
 
   // From two laid-out rows. Reading offsetTop can force a layout, so only once.
   function rowPitch() {
@@ -177,16 +195,20 @@
 
   $effect(() => {
     const k = S.focusKey;
-    if (!chart || chart.sections.length !== 1 || !k?.startsWith('lk-')) return;
+    if (!chart || !k?.startsWith('lk-')) return;
     untrack(() => {
-      const list = chart.sections[0].results;
-      const i = list.findIndex((it) => 'lk-' + it.type + '-' + it.id === k);
-      if (i < 0) return;
-      const row = Math.floor(i / COLS);
-      ahead = (row + 4) * COLS;
+      let row = -1;
+      for (const s of secs) {
+        const i = s.sec.results.findIndex((it) => 'lk-' + it.type + '-' + it.id === k);
+        if (i < 0) continue;
+        row = s.first + Math.floor(i / COLS);
+        break;
+      }
+      if (row < 0) return;
+      ahead = row + 4;
       // Faster than idle time could keep up (a held ▼): mount on the press after all.
-      if ((row + 2) * COLS > shown && shown < list.length) shown = Math.min(list.length, (row + 3) * COLS);
-      want = Math.max(0, row - LEAD);
+      if (row + 2 > shown && shown < rowCount) shown = Math.min(rowCount, row + 3);
+      want = windowed ? Math.max(0, row - LEAD) : 0;
       // Idle time moves the window; re-anchor here only when the focus nears
       // either edge of it because idle couldn't keep up.
       if ((row < win + 2 || row > win + WIN - 4) && want !== win && rowPitch() > 0) {
@@ -197,7 +219,7 @@
     });
   });
 
-  /* Idle work for a long chart, a row per idle period: step the window a row
+  /* Idle work for a chart, a row per idle period: step the window a row
    * toward the focus, else mount the next row, else fetch + decode the posters
    * of the next row below the focus. */
   /* The loop stops once it has caught up (window at the focus, every row
@@ -207,15 +229,13 @@
    * raising Search again restarts it (kick). */
   let kick = () => {};
   $effect(() => {
-    if (!chart || chart.sections.length !== 1) return;
-    const list = chart.sections[0].results;
+    if (!chart) return;
+    const n = rowCount;
     preloaded = 0;
     pitch = 0;
     let id = 0;
-    const pending = () =>
-      (want !== untrack(() => win) && rowPitch() > 0) ||
-      untrack(() => shown) < list.length ||
-      preloaded < Math.min(ahead, list.length);
+    const due = () => windowed && preloaded < Math.min(ahead, n);
+    const pending = () => (want !== untrack(() => win) && rowPitch() > 0) || untrack(() => shown) < n || due();
     /** @param {IdleDeadline} deadline */
     const step = (deadline) => {
       id = 0;
@@ -225,16 +245,16 @@
         if (want !== w && rowPitch() > 0) {
           win = w + Math.sign(want - w);
           pad = win * pitch;
-        } else if (untrack(() => shown) < list.length) shown = Math.min(list.length, untrack(() => shown) + COLS);
-        else if (preloaded < Math.min(ahead, list.length)) {
-          for (const it of list.slice(preloaded, preloaded + COLS)) {
+        } else if (untrack(() => shown) < n) shown = untrack(() => shown) + 1;
+        else if (due()) {
+          for (const it of secs[0].sec.results.slice(preloaded * COLS, (preloaded + 1) * COLS)) {
             const src = posterThumb(it.poster);
             if (!src) continue;
             const im = new Image();
             im.src = src;
             im.decode().catch(() => {});
           }
-          preloaded += COLS;
+          preloaded++;
         }
       }
       if (pending()) id = requestIdleCallback(step);
@@ -281,8 +301,8 @@
     for (const s of c.sections) seedAdds(s.results);
     const page = document.querySelector('#search .page');
     jumpScroll(page, 0);
-    shown = 4 * COLS;
-    ahead = 4 * COLS;
+    shown = FIRST;
+    ahead = FIRST;
     preloaded = 0;
     win = 0;
     want = 0;
@@ -298,7 +318,7 @@
   });
   onDestroy(() => gen++);
 
-  const EAGER = 2 * 7;
+  const EAGER = 2 * COLS;
 </script>
 
 {#if chart}
@@ -307,13 +327,14 @@
       <div class="chk">{chart.group === 'genre' ? 'Top rated' : chart.source}</div>
       <div class="cht">{chart.title}</div>
     </div>
-    {#each chart.sections as sec, si (sec.type)}
+    <!-- a section appears with its first mounted row -->
+    {#each secs.filter((s) => s.first < shown) as s (s.sec.type)}
       {#if chart.sections.length > 1}
-        <div class="libhead" class:after={si > 0}>{sec.title}</div>
+        <div class="libhead" class:after={s.first > 0}>{s.sec.title}</div>
       {/if}
       <div class="grid" style:padding-top={pad ? pad + 'px' : null}>
-        {#each chart.sections.length === 1 ? sec.results.slice(0, shown) : sec.results as item, i (item.type + ':' + item.id)}
-          <LookupTile {item} rank={item.rank ?? 0} eager={i < EAGER} hidden={i < win * COLS || i >= (win + WIN) * COLS} {onopen} />
+        {#each s.sec.results.slice(0, (shown - s.first) * COLS) as item, i (item.type + ':' + item.id)}
+          <LookupTile {item} rank={item.rank ?? 0} eager={s.first === 0 && i < EAGER} hidden={windowed && (i < win * COLS || i >= (win + WIN) * COLS)} {onopen} />
         {/each}
       </div>
     {/each}
