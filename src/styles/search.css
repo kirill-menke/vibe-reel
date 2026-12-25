@@ -70,21 +70,22 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 #search .rail.strend { margin: 48px calc(-1 * var(--gut)) 0; }
 
 /* ---------- lists: cards (Browse.svelte) ----------
-   Published rankings wear the posters that lead them, on the right of a solid
-   card that carries the name (three across for the Top 250s, four for the other
-   lists). A genre is a picture of its own (public/genres), five across, the name
-   on its dark side. While a list loads, the cards dim and the pressed one shows
-   the gold bars.
+   A list is a picture of its own (public/charts), in one colour that tells it
+   from its neighbours, the subject at the right and the name at the left: two
+   across for the Top 250s, five for the genres, three for the critics' lists.
+   A list without a picture wears its leading posters on the right of a solid
+   card. While a list loads, the cards dim and the pressed one shows the gold
+   bars.
 
-   The stack is deliberately flat — straight posters, zero-blur shadows, no focus
-   shadow: rotated posters with blurred shadows cost this TV's GPU ~2.5 s of
-   raster per few D-pad moves (measured 2026-09-28; 18 fps → ~55 fps without
-   them). */
+   The poster stack is deliberately flat — straight posters, zero-blur shadows,
+   no focus shadow: rotated posters with blurred shadows cost this TV's GPU
+   ~2.5 s of raster per few D-pad moves (measured 2026-09-28; 18 fps → ~55 fps
+   without them). */
 .browse { transition: opacity .15s ease; }
 .browse.dim .catcard:not(.busy) { opacity: .45; }
 .bhead { margin: 48px 0 22px; font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -.015em; }
-.cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
-.cats.lead { grid-template-columns: repeat(3, 1fr); }
+.cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cats.lead { grid-template-columns: repeat(2, 1fr); }
 .cats.genres { grid-template-columns: repeat(5, 1fr); }
 /* Every card is its own compositor layer (will-change), and the focus ring is a
    second, pre-rastered layer inside it whose opacity flips — so a D-pad move is
@@ -97,14 +98,19 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
    ~430 → ~130). The flip side: the card's layer keeps its 1× raster while it
    is scaled up. The clip the pictures need lives on .ccart — overflow:hidden on
    the card would clip the ring, which sits outside it. */
-.catcard { position: relative; height: 176px; border-radius: 18px; will-change: transform; background: #1a1a1f; transition: opacity .15s ease; }
-.cats.lead .catcard { height: 236px; }
+.catcard { position: relative; height: 220px; border-radius: 18px; will-change: transform; background: #1a1a1f; transition: opacity .15s ease; }
+.cats.lead .catcard { height: 272px; }
 .cats.genres .catcard { height: 187px; }
 .catcard .ccart { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; }
 .catcard .ccart img { position: absolute; top: calc(16% + var(--i) * 7%); right: calc(5% + var(--i) * 12.5%); height: 100%; aspect-ratio: 2 / 3;
   object-fit: cover; border-radius: 8px; box-shadow: -6px 0 0 rgba(10,10,12,.55); z-index: calc(3 - var(--i)); }
-.cats.lead .catcard .ccart img { top: calc(14% + var(--i) * 6%); right: calc(4% + var(--i) * 11%); }
 .catcard .ccart img.whole { top: 0; right: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+/* …darker in the corner the name stands in (white on yellow or ice blue), with
+   a hairline where a dark picture would run into the page */
+.catcard.pic .ccart::after { content: ''; position: absolute; inset: 0; border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  background: radial-gradient(64% 130% at 0 100%, rgba(10,10,12,.64) 0, rgba(10,10,12,.5) 50%, rgba(10,10,12,0) 100%); }
+.cats.genres .catcard.pic .ccart::after {
+  background: radial-gradient(100% 110% at 0 100%, rgba(10,10,12,.68) 0, rgba(10,10,12,.56) 52%, rgba(10,10,12,.42) 70%, rgba(10,10,12,0) 100%); }
 /* a solid left edge the title sits on, fading over the posters */
 .catcard:not(.pic)::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: 18px;
   background: linear-gradient(90deg, #1a1a1f 42%, rgba(26,26,31,.7) 60%, rgba(26,26,31,0) 82%); }
@@ -125,5 +131,5 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .chart .chhead { margin: 0 0 40px; }
 .chart .cht { font-size: 60px; line-height: 68px; font-weight: 800; letter-spacing: -.03em; }
 .chart .chk { margin-top: 6px; font-size: 25px; line-height: 34px; color: var(--t2); }
-/* a genre's Movies / Shows switch */
+/* the Movies / Shows switch of a genre or a Top 250 */
 .chart .chkinds { display: flex; gap: 10px; margin-top: 24px; }

@@ -29,9 +29,9 @@ Everything else in the repository is original to this project, including the
 icons (`src/lib/icons.js`, `phone/src/lib/icons.js`,
 `docs/ios/vibereel-iphone/icons/`), the generated launcher/splash images,
 `public/refresh60.mp4` (one second of black 60p video made with ffmpeg) and the
-TV app's genre and background pictures (`public/genres/`, `public/bg-*.webp`,
-made for this project with an AI image generator; they show no real person,
-title or brand).
+apps' list and background pictures (`public/charts/`, `phone/src/charts/`,
+`public/bg-*.webp`, made for this project with an AI image generator; they show
+no real person, title or brand).
 The design mock-ups in `docs/ios/vibereel-iphone/` load Instrument Serif from
 Google Fonts at view time; nothing from there is checked in.
 

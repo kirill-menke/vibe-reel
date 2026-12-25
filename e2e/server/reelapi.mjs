@@ -346,11 +346,15 @@ export function createReelApi(srv) {
   /* The chart index in the seed's (reel-api's display) order: every category
    * with who publishes it (`source`) and its browse row (`group`); a
    * chronological list (`ranked: false`) serves rank null. world.ml.oldCharts
-   * = true answers like a reel-api from before the critics' lists: IMDb's
-   * top-* and genre-* charts only, neither field (the clients fill them in) —
-   * models.py now requires both, so a test that sets it allows those
-   * violations. */
-  const chartList = () => Object.values(ML().charts).filter((c) => !ML().oldCharts || /^(top|genre)-/.test(c.key));
+   * = true answers like a reel-api from before the critics' lists: IMDb's Top
+   * 250s, a chart per kind (top-movie, top-tv), and the genres only, neither
+   * field (the clients fill them in) — models.py now requires both, so a test
+   * that sets it allows those violations. */
+  const oldTops = () => ML().charts['imdb-top'].sections.map((s) => ({ key: 'top-' + s.type, title: 'Top 250 ' + s.title, sections: [s] }));
+  const chartList = () => {
+    const all = Object.values(ML().charts);
+    return ML().oldCharts ? [...oldTops(), ...all.filter((c) => c.group === 'genre')] : all;
+  };
   const chartHead = (c) => (ML().oldCharts ? { key: c.key, title: c.title } : { key: c.key, title: c.title, source: c.source, group: c.group });
 
   r.add('GET', '/api/charts', () => ({

@@ -4,20 +4,22 @@
   GET /api/charts/{key}  -> one category's titles, lookup-shaped, in chart order
 
 Every category says who publishes it (`source`, the card's kicker) and which
-row of the browse page it belongs to (`group`: "top", "canon", "more",
-"genre", in that order). Its titles come from one of four places:
+row of the browse page it belongs to (`group`: "top", "genre", "canon", in
+that order). A category that ranks movies and shows has one list per kind,
+which the clients show one at a time. Its titles come from one of four places:
 
   * an IMDb chart (`chartTitles`, exactly what imdb.com/chart/... shows): the
-    Top 250 Movies / Shows, and the Top 250 English / Indian and the 100
-    lowest-rated movies;
+    Top 250 movies and the Top 250 shows, one category;
   * an IMDb award search: every Best Picture winner (`advancedTitleSearch`
     with an `awardConstraint`, newest first). IMDb only knows categories for
     the Oscars ("No award categories supported for this event." for the
     Emmys, Cannes, the Golden Globes — measured Dec 2026), and a chronological
     list has no rank: `rank` is None, the clients draw no #badge;
-  * a Letterboxd list: Letterboxd's own Top 500 (its first 250), the Sight and
-    Sound 2022 critics' poll and AFI's 100 Years...100 Movies (2007) as their
-    publishers keep them on Letterboxd. The list pages give the films' slugs
+  * a Letterboxd list: Letterboxd's own Top 500 films (its first 250) and Top
+    250 Miniseries (it ranks no returning series: they aren't on Letterboxd,
+    Dec 2026), the Sight and Sound 2022 critics' poll and AFI's 100 Years...100
+    Movies (2007) as their publishers keep them there. The list pages give the
+    films' slugs
     in order; each slug's IMDb id comes from its film page once and is kept in
     the state dir (`letterboxd.json`, with the last good copy of each list,
     served when Letterboxd fails after a restart). The titles' data — rating,
@@ -45,6 +47,7 @@ import json
 import logging
 import re
 import time
+from itertools import zip_longest
 
 import httpx
 
@@ -67,7 +70,7 @@ IMDB_IDS_MAX = 250  # titles(ids:) answers "Too many ids. Maximum: 250" above it
 
 LETTERBOXD = "https://letterboxd.com"
 LB_STATE = "letterboxd.json"
-LB_CONCURRENCY = 4  # film pages in flight (a cold cache fetches ~450 of them once)
+LB_CONCURRENCY = 4  # film pages in flight (a cold cache fetches ~700 of them once)
 
 _TITLE_TYPES = {"tv": ["tvSeries", "tvMiniSeries"], "movie": ["movie"]}
 _MIN_VOTES = {"movie": 25_000, "tv": 50_000}
@@ -143,34 +146,25 @@ _LB_SLUG = re.compile(r'data-item-slug="([^"]+)"')
 _LB_IMDB = re.compile(r"imdb\.com/title/(tt\d+)")
 
 
-def _chart(key, title, source, group, chart):
-    return {"key": key, "title": title, "source": source, "group": group, "kinds": ["movie"], "chart": chart}
-
-
-def _letterboxd(key, title, source, group, path, limit=None):
-    return {"key": key, "title": title, "source": source, "group": group, "kinds": ["movie"],
-            "letterboxd": path, "limit": limit}
-
-
+# In display order. `chart` and `letterboxd` name a kind's own list;
+# `kind_titles` overrides _KIND_TITLE where a list holds less than its kind.
 _CATEGORIES = [
-    {"key": "top-movie", "title": "Top 250 Movies", "source": "IMDb", "group": "top", "kinds": ["movie"],
-     "chart": "TOP_RATED_MOVIES"},
-    {"key": "top-tv", "title": "Top 250 Shows", "source": "IMDb", "group": "top", "kinds": ["tv"],
-     "chart": "TOP_RATED_TV_SHOWS"},
-    _letterboxd("letterboxd-top", "Top 250 Films", "Letterboxd", "top",
-                "official/list/letterboxds-top-500-films", limit=250),
-    _letterboxd("sight-and-sound", "Greatest Films of All Time", "Sight and Sound", "canon",
-                "sightsoundmag/list/sight-and-sounds-greatest-films-of-all-time"),
-    _letterboxd("afi-100", "100 Greatest American Films", "AFI", "canon",
-                "afi/list/afis-100-years100-movies-10th-anniversary"),
-    {"key": "oscars-best-picture", "title": "Best Picture Winners", "source": "Oscars", "group": "canon",
-     "kinds": ["movie"], "award": {"event": "ev0000003", "category": "bestPicture"}},
-    _chart("imdb-english", "Top 250 English Movies", "IMDb", "more", "TOP_RATED_ENGLISH_MOVIES"),
-    _chart("imdb-indian", "Top 250 Indian Movies", "IMDb", "more", "TOP_RATED_INDIAN_MOVIES"),
-    _chart("imdb-lowest", "Lowest Rated Movies", "IMDb", "more", "LOWEST_RATED_MOVIES"),
+    {"key": "imdb-top", "title": "Top 250", "source": "IMDb", "group": "top", "kinds": ["movie", "tv"],
+     "chart": {"movie": "TOP_RATED_MOVIES", "tv": "TOP_RATED_TV_SHOWS"}},
+    {"key": "letterboxd-top", "title": "Top 250", "source": "Letterboxd", "group": "top", "kinds": ["movie", "tv"],
+     "letterboxd": {"movie": "official/list/letterboxds-top-500-films", "tv": "official/list/top-250-miniseries"},
+     "limit": 250, "kind_titles": {"tv": "Miniseries"}},
 ] + [
     {"key": "genre-" + g, "title": g, "source": "IMDb", "group": "genre", "genre": g, "kinds": ["movie", "tv"]}
     for g in GENRES
+] + [
+    {"key": "sight-and-sound", "title": "Greatest Films of All Time", "source": "Sight and Sound", "group": "canon",
+     "kinds": ["movie"],
+     "letterboxd": {"movie": "sightsoundmag/list/sight-and-sounds-greatest-films-of-all-time"}},
+    {"key": "afi-100", "title": "100 Greatest American Films", "source": "AFI", "group": "canon", "kinds": ["movie"],
+     "letterboxd": {"movie": "afi/list/afis-100-years100-movies-10th-anniversary"}},
+    {"key": "oscars-best-picture", "title": "Best Picture Winners", "source": "Oscars", "group": "canon",
+     "kinds": ["movie"], "award": {"event": "ev0000003", "category": "bestPicture"}},
 ]
 
 
@@ -272,7 +266,7 @@ class Charts:
 
     async def _fetch(self, cat: dict, kind: str) -> list[dict]:
         if "chart" in cat:
-            data = await self._gql(_CHART_QUERY, {"chart": cat["chart"]})
+            data = await self._gql(_CHART_QUERY, {"chart": cat["chart"][kind]})
             return [_hit(e["node"], e["currentRank"]) for e in data["chartTitles"]["edges"]]
         if "award" in cat:
             data = await self._gql(_AWARD_QUERY, {
@@ -280,7 +274,7 @@ class Charts:
             })
             return [_hit(e["node"]["title"], None) for e in data["advancedTitleSearch"]["edges"]]
         if "letterboxd" in cat:
-            return await self._letterboxd_hits(cat)
+            return await self._letterboxd_hits(cat["letterboxd"][kind], cat.get("limit"))
         data = await self._gql(_GENRE_QUERY, {
             "types": _TITLE_TYPES[kind],
             "genre": cat["genre"],
@@ -377,11 +371,10 @@ class Charts:
             self._lb_save()
         return films
 
-    async def _letterboxd_hits(self, cat: dict) -> list[dict]:
-        path = cat["letterboxd"]
+    async def _letterboxd_hits(self, path: str, limit: int | None) -> list[dict]:
         lists = self._lb_state()["lists"]
         try:
-            slugs = await self._lb_list(path, cat.get("limit"))
+            slugs = await self._lb_list(path, limit)
         except ChartsError as e:
             if not lists.get(path):
                 raise
@@ -464,12 +457,12 @@ class Charts:
                 why = "still loading" if isinstance(err, asyncio.TimeoutError) else err
                 log.warning("charts: %s unavailable: %s", cat["key"], why)
                 return None
-            # Interleave the kinds so a genre's preview shows a movie and a show.
+            # Interleave the kinds so a preview shows a movie and a show.
             posters = [
                 _thumb(h["image"])
-                for row in zip(*(l[:PREVIEW] for l in ok))
+                for row in zip_longest(*(l[:PREVIEW] for l in ok))
                 for h in row
-                if h.get("image")
+                if h and h.get("image")
             ][:PREVIEW]
             return {
                 "key": cat["key"],
@@ -512,17 +505,27 @@ class Charts:
                 await asyncio.sleep(pause)
 
     async def get(self, key: str) -> dict:
+        """One category, a section per kind. A kind whose list is unavailable is
+        left out while another one answers; an arr failing fails the whole."""
         cat = _BY_KEY.get(key)
         if not cat or not self._kinds(cat):
             raise NoSuchChart(key)
+        titles = {**_KIND_TITLE, **cat.get("kind_titles", {})}
 
         async def section(kind):
             hits, library = await asyncio.gather(self._list(cat, kind), self._library_ids(kind))
             results = await self._resolve(kind, hits)
             for r in results:
                 r["added"] = r["id"] in library
-            return {"type": kind, "title": _KIND_TITLE[kind], "results": results}
+            return {"type": kind, "title": titles[kind], "results": results}
 
-        sections = await asyncio.gather(*(section(k) for k in self._kinds(cat)))
+        kinds = self._kinds(cat)
+        answers = await asyncio.gather(*(section(k) for k in kinds), return_exceptions=True)
+        sections = [a for a in answers if not isinstance(a, BaseException)]
+        for kind, a in zip(kinds, answers):
+            if isinstance(a, BaseException):
+                if not sections or not isinstance(a, ChartsError):
+                    raise a
+                log.warning("charts: %s/%s unavailable, left out: %s", key, kind, a)
         return {"key": key, "title": cat["title"], "source": cat["source"], "group": cat["group"],
-                "sections": list(sections)}
+                "sections": sections}

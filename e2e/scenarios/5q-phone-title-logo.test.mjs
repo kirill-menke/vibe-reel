@@ -85,8 +85,10 @@ test('phone title logo: Home’s hero wears the logo of the title it resumes, an
   assert.deepEqual([...new Set(srv.requests({ origin: 'jf', path: LOGO }).map((r) => r.path))], [`/Items/${show.Id}/Images/Logo`]);
 });
 
-test('phone search: a genre’s card shows its picture, the other lists fan out their posters; a genre opens on a tap', { app: 'phone', timeout: 60000 }, async (t) => {
-  const { page } = t;
+test('phone search: every list’s card shows its picture, one the app has none of fans out its posters; a genre opens on a tap', { app: 'phone', timeout: 60000 }, async (t) => {
+  const { page, srv } = t;
+  const { charts } = srv.world.ml;
+  charts['new-poll'] = { ...charts['oscars-best-picture'], key: 'new-poll', title: 'A New Poll', source: 'Critics' };
   await bootPhone(t);
   await openTab(page, 'Search');
   await topHas(page, '.catcard');
@@ -96,10 +98,10 @@ test('phone search: a genre’s card shows its picture, the other lists fan out 
     for (const c of all) if (c.img) { c.img.loading = 'eager'; await c.img.decode(); }
     return all.map((c) => ({ title: c.title, picture: c.img?.naturalWidth || 0, fan: c.fan }));
   }, { what: 'the cards', timeout: 10000 });
-  const drama = cards.find((c) => c.title === 'Drama');
-  assert(drama.picture >= 400 && drama.fan === 0, 'Drama: ' + JSON.stringify(drama));
-  const top = cards.find((c) => /Top 250|Top \d+/.test(c.title));
-  assert(top.picture === 0 && top.fan > 0, top.title + ': ' + JSON.stringify(top));
+  const poll = cards.find((c) => c.title === 'A New Poll');
+  assert(poll.picture === 0 && poll.fan > 0, 'a list without a picture: ' + JSON.stringify(poll));
+  const rest = cards.filter((c) => c !== poll);
+  assert(rest.length === Object.keys(charts).length - 1 && rest.every((c) => c.picture >= 400 && c.fan === 0), 'every other card: ' + JSON.stringify(rest));
   await tapIn(page, '.catcard', /^Drama/);
   await topHas(page, '.chart__grid .tile');
   assert.equal((await page.eval(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('h1')?.textContent)), 'Drama');

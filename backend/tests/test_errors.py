@@ -159,7 +159,7 @@ CASES = [
          None, lambda c: get_delete(c, "/api/library/movie/603")),
     # --- IMDb charts / trending, Radarr metadata service collections
     Case("charts-down", 503, UNAVAILABLE, "charts temporarily unavailable, retry later", "300",
-         lambda c: imdb_down(c, "/api/charts/top-movie")),
+         lambda c: imdb_down(c, "/api/charts/imdb-top")),
     Case("no-such-chart", 404, "no_such_chart", "no chart nope", None, lambda c: get(c, "/api/charts/nope")),
     Case("trending-down", 503, UNAVAILABLE, "trending list temporarily unavailable, retry later", "300",
          lambda c: imdb_down(c, "/api/trending?type=movie")),

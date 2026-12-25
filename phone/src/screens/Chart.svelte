@@ -156,9 +156,9 @@
     }
   }
 
-  /* chart key → { total, inLib }, filled when a chart page has loaded; the
-   * Search tab's category cards show it */
-  /** @type {Record<string, { total: number, inLib: number }>} */
+  /* chart key → { inLib }, filled when a chart page has loaded; the Search
+   * tab's category cards show it */
+  /** @type {Record<string, { inLib: number }>} */
   export const chartStats = $state({});
   /** @type {Map<string, Reel.Chart>} */
   const chartCache = new Map(); // key -> chart (published rankings don't move within a session)
@@ -173,15 +173,14 @@
   }
 
   /* What a list is called on its Search card and its page: a Top 250 by who
-   * ranks it ("IMDb Top 250", "Letterboxd Top 250" — the card's line under it
-   * says Movies or Shows), every other list by its own title. `count`: the
-   * titles the server matched — the card has it, the page says 250. */
-  /** @param {{ group: Reel.ChartGroup, source: string, title: string, count?: number }} c @returns {string} */
+   * ranks it ("IMDb Top 250", "Letterboxd Top 250"), every other list by its
+   * own title. */
+  /** @param {{ group: Reel.ChartGroup, source: string, title: string }} c @returns {string} */
   export function chartTitle(c) {
-    return c.group === 'top' ? c.source + ' Top ' + (c.count || 250) : c.title;
+    return c.group === 'top' ? c.source + ' ' + c.title : c.title;
   }
 
-  /* the kinds a list holds, as a card or page head says them */
+  /* the kinds a list holds, as its card says them */
   /** @param {Iterable<Reel.MediaType>} types @returns {string} */
   export function kindsWord(types) {
     const t = new Set(types);
@@ -219,10 +218,11 @@
   let error = $state(null);
   /** @type {{ tv: VR.LibIndex | null, movie: VR.LibIndex | null }} */
   let maps = $state.raw({ tv: null, movie: null });
+  let kind = $state(''); // the list the switch picked; '' = the first
   let filter = $state('all'); // all | out | in
   let solid = $state(false);
   let el = $state(/** @type {HTMLElement | null} */ (null)); // the .screen scroller
-  let segEl = $state(/** @type {HTMLDivElement | null} */ (null));
+  let barEl = $state(/** @type {HTMLDivElement | null} */ (null)); // the switch and the filter
   let dead = false;
 
   async function load() {
@@ -257,82 +257,76 @@
     if (active) untrack(loadIndex);
   });
 
-  onDestroy(() => {
-    dead = true;
-    cancelAnimationFrame(raf);
-  });
+  onDestroy(() => (dead = true));
 
   const jfOf = (/** @type {Reel.LookupResult} */ item) => maps[item.type]?.byId.get(String(item.id)) || null;
   const inLib = (/** @type {Reel.LookupResult} */ item) => !!jfOf(item) || inLibrary(item);
 
-  /* Mounting all 250 tiles in the push was an ~90 ms task (measured): the
-   * first 24 go in with the page, the rest 48 per frame after the push. */
-  let limit = $state(24);
-  let raf = 0;
+  /* The chart's lists — a genre's movies and its shows, IMDb's two Top 250s —
+   * one on screen at a time: stacked, the shows started a hundred movies down. */
+  const lists = $derived((chart?.sections || []).filter((s) => s.results.length));
+  const list = $derived(lists.find((s) => s.type === kind) || lists[0] || null);
+
+  /* Mounting all 250 tiles in the push was an ~90 ms task (measured): a
+   * list's first tiles go in at once, the rest 48 per frame after that. */
+  const FIRST = 24;
+  let limit = $state(FIRST);
   $effect(() => {
-    if (!chart || raf) return;
+    if (!list) return;
+    const n = list.results.length;
     if (__PHONE__ && __WEB__) {
       // the web: more only as the viewport nears the end (gridkeys-slices.js)
-      untrack(() => el && limit < totalCount && sliceAhead(el, '.chart__grid', (k) => {
+      untrack(() => el && limit < n && sliceAhead(el, '.chart__grid', (k) => {
         if (dead) return false;
         limit += k;
-        return limit < totalCount;
+        return limit < n;
       }));
       return;
     }
+    let raf = 0;
     const step = () => {
-      raf = 0;
-      if (dead) return;
       limit += 48;
-      if (limit < totalCount) raf = requestAnimationFrame(step);
+      if (limit < n) raf = requestAnimationFrame(step);
     };
-    untrack(() => limit < totalCount && (raf = requestAnimationFrame(step)));
+    untrack(() => limit < n && (raf = requestAnimationFrame(step)));
+    return () => cancelAnimationFrame(raf);
   });
 
-  const sections = $derived.by(() => {
-    let off = 0;
-    return (chart?.sections || []).map((s) => {
-      const all = filter === 'all' ? s.results : s.results.filter((r) => (filter === 'in') === inLib(r));
-      const shown = all.slice(0, Math.max(0, limit - off));
-      off += all.length;
-      return { ...s, all, shown };
-    });
-  });
-  const totalCount = $derived((chart?.sections || []).reduce((n, s) => n + s.results.length, 0));
-  const inCount = $derived((chart?.sections || []).reduce((n, s) => n + s.results.filter(inLib).length, 0));
-  const kinds = $derived.by(() => {
-    const t = (chart?.sections || []).map((s) => s.type);
-    // until the chart is in: IMDb's Top 250 Shows is the one list of shows alone
-    return kindsWord(t.length ? t : [key === 'top-tv' ? 'tv' : 'movie']);
-  });
+  const all = $derived(!list ? [] : filter === 'all' ? list.results : list.results.filter((r) => (filter === 'in') === inLib(r)));
   const indexed = $derived(!!(maps.tv && maps.movie));
   const subHead = $derived(
-    kinds + (chart && indexed ? ' · ' + inCount + ' in your library' : chart ? ' · ' + totalCount + ' titles' : '')
+    (list?.title || 'Movies') + (!list ? '' : indexed ? ' · ' + list.results.filter(inLib).length + ' in your library' : ' · ' + list.results.length + ' titles')
   );
 
   $effect(() => {
-    if (chart && indexed) chartStats[key] = { total: totalCount, inLib: inCount };
+    if (chart && indexed) chartStats[key] = { inLib: lists.reduce((n, s) => n + s.results.filter(inLib).length, 0) };
   });
 
-  /* One of three views of one list → a segmented control, not chips (LIB-04).
-   * From deep in the list the page would clamp to wherever the shorter grid
-   * ends; instead the control comes to rest under the nav bar, and the new
-   * grid fades in rather than swapping in one frame. */
+  /* One of three views of one list → a segmented control, not chips (LIB-04). */
   const FILTERS = [
     { value: 'all', label: 'All' },
     { value: 'out', label: 'Not in library' },
     { value: 'in', label: 'In library' }
   ];
   /** @param {string} v */
-  async function setFilter(v) {
-    filter = v;
+  function setKind(v) {
+    if (v === list?.type) return;
+    kind = v;
+    limit = FIRST;
+    settle();
+  }
+  /* Another list, or another view of it: from deep in the old one the page
+   * would clamp to wherever the shorter grid ends; instead the controls come
+   * to rest under the nav bar, and the new grid fades in rather than swapping
+   * in one frame. */
+  async function settle() {
     await tick();
-    if (dead || !el || !segEl) return;
+    if (dead || !el || !barEl) return;
     const bar = /** @type {HTMLElement | null} */ (el.querySelector(':scope > .spacer-navbar'))?.offsetHeight || 0;
-    const top = segEl.offsetTop - bar;
+    const top = barEl.offsetTop - bar;
     if (el.scrollTop > top) el.scrollTop = top;
     const d = rm(DUR.fast);
-    if (d) for (const n of el.querySelectorAll('.chart__grid, .chart__section, :scope > .state')) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, easing: 'linear' });
+    if (d) for (const n of el.querySelectorAll('.chart__grid, :scope > .state')) n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: d, easing: 'linear' });
   }
 
   const subLine = (/** @type {Reel.ChartResult} */ it) => [it.year, it.rating ? '★ ' + it.rating.toFixed(1) : ''].filter(Boolean).join(' · ');
@@ -351,28 +345,32 @@
   {#if error && !chart}
     <LoadError title="Couldn’t load this chart" {error} {retry} />
   {:else if !chart}
-    <div class="chart__seg" aria-hidden="true"><Skeleton kind="pill" w="100%" h="var(--seg-h)" /></div>
+    <div class="chart__bar" aria-hidden="true">
+      {#if params.kinds > 1}<div class="pills">{#each { length: params.kinds } as _, i (i)}<Skeleton kind="pill" w="84px" h="var(--btn-h-sm)" />{/each}</div>{/if}
+      <div class="chart__seg"><Skeleton kind="pill" w="100%" h="var(--seg-h)" /></div>
+    </div>
     <div class="grid">
       {#each Array(9) as _, i (i)}<Tile skeleton />{/each}
     </div>
   {:else}
-    <div class="chart__seg" bind:this={segEl} use:fadeInRest={skelSeen}>
-      <Segmented options={FILTERS} value={filter} label="Filter" onchange={setFilter} />
-    </div>
-    {#each sections as sec (sec.type)}
-      {#if chart.sections.length > 1 && sec.all.length}
-        <h2 class="chart__section">{sec.title}</h2>
-      {/if}
-      {#if sec.shown.length}
-        <div class="grid chart__grid">
-          {#each sec.shown as item, i (item.type + ':' + item.id)}
-            {@const jf = jfOf(item)}
-            <Tile {...resultTile(item, jf, subLine(item), item.rank != null)} rank={item.rank} eager={i < EAGER} onclick={() => openResult(item, jf)} />
+    <div class="chart__bar" bind:this={barEl} use:fadeInRest={skelSeen}>
+      {#if lists.length > 1}
+        <div class="pills" role="tablist" aria-label="Kind">
+          {#each lists as l (l.type)}
+            <button type="button" class="pill {l === list ? 'pill--active' : ''}" role="tab" aria-selected={l === list} onclick={() => setKind(l.type)}>{l.title}</button>
           {/each}
         </div>
       {/if}
-    {/each}
-    {#if !sections.some((s) => s.all.length)}
+      <div class="chart__seg"><Segmented options={FILTERS} value={filter} label="Filter" onchange={(/** @type {string} */ v) => ((filter = v), settle())} /></div>
+    </div>
+    {#if all.length}
+      <div class="grid chart__grid">
+        {#each all.slice(0, limit) as item, i (item.type + ':' + item.id)}
+          {@const jf = jfOf(item)}
+          <Tile {...resultTile(item, jf, subLine(item), item.rank != null)} rank={item.rank} eager={i < EAGER} onclick={() => openResult(item, jf)} />
+        {/each}
+      </div>
+    {:else}
       <StateMessage
         icon="search"
         title={filter === 'in' ? 'None of these in your library yet' : 'You have every title here'}

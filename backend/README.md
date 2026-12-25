@@ -562,20 +562,22 @@ browse row:
 
 | group | key | title · source |
 |---|---|---|
-| `top` | `top-movie`, `top-tv` | IMDb's Top 250 Movies / Shows charts |
-| `top` | `letterboxd-top` | Top 250 Films · Letterboxd (the first 250 of its Top 500) |
+| `top` | `imdb-top` | Top 250 · IMDb: its Top 250 movies and its Top 250 shows |
+| `top` | `letterboxd-top` | Top 250 · Letterboxd: the first 250 of its Top 500 films, and its Top 250 Miniseries (Letterboxd has no returning series, so it ranks none) |
+| `genre` | `genre-<Genre>` | the 100 best-rated movies and 100 best-rated shows of a genre (IMDb, rated 6.0 or more, vote floor 25k / 50k). Every genre has 100 such movies but Documentary (87); ten have fewer shows — Animation 89, Romance 80, Horror 71, Family 36, History 28, Documentary 17, Sport 16, War 16, Western 9, Music 8 (Dec 2026) |
 | `canon` | `sight-and-sound` | Greatest Films of All Time · Sight and Sound (2022 critics' poll, 264) |
 | `canon` | `afi-100` | 100 Greatest American Films · AFI (100 Years…100 Movies, 2007) |
 | `canon` | `oscars-best-picture` | Best Picture Winners · Oscars (newest first, `rank` null) |
-| `more` | `imdb-english`, `imdb-indian`, `imdb-lowest` | IMDb's Top 250 English / Indian and 100 lowest-rated movies |
-| `genre` | `genre-<Genre>` | the 100 best-rated movies and 100 best-rated shows of a genre (IMDb, rated 6.0 or more, vote floor 25k / 50k). Every genre has 100 such movies but Documentary (87); ten have fewer shows — Animation 89, Romance 80, Horror 71, Family 36, History 28, Documentary 17, Sport 16, War 16, Western 9, Music 8 (Dec 2026) |
 
 `posters` are IMDb thumbnails for the category card. A category whose list failed, or is
 still loading after 8 s (a cold Letterboxd list), is left out of that answer.
 
 `GET /api/charts/{key}` → `{ key, title, source, group, sections: [{ type, title, results[] }] }`,
 results being `/api/lookup` results plus `imdb_id`, `rating`, `rating_votes`,
-`rank` (1-based position in the list; `null` in a chronological list), in list order. The
+`rank` (1-based position in the list; `null` in a chronological list), in list order. A
+category with movies and shows has a section for each, ranked on its own (its `title` is
+the switch's label: "Movies", "Shows", "Miniseries"); one whose list is unavailable is left
+out while the other answers. The
 Letterboxd lists come from their list pages (`letterboxd.com/<owner>/list/<name>/`); each
 film's IMDb id from its film page, once — kept in the state dir (`letterboxd.json`, with
 the last good copy of each list, served when Letterboxd refuses after a restart); rating

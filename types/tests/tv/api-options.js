@@ -20,7 +20,7 @@ export const metadataNotAny = true;
 /** @type {Promise<Reel.ActivityResponse>} */ export const act = mlActivity();
 /** @type {Promise<Reel.LookupResponse>} */ export const look = mlLookup({ q: 'alien', type: 'movie' }, new AbortController().signal);
 /** @type {Promise<Reel.ProbeResponse>} */ export const probe = mlProbe('abcdef');
-/** @type {Promise<Reel.Chart>} */ export const chart = mlChart('top-movie');
+/** @type {Promise<Reel.Chart>} */ export const chart = mlChart('imdb-top');
 // @ts-expect-error a lookup's type is 'tv' | 'movie' — Sonarr/Radarr, not Jellyfin's 'Series'.
 export const badType = mlLookup({ q: 'x', type: 'Series' });
 

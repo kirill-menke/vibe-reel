@@ -193,7 +193,7 @@ test('phone search: when the shows lookup fails, the movies still show under a n
   assert(/No results for “paper lanterns”/.test(await text()), 'nothing to add without Sonarr is "No results"');
 });
 
-test('phone search: chart cards open the Chart screen with ranks; a downloading title opens PendingDetail with live % that follows the feed', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
+test('phone search: chart cards open the Chart screen with ranks, its movies or its shows under a switch; a downloading title opens PendingDetail with live % that follows the feed', { app: 'phone', fast: false, timeout: 60000 }, async (t) => {
   const { page, srv } = t;
   const act = srv.world.ml.activity.find((a) => a.type === 'movie' && a.status === 'downloading');
   const MB = 1024 * 1024; // the label's MB/s are binary (as in 43-tv-pending)
@@ -204,18 +204,16 @@ test('phone search: chart cards open the Chart screen with ranks; a downloading 
     const c = [...document.querySelectorAll('.catcard')].filter((e) => e.checkVisibility()).map((e) => e.querySelector('.catcard__title')?.textContent.trim());
     return c.length >= 3 && c;
   }, { what: 'chart cards', timeout: 10000 });
-  assert(cards.some((c) => /^IMDb Top \d+$/.test(c)), 'a Top card: ' + JSON.stringify(cards));
-  // one group per reel-api row; a Top 250 card is named by who ranks it, the others say their source under the title
+  // one card per ranker, named by it; then the genres, then the critics', whose cards say their source
+  assert.deepEqual(cards.slice(0, 2), ['IMDb Top 250', 'Letterboxd Top 250'], 'the Top 250 cards: ' + JSON.stringify(cards));
   const labels = await page.eval(() => [...document.querySelectorAll('.screen.srch .group__label')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()));
-  assert.deepEqual(labels, ['Charts', 'Critics & awards', 'More from IMDb', 'Best rated by genre'], 'the rows');
-  const lb = 'Letterboxd Top ' + srv.world.ml.charts['letterboxd-top'].sections[0].entries.length;   // the count, like "IMDb Top N"
-  assert(cards.includes(lb), `a card titled "${lb}": ` + JSON.stringify(cards));
+  assert.deepEqual(labels, ['Charts', 'Best rated by genre', 'Critics & awards'], 'the rows');
   const subOf = (title) => page.eval((t) => [...document.querySelectorAll('.catcard')].find((e) => e.querySelector('.catcard__title')?.textContent.trim() === t)?.querySelector('.catcard__sub')?.textContent.trim(), title);
-  assert.match(await subOf(lb), /^Movies\b/, 'the Letterboxd card says its kinds');
+  assert.match(await subOf('Letterboxd Top 250'), /^Movies & shows\b/, 'the Letterboxd card says its kinds');
   assert.match(await subOf('Best Picture Winners'), /^Oscars\b/, 'a critics\' & awards\' card says its source');
-  const r = await (await fetch(srv.urls.ml + '/api/charts/top-movie', { headers: srv.mlAuth() })).json();
+  const r = await (await fetch(srv.urls.ml + '/api/charts/imdb-top', { headers: srv.mlAuth() })).json();
   const want = r.sections[0].results.map((i) => [i.rank, i.title]);
-  await tapIn(page, '.catcard', /^IMDb Top \d+\s*Movies/);
+  await tapIn(page, '.catcard', /^IMDb Top 250/);
   await topHas(page, '.chart__grid .tile');
   const got = await page.waitFor((n) => {
     const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
@@ -223,10 +221,37 @@ test('phone search: chart cards open the Chart screen with ranks; a downloading 
     return tiles.length >= n && tiles.map((e) => [Number(e.querySelector('.badge--rank')?.textContent.trim()), e.getAttribute('aria-label')]);
   }, { what: 'chart tiles', timeout: 10000 }, Math.min(12, want.length));
   const head = await page.eval(() => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.pagehead__title')?.textContent.trim());
-  assert(/^IMDb Top \d+$/.test(head), 'chart page title: ' + head);
+  assert.equal(head, 'IMDb Top 250', 'chart page title');
   const n = got.length;
   assert.deepEqual(got.map((x) => x[0]), want.slice(0, n).map((x) => x[0]), 'rank badges in server order');
   assert.deepEqual(got.map((x) => x[1].split(',')[0]), want.slice(0, n).map((x) => x[1]), 'titles in server order');
+
+  // the switch: one list at a time, ranked on its own, the filter kept and counted for the list shown
+  const list = () => page.eval(() => {
+    const top = [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1);
+    return {
+      tabs: [...top.querySelectorAll('[role="tablist"] [role="tab"]')].map((e) => (e.getAttribute('aria-selected') === 'true' ? '✓ ' : '') + e.textContent.trim()),
+      sub: top.querySelector('.pagehead__sub')?.textContent.trim(),
+      tiles: [...top.querySelectorAll('.chart__grid .tile[role="button"]')].map((e) => Number(e.querySelector('.badge--rank')?.textContent.trim()) + ' ' + e.getAttribute('aria-label').split(',')[0])
+    };
+  });
+  const shows = r.sections[1].results;
+  const here = (l) => l.filter((x) => x.added);
+  assert(shows.length > 3 && here(shows).length > 0 && here(shows).length < shows.length, 'the seed: some of its shows are in the library');
+  assert.deepEqual((await list()).tabs, ['✓ Movies', 'Shows']);
+  await tapIn(page, '[role="tab"]', /^Shows$/);
+  await page.waitFor((t) => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.chart__grid .tile[role="button"]')?.getAttribute('aria-label').startsWith(t), { what: 'the shows', timeout: 5000 }, shows[0].title);
+  let l = await list();
+  assert.deepEqual([l.tabs, l.sub], [['Movies', '✓ Shows'], `Shows · ${here(shows).length} in your library`]);
+  assert.deepEqual(l.tiles, shows.map((x) => x.rank + ' ' + x.title), 'its shows alone, by their own ranks');
+  await tapIn(page, '[role="radio"]', /^In library$/);
+  await page.waitFor((n) => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelectorAll('.chart__grid .tile[role="button"]').length === n, { what: 'the shows in the library', timeout: 5000 }, here(shows).length);
+  assert.deepEqual((await list()).tiles, here(shows).map((x) => x.rank + ' ' + x.title));
+  await tapIn(page, '[role="tab"]', /^Movies$/);
+  await page.waitFor((t) => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelector('.chart__grid .tile[role="button"]')?.getAttribute('aria-label').startsWith(t), { what: 'the movies in the library', timeout: 5000 }, here(r.sections[0].results)[0].title);
+  l = await list();
+  assert.deepEqual(l.tiles, here(r.sections[0].results).map((x) => x.rank + ' ' + x.title), 'the filter holds across the switch');
+  assert.equal(l.sub, `Movies · ${here(r.sections[0].results).length} in your library`);
 
   // the tab bar hides on a pushed page: Back (the nav bar's button) returns to Search
   await tapIn(page, '.iconbtn', /^Back/);

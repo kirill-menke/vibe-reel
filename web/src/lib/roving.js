@@ -1,7 +1,7 @@
 /* Composite widgets under the keyboard (WAI-ARIA APG), from outside the
  * shared phone markup — the phone's components already carry the roles
- * (Segmented: radiogroup/radio; SeasonPills and Person's filter chips:
- * tablist/tab) but not the keys:
+ * (Segmented: radiogroup/radio; SeasonPills, a chart's Movies / Shows and
+ * Person's filter chips: tablist/tab) but not the keys:
  * every option was its own Tab stop and the arrows did nothing.
  *
  *   one Tab stop   per group: the selected option (the first one when none
@@ -17,8 +17,8 @@
  *                  radios switch account and reload the app, so there the
  *                  arrows only move focus (Enter / Space picks).
  *   tab panels     a tab list gets aria-controls → its panel (the season's
- *                  episode list, the person's grid), the panel role=tabpanel
- *                  labelled by the selected tab.
+ *                  episode list, the person's or the chart's grid), the panel
+ *                  role=tabpanel labelled by the selected tab.
  *   menu buttons   the Library's sort chip opens a menu (aria-haspopup=menu;
  *                  ctxmenu.js places it under the chip, runs its keys and
  *                  sets aria-expanded), its genre chip the Genres dialog
@@ -70,10 +70,11 @@ let ids = 0;
 const idOf = (el, prefix) => el.id || (el.id = prefix + ++ids);
 
 /* the element a tab list switches: the season's episode list (SeasonPills'
- * bar is followed by it), the person's grid (follows the chips) */
+ * bar is followed by it), a chart's grid (follows its bar), the person's grid
+ * (follows the chips) */
 /** @param {Element} g @returns {Element | null} */
 function panelOf(g) {
-  const from = g.closest('.detail__pills') || g;
+  const from = g.closest('.detail__pills, .chart__bar') || g;
   for (let n = from.nextElementSibling; n; n = n.nextElementSibling) {
     if (n.matches('.episodes, .grid')) return n;
     if (n.matches(GROUP)) break;

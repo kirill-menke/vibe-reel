@@ -96,10 +96,9 @@ const ROUTES = [
   ['/search?q= (nothing found)', {}, () => '/search?q=zzqxv', 'search', () => false, async (t) => {
     await textHas(t.page, 'No results for “zzqxv”');
   }],
-  ['/search/chart/<key>', {}, () => '/search/chart/top-movie', 'chart', () => /Top/, async (t, w) => {
-    assert(t.srv.requests({ origin: 'ml', path: '/api/charts/top-movie' }).length >= 1, 'the chart fetched');
-    const first = w.ml.charts['top-movie'].items?.[0]?.title || movie(w, 0).Name;
-    await textHas(t.page, first, 'the chart\'s #1');
+  ['/search/chart/<key>', {}, () => '/search/chart/imdb-top', 'chart', () => 'IMDb Top 250', async (t, w) => {
+    assert(t.srv.requests({ origin: 'ml', path: '/api/charts/imdb-top' }).length >= 1, 'the chart fetched');
+    await textHas(t.page, w.ml.charts['imdb-top'].sections[0].entries[0].title, 'the chart\'s #1');
   }],
   ['/search/chart/<key> (linked without ?t=: the page takes its name from the chart)', {}, () => '/search/chart/oscars-best-picture', 'chart', (w) => w.ml.charts['oscars-best-picture'].title, async (t, w) => {
     assert(t.srv.requests({ origin: 'ml', path: '/api/charts/oscars-best-picture' }).length >= 1, 'the chart fetched');

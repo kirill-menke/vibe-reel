@@ -72,7 +72,7 @@ const lazyLibpgs = {
  * The launch images (public/splash/, PWA-01) are hashed into the version but
  * not precached: iOS reads them only when the app is added to the Home Screen
  * and never through the service worker, and 22 of them would only slow every
- * install. Nor are the genre pictures (src/genres): Search shows them, online,
+ * install. Nor are the lists' pictures (src/charts): Search shows them, online,
  * and the worker keeps each one it has fetched. */
 let outDir = path.join(here, 'dist');
 const swPrecache = {

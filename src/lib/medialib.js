@@ -167,12 +167,12 @@ function uniqResults(list) {
  * bar, in display order. Each is { key, title, source, group, types, count,
  * posters[] }: `source` is who publishes the list (a card's kicker: IMDb,
  * Letterboxd, Sight and Sound, AFI, Oscars), `group` its browse row — 'top'
- * (`top-movie` / `top-tv`, IMDb's Top 250s, and `letterboxd-top`), 'canon'
- * (`sight-and-sound`, `afi-100`, `oscars-best-picture`), 'more' (`imdb-english`,
- * `imdb-indian`, `imdb-lowest`) and 'genre' (`genre-<Genre>`, the 100
- * best-rated movies and shows of a genre); `posters` are a few IMDb thumbnail
- * URLs for the category card. An older reel-api sends no source/group (IMDb's
- * top-* and genre-* only): the screens fill them in (chartMeta). */
+ * (`imdb-top`, `letterboxd-top`: a Top 250 of each kind), 'genre'
+ * (`genre-<Genre>`, the 100 best-rated movies and shows of a genre) and 'canon'
+ * (`sight-and-sound`, `afi-100`, `oscars-best-picture`); `posters` are a few
+ * IMDb thumbnail URLs for a card the app has no picture for. An older reel-api
+ * sends no source/group (IMDb's top-* and genre-* only): the screens fill them
+ * in (chartMeta). */
 /** @returns {Promise<Reel.ChartIndex>} */
 export function mlCharts() {
   return mlFetch('/api/charts');

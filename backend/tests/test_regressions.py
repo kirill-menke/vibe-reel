@@ -124,7 +124,8 @@ async def test_lookups_in_flight_when_an_add_lands_answer_added(api, sonarr):
 # ---------------------------------------------------------------- IMDb dedupe
 
 
-async def test_imdb_ids_resolving_to_one_title_appear_once_at_the_best_rank(api, upstream, sonarr, time_machine):
+async def test_imdb_ids_resolving_to_one_title_appear_once_at_the_best_rank(api, upstream, sonarr, radarr,
+                                                                            time_machine):
     """README charts: "IMDb ids that resolve to the same tvdb/tmdb title appear
     once, at the first (best) rank; the same holds for /api/trending." Both
     routes, the same split title (IMDb lists an anime twice, TheTVDB keeps one)."""
@@ -148,7 +149,7 @@ async def test_imdb_ids_resolving_to_one_title_appear_once_at_the_best_rank(api,
     trend = (await api.get("/api/trending", params={"type": "tv"})).json()["results"]
     assert [(r["id"], r["imdb_id"], r["rank"]) for r in trend] == [("7001", b, 4), ("7003", c, 6)]
 
-    top = (await api.get("/api/charts/top-tv")).json()["sections"][0]["results"]
+    top = (await api.get("/api/charts/imdb-top")).json()["sections"][1]["results"]
     assert [(r["id"], r["imdb_id"], r["rank"]) for r in top] == [("7001", a, 1), ("7003", c, 2)]
 
 

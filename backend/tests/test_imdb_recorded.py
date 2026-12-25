@@ -43,8 +43,8 @@ RERECORD = f"re-record: {FETCH} --refresh imdb"
 CASES = {
     "trending-tv": ("trending", "tv", None),
     "trending-movie": ("trending", "movie", None),
-    "chart-top-movie": ("charts", "movie", "top-movie"),
-    "chart-top-tv": ("charts", "tv", "top-tv"),
+    "chart-top-movie": ("charts", "movie", "imdb-top"),
+    "chart-top-tv": ("charts", "tv", "imdb-top"),
     "genre-scifi-movie": ("charts", "movie", "genre-Sci-Fi"),
     "genre-scifi-tv": ("charts", "tv", "genre-Sci-Fi"),
     "award-best-picture": ("charts", "movie", "oscars-best-picture"),

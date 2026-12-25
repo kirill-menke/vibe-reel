@@ -69,7 +69,7 @@ test('crawl: Search — bar, categories, trending; keyboard keys all reachable; 
 
   // 4. a Browse category: OK on its card → the chart grid; Back → the card
   await raiseSearch(page);
-  assert(await walkTo(page, r, 'cat-top-movie', { log: t.log }), 'walked to the Top 250 Movies card');
+  assert(await walkTo(page, r, 'cat-imdb-top', { log: t.log }), 'walked to IMDb\'s Top 250 card');
   await page.key('OK', { settle: 400 });
   // (the cards stay mounted, hidden, while a category is open)
   await page.waitFor(() => [...document.querySelectorAll('#search .tile.focus')].filter((e) => e.checkVisibility()).length >= 10 && document.querySelector('#search .browse')?.hidden, { what: 'chart grid', timeout: 10000 });
@@ -79,7 +79,7 @@ test('crawl: Search — bar, categories, trending; keyboard keys all reachable; 
   clean(ch, 'Chart grid');
   assert(ch.keys.filter((k) => k.startsWith('lk-movie-')).length >= 10, 'chart tiles reached');
   await page.key('Back', { settle: 400 });
-  await waitFocus(page, 'cat-top-movie');
+  await waitFocus(page, 'cat-imdb-top');
   assert(await searchUp(page), 'Back from a chart stays in Search, on its card');
   await page.key('Back', { settle: 400 });
   assert(!(await searchUp(page)), 'second Back closes Search');

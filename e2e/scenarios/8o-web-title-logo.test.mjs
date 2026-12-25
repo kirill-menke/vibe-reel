@@ -37,7 +37,7 @@ test('web title logo: a movie page and Home’s hero show it, the h1 and the her
   await page.waitFor((name) => document.querySelector('.hero__actions > .ctxmore')?.getAttribute('aria-label') === 'More actions for ' + name, { what: 'the ⋯ names the title' }, m.Name);
 });
 
-test('web search: a genre’s card shows its picture, the other lists their posters', { app: 'web', timeout: 60000 }, async (t) => {
+test('web search: every list’s card shows its picture', { app: 'web', timeout: 60000 }, async (t) => {
   const { page } = t;
   await bootWeb(t, { path: '/search' });
   await waitRoute(page, 'search');
@@ -52,8 +52,5 @@ test('web search: a genre’s card shows its picture, the other lists their post
     }
     return out;
   }, { what: 'the cards', timeout: 10000 });
-  const genres = Object.entries(cards).filter(([k]) => /\|Top 100/.test(k));
-  const lists = Object.entries(cards).filter(([k]) => !/\|Top 100/.test(k));
-  assert(genres.length && genres.every(([, w]) => w >= 400), 'genres: ' + JSON.stringify(genres));
-  assert(lists.length && lists.every(([, w]) => w === 0), 'lists: ' + JSON.stringify(lists));
+  assert(Object.keys(cards).length === Object.keys(t.srv.world.ml.charts).length && Object.values(cards).every((w) => w >= 400), JSON.stringify(cards));
 });

@@ -22,9 +22,10 @@ from tests.support.fetched import require
 from tests.support.imdb import ImdbSim
 from tests.support.letterboxd import REC as RECORDED_LETTERBOXD
 from tests.support.letterboxd import LbFilm, LetterboxdSim
-from tests.test_charts import get_chart, get_index, movie, thumb
+from tests.test_charts import get_chart, get_index, movie, show, thumb
 
 TOP = "official/list/letterboxds-top-500-films"
+MINI = "official/list/top-250-miniseries"
 SIGHT = "sightsoundmag/list/sight-and-sounds-greatest-films-of-all-time"
 AFI = "afi/list/afis-100-years100-movies-10th-anniversary"
 
@@ -44,8 +45,8 @@ def films(imdb, radarr, n: int, start: int = 1, **kw) -> list[LbFilm]:
     return [LbFilm(f"film-{i}", f"Film {i}", 2000, imdb=movie(imdb, radarr, i, **kw)) for i in range(start, start + n)]
 
 
-def results(body) -> list[tuple[str, int]]:
-    [sec] = body["sections"]
+def results(body, kind: str = "movie") -> list[tuple[str, int]]:
+    [sec] = [s for s in body["sections"] if s["type"] == kind]
     return [(r["imdb_id"], r["rank"]) for r in sec["results"]]
 
 
@@ -69,16 +70,21 @@ async def test_a_list_in_its_order_with_imdb_data(api, imdb, radarr, letterboxd)
     assert titles_calls(imdb) == [[fs[2].imdb, fs[0].imdb, fs[1].imdb]]
 
 
-async def test_the_top_250_reads_the_first_three_pages_of_the_500(api, imdb, radarr, letterboxd):
+async def test_the_top_250_reads_the_first_three_pages_of_the_500(api, imdb, radarr, sonarr, letterboxd):
     fs = films(imdb, radarr, 320)
     letterboxd.add_list(TOP, fs)
+    mini = [LbFilm(f"mini-{i}", f"Series {i}", 2000, imdb=show(imdb, sonarr, i, kind="tvMiniSeries")) for i in (2, 1)]
+    letterboxd.add_list(MINI, mini)
     body = await get_chart(api, "letterboxd-top")
-    assert (body["title"], body["source"], body["group"]) == ("Top 250 Films", "Letterboxd", "top")
+    assert (body["title"], body["source"], body["group"]) == ("Top 250", "Letterboxd", "top")
     assert results(body) == [(f.imdb, i) for i, f in enumerate(fs[:250], 1)]
-    pages = [p for p in letterboxd.requests if not p.startswith("/film/")]
+    pages = [p for p in letterboxd.requests if p.startswith(f"/{TOP}/")]
     assert sorted(pages) == [f"/{TOP}/", f"/{TOP}/page/2/", f"/{TOP}/page/3/"]
-    assert len(letterboxd.film_requests()) == 250
-    assert titles_calls(imdb) == [[f.imdb for f in fs[:250]]]
+    assert len(letterboxd.film_requests()) == 250 + 2
+    assert [f.imdb for f in fs[:250]] in titles_calls(imdb)
+    # its shows are the miniseries it ranks, found by Sonarr like any show, under that name
+    assert results(body, "tv") == [(m.imdb, i) for i, m in enumerate(mini, 1)]
+    assert [(s["type"], s["title"]) for s in body["sections"]] == [("movie", "Movies"), ("tv", "Miniseries")]
 
 
 async def test_a_list_of_264_reads_every_page_and_asks_imdb_250_ids_at_a_time(api, imdb, radarr, letterboxd):

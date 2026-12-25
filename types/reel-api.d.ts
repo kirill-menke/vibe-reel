@@ -310,18 +310,18 @@ declare namespace Reel {
   }
 
   /** The browse row a chart category sits in — models.py ChartCategory `group` (charts.py lists
-   * the rows in this order): 'top' the ranked Top 250s (IMDb's movies and shows, Letterboxd's
-   * films), 'canon' critics' polls and awards (Sight and Sound, AFI, the Best Picture winners),
-   * 'more' IMDb's other lists (English, Indian, lowest rated), 'genre' the best rated per genre. */
-  type ChartGroup = 'top' | 'canon' | 'more' | 'genre';
+   * the rows in this order): 'top' the ranked Top 250s (IMDb's, Letterboxd's: movies and shows
+   * each), 'genre' the best rated per genre, 'canon' critics' polls and awards (Sight and Sound,
+   * AFI, the Best Picture winners). A client leaves out a row it doesn't know. */
+  type ChartGroup = 'top' | 'genre' | 'canon';
 
   /** One browse card — models.py `ChartCategory` (charts.py), in display order. A reel-api from
    * before the critics' lists sends no `source`/`group` (it had IMDb's Top 250s and the genres
    * only): the clients fill them in from the key with `chartMeta()` — Browse.svelte's (TV) and
    * phone Chart.svelte's (phone + web). */
   interface ChartCategory {
-    /** 'top-movie' | 'top-tv' | 'letterboxd-top' | 'sight-and-sound' | 'afi-100' |
-     * 'oscars-best-picture' | 'imdb-english' | 'imdb-indian' | 'imdb-lowest' | 'genre-<Genre>'. */
+    /** 'imdb-top' | 'letterboxd-top' | 'genre-<Genre>' | 'sight-and-sound' | 'afi-100' |
+     * 'oscars-best-picture'. */
     key: string;
     title: string;
     /** Who publishes the list, a card's kicker: 'IMDb' | 'Letterboxd' | 'Sight and Sound' |
@@ -332,7 +332,7 @@ declare namespace Reel {
     /** The kinds its titles come in. */
     types: MediaType[];
     count: number;
-    /** A few IMDb poster thumbnails for the card's fan. */
+    /** A few IMDb poster thumbnails, for a card the client has no picture for. */
     posters: string[];
   }
 
@@ -351,7 +351,8 @@ declare namespace Reel {
     rank: number | null;
   }
 
-  /** models.py `ChartSection` — one per kind. */
+  /** models.py `ChartSection` — one per kind; `title` is the switch's label ('Movies', 'Shows',
+   * Letterboxd's 'Miniseries'). A kind whose list is down is left out. */
   interface ChartSection {
     type: MediaType;
     title: string;

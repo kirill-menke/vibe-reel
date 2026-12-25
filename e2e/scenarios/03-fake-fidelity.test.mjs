@@ -218,7 +218,7 @@ test('fake fidelity: seed presets (empty, big) are deterministic; world helpers 
   const bigMovies = big.list('Movie');
   assert.equal(bigMovies.length, 400, 'big: 400 movies');
   assert.equal(new Set(bigMovies.map((m) => m.Name)).size, 400, 'big: 400 distinct names (" II" past 360)');
-  assert.equal(big.ml.charts['top-movie'].sections[0].entries.length, 250, 'big: a full Top 250');
+  assert.equal(big.ml.charts['imdb-top'].sections[0].entries.length, 250, 'big: a full Top 250');
   assert.equal(ids({ preset: 'big' }), [...big.items.keys()].join(), 'big is deterministic');
   assert.equal(createWorld().list('Movie')[0].Id, bigMovies[0].Id, 'presets keep the default ids of what they share');
 

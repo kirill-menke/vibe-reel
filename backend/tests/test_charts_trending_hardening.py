@@ -162,11 +162,11 @@ async def test_different_lists_refresh_concurrently(api, monkeypatch):
     await asyncio.gather(*tasks)
 
 
-async def test_a_chart_request_resolves_at_most_eight_at_once(api, imdb, radarr):
+async def test_a_chart_request_resolves_at_most_eight_at_once(api, imdb, radarr, sonarr):
     ids = [chart_movie(imdb, radarr, n) for n in range(1, 11)]
     imdb.set_chart("TOP_RATED_MOVIES", ids)
     gate = radarr.gate("/api/v3/movie/lookup")
-    task = asyncio.create_task(api.app_module.charts.get("top-movie"))
+    task = asyncio.create_task(api.app_module.charts.get("imdb-top"))
     await spin()
     assert radarr.count("/api/v3/movie/lookup") == 8
     gate.set()
@@ -189,7 +189,7 @@ async def test_index_error_and_log_texts(api, imdb, radarr, sonarr, caplog):
     with pytest.raises(ChartsError) as e:
         await api.app_module.charts.index()
     assert str(e.value) == "no chart could be fetched"
-    assert "charts: top-movie unavailable: imdb HTTP 500" in msgs(caplog)
+    assert "charts: imdb-top unavailable: imdb HTTP 500" in msgs(caplog)
     assert "charts: genre-Western unavailable: imdb HTTP 500" in msgs(caplog)
 
 
@@ -249,7 +249,7 @@ async def test_warm_retries_a_list_whose_index_refresh_failed(api, imdb, radarr,
     tops = [v for v, _ in imdb.requests if v.get("chart") == "TOP_RATED_MOVIES"]
     assert len(tops) == 3  # first warm, the failed index refresh, the per-category retry
     assert len(imdb.requests) == 2 * PAIRS + 1
-    assert msgs(caplog) == ["charts top-movie/movie refresh failed, serving stale: imdb HTTP 500"]
+    assert msgs(caplog) == ["charts imdb-top/movie refresh failed, serving stale: imdb HTTP 500"]
 
 
 async def test_warm_resolves_two_at_a_time(api, imdb, radarr, sonarr, clock, monkeypatch):
@@ -274,7 +274,7 @@ async def test_warm_and_lookup_log_lines(api, imdb, radarr, sonarr, clock, monke
     imdb.set_chart("TOP_RATED_MOVIES", [a])
     radarr.set_lookup("imdb:" + a, httpx.Response(500))
     ch = api.app_module.charts
-    await ch.get("top-movie")
+    await ch.get("imdb-top")
     assert msgs(caplog) == [f"charts: movie lookup {a} failed: movie HTTP 500"]
     caplog.clear()
     ch._lists.clear()
@@ -282,6 +282,6 @@ async def test_warm_and_lookup_log_lines(api, imdb, radarr, sonarr, clock, monke
     await ch.warm(pause=0)
     got = msgs(caplog)
     assert "charts: warm-up of the index failed: no chart could be fetched" in got
-    assert "charts: warm-up of top-movie/movie failed: imdb HTTP 500" in got
+    assert "charts: warm-up of imdb-top/movie failed: imdb HTTP 500" in got
     assert "charts: warm-up of genre-Western/tv failed: imdb HTTP 500" in got
     assert all("None" not in m and "%s" not in m for m in got)

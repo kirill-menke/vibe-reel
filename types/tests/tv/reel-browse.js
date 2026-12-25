@@ -29,7 +29,7 @@ export const trending = {
 /** @type {Reel.ChartIndex} */
 export const charts = {
   categories: [
-    { key: 'top-movie', title: 'Top 250 Movies', source: 'IMDb', group: 'top', types: ['movie'], count: 250, posters: ['https://m.example.invalid/1.jpg'] },
+    { key: 'imdb-top', title: 'Top 250', source: 'IMDb', group: 'top', types: ['movie', 'tv'], count: 500, posters: ['https://m.example.invalid/1.jpg'] },
     { key: 'sight-and-sound', title: 'Greatest Films of All Time', source: 'Sight and Sound', group: 'canon', types: ['movie'], count: 264, posters: [] },
     { key: 'genre-Drama', title: 'Drama', source: 'IMDb', group: 'genre', types: ['movie', 'tv'], count: 40, posters: [] }
   ]
@@ -37,8 +37,8 @@ export const charts = {
 
 /** @type {Reel.Chart} */
 export const chart = {
-  key: 'top-tv',
-  title: 'Top 250 Shows',
+  key: 'imdb-top',
+  title: 'Top 250',
   source: 'IMDb',
   group: 'top',
   sections: [{ type: 'tv', title: 'Shows', results: [{ ...lookup, id: '7654321', type: 'tv', imdb_id: 'tt0000001', rating: 9.1, rating_votes: 250000, rank: 1 }] }]

@@ -435,6 +435,8 @@ declare namespace VR {
      * chartMeta(); a web link carries only key + title, so that page reads them off the chart. */
     source?: string;
     group?: Reel.ChartGroup;
+    /** chart: how many kinds it lists, for the skeleton's switch (the card knows; a link doesn't). */
+    kinds?: number;
     /** filter sheet: which library tab. */
     tab?: string;
   }

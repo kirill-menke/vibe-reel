@@ -43,19 +43,16 @@
 .srch .search { padding-top: var(--s-2); }
 .srch .search__cancel { flex: none; }
 .srch .group:last-child { padding-bottom: var(--s-4); }
-.srch__skelcard { height: var(--catcard-h); border-radius: var(--r-card); box-shadow: none; }
+.srch__skelcard { border-radius: var(--r-card); box-shadow: none; }
 .srch .state--card { margin: var(--s-6) var(--gutter) 0; }
 /* a kind's lookup failed: the note sits between the count and the grid */
 .srch__note > .lib__more { min-height: 0; padding-top: 0; padding-bottom: var(--s-4); }
 
 /* Chart page */
-/* the filter is a segmented control (LIB-04): All / Not in library / In library */
+/* the Movies / Shows switch, where a chart has both, over the filter, a
+   segmented control (LIB-04): All / Not in library / In library */
+.chart__bar > .pills { padding-top: 0; padding-bottom: var(--s-3); }
 .chart__seg { padding: 0 var(--gutter) var(--s-4); }
-.chart__section {
-  padding: var(--s-6) var(--gutter) var(--s-3);
-  font: var(--t-heading); letter-spacing: var(--t-heading-ls);
-}
-.chart__seg + .chart__section { padding-top: var(--s-1); }
 .chart .state--card { margin: var(--s-6) var(--gutter) 0; }
 
 /* the field brings its own clear button */
@@ -102,4 +99,6 @@
 @media (orientation: landscape) and (min-width: 600px) {
   .lib, .srch, .chart { --grid-cols: 6; }   /* the landscape --gutter (app.css) already clears the safe areas */
   .srch .catgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .srch .catgrid--lists { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .srch .catgrid--lists .catcard--art { aspect-ratio: auto; height: 116px; }
 }

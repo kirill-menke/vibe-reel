@@ -236,7 +236,7 @@ describe('the other elements that open a page', () => {
     /** @type {[string, () => unknown, string][]} */
     const cases = [
       ['cast', () => openPerson('p1', 'Ada Vale'), '/person/p1'],
-      ['catcard', () => push('chart', { key: 'top-movie', title: 'Top 250 Movies' }), '/search/chart/top-movie?t=Top%20250%20Movies'],
+      ['catcard', () => push('chart', { key: 'imdb-top', title: 'Top 250' }), '/search/chart/imdb-top?t=Top%20250'],
       ['detail__series', () => openItem('s1', 'Series'), '/show/s1'],
       ['btn btn--glass', () => openItem('s2', 'Series'), '/show/s2']
     ];

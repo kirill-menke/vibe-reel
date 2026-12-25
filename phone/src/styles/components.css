@@ -754,15 +754,24 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
 .catcard__title { position: relative; font: 600 calc(15 * var(--tu))/1.2 var(--font-ui); letter-spacing: -0.01em; }
 .catcard__sub { position: relative; font: var(--t-caption); color: var(--text-faint); }
 .catcard--wide { grid-column: 1 / -1; }
-/* a genre: its picture, whose subject stands at the right, clear of the name */
+/* a list's picture: its subject stands at the right, clear of the name, and it
+   darkens behind the two lines of text, as tall as they are at any text size
+   (white on yellow or ice blue: ≥ 4.5:1) */
 .catcard--art { height: auto; aspect-ratio: 16 / 10; }
-.catcard__art, .catcard__art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.catcard__art, .catcard__art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
 .catcard__art { border-radius: inherit; overflow: hidden; }
 .catcard__art::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: linear-gradient(0deg, rgba(10, 10, 12, 0.72), rgba(10, 10, 12, 0) 62%); box-shadow: inset 0 0 0 1px var(--line);
+  background: linear-gradient(0deg, rgba(10, 10, 12, 0.8), rgba(10, 10, 12, 0.66) calc(28 * var(--tu)), rgba(10, 10, 12, 0.48) calc(50 * var(--tu)), rgba(10, 10, 12, 0) calc(94 * var(--tu)));
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .catcard--art .catcard__sub { color: var(--text-dim); }
+/* the lists that aren't genres are few: one wide card a row */
+.catgrid--lists { grid-template-columns: minmax(0, 1fr); }
+.catgrid--lists .catcard--art { width: 100%; aspect-ratio: 3 / 1; }
+.catgrid--lists .catcard__title { max-width: 60%; font-size: calc(17 * var(--tu)); text-wrap: balance; }
+/* …and the posters of one without a picture stand at the right as well */
+.catgrid--lists .catcard__fan { left: auto; right: calc(var(--catcard-poster-w) + var(--s-6)); }
 
 /* Ranked grid tile: rank sits under the art's top-left corner */
 .tile__rank { position: absolute; top: 6px; left: 6px; z-index: var(--z-media-ui); }

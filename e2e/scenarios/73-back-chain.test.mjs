@@ -177,8 +177,8 @@ test('back chain: a Search chart grid → its card → Home; a menu (bell on Hom
   await home(t);
   await raiseSearch(page);
   await page.waitFor(() => document.querySelectorAll('#search .catcard').length >= 3, { what: 'category cards', timeout: 10000 });
-  await okInto(page, 'cat-top-movie', 'search:chart');
-  await backChain(t, [['search', 'cat-top-movie'], ['home', 'tab-home'], ['home', null]], 'search:chart');
+  await okInto(page, 'cat-imdb-top', 'search:chart');
+  await backChain(t, [['search', 'cat-imdb-top'], ['home', 'tab-home'], ['home', null]], 'search:chart');
 
   await okInto(page, 'nav-news', 'menu:home');
   await backChain(t, [['home', 'nav-news'], ['home', null]], 'menu:home');

@@ -7,7 +7,7 @@
 <script>
   /* Search tab (design 07-search--*.html). With nothing typed: the browse
    * categories in reel-api's rows — Charts (the Top 250s of IMDb and
-   * Letterboxd), Critics & awards, More from IMDb, then best rated per genre —
+   * Letterboxd), best rated per genre, Critics & awards — as picture cards,
    * each pushing a Chart page. Typing runs the TV's Sonarr/Radarr lookup (both
    * kinds + known aliases, ranked by searchrank.js), matched against the
    * Jellyfin library so titles you have show their real poster, progress and
@@ -26,7 +26,7 @@
   import { seedAdds } from '$lib/lookup.svelte.js';
   import { R, push } from '../lib/router.svelte.js';
   import { DUR, SPRING, EASE, reducedMotion } from '../lib/safe.js';
-  import { genreArt } from '../lib/genreart.js';
+  import { chartArt } from '../lib/chartart.js';
   import { libIndex, fold, ARTICLE, resultTile, kindWord, openResult, chartStats, chartMeta, chartTitle, kindsWord } from './Chart.svelte';
   import { tilePlay } from '../../../web/src/lib/tileplay.js';
 
@@ -395,17 +395,16 @@
   /** @type {{ group: Reel.ChartGroup, label: string }[]} */
   const GROUPS = [
     { group: 'top', label: 'Charts' },
-    { group: 'canon', label: 'Critics & awards' },
-    { group: 'more', label: 'More from IMDb' },
-    { group: 'genre', label: 'Best rated by genre' }
+    { group: 'genre', label: 'Best rated by genre' },
+    { group: 'canon', label: 'Critics & awards' }
   ];
   const groups = $derived(GROUPS.map((g) => ({ ...g, cats: (cats || []).filter((c) => c.group === g.group) })).filter((g) => g.cats.length));
 
-  /* "Movies · 10 in library" / "Sight and Sound · 3 in library" / "Top 100 · 2
-   * in library": a Top 250's title already names who ranks it, so its line
-   * says the kinds; a critics' or IMDb list says who publishes it; the genre
+  /* "Movies & shows · 10 in library" / "Sight and Sound · 3 in library" / "Top
+   * 100 · 2 in library": a Top 250's title already names who ranks it, so its
+   * line says the kinds; a critics' list says who publishes it; the genre
    * group's label already says "Best rated", so a genre card says how deep it
-   * goes: 100 movies and 100 shows (`count` is the two together) */
+   * goes: 100 movies and 100 shows */
   /** @param {Reel.ChartCategory} c */
   function catSub(c) {
     const st = chartStats[c.key];
@@ -415,7 +414,7 @@
 
   /** @param {Reel.ChartCategory} c */
   function openCat(c) {
-    push('chart', { key: c.key, title: c.title, source: c.source, group: c.group });
+    push('chart', { key: c.key, title: c.title, source: c.source, group: c.group, kinds: c.types.length });
   }
 
   /* Results on screen and showing (again): refresh their index — after the
@@ -560,7 +559,8 @@
       {#each groups as g (g.group)}
         <div class="group">
           <p class="group__label">{g.label}</p>
-          <div class="catgrid">
+          <!-- the genres are small cards, the few other lists wide ones -->
+          <div class="catgrid {g.group === 'genre' ? '' : 'catgrid--lists'}" style="--n: {g.cats.length}">
             {#each g.cats as c (c.key)}{@render card(c)}{/each}
           </div>
         </div>
@@ -572,8 +572,8 @@
     {:else}
       <div class="group" aria-busy="true">
         <p class="group__label">Charts</p>
-        <div class="catgrid">
-          {#each Array(4) as _, i (i)}<div class="skel catcard srch__skelcard"></div>{/each}
+        <div class="catgrid catgrid--lists" style="--n: 2">
+          {#each Array(2) as _, i (i)}<div class="skel catcard catcard--art srch__skelcard"></div>{/each}
         </div>
       </div>
     {/if}
@@ -581,7 +581,7 @@
 </main>
 
 {#snippet card(/** @type {Reel.ChartCategory} */ c)}
-  {@const art = genreArt(c.key)}
+  {@const art = chartArt(c.key)}
   <button type="button" class="catcard {art ? 'catcard--art' : ''}" onclick={() => openCat(c)}>
     {#if art}
       <span class="catcard__art"><img src={art} alt="" loading="lazy" decoding="async" /></span>

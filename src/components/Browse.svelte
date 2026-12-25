@@ -20,16 +20,15 @@
 <script>
   /* What the Search overlay shows under its bar before anything is typed:
    * category cards in reel-api's rows (/api/charts, `group`): a lead row of
-   * Top 250s (IMDb's movies and shows, Letterboxd's films), then the 100
-   * best-rated movies and shows of each genre, Critics & awards (Sight and
-   * Sound's poll, AFI's 100, the Best Picture winners) and More from IMDb (its
-   * English, Indian and lowest-rated lists). A list says who publishes it and
-   * wears its leading posters, a genre has a picture of its own. OK on a card opens that category in place
+   * Top 250s (IMDb's, Letterboxd's), then the 100 best-rated movies and shows
+   * of each genre, then Critics & awards (Sight and Sound's poll, AFI's 100,
+   * the Best Picture winners). Every card is a picture of its own; a list also
+   * says who publishes it. OK on a card opens that category in place
    * (S.searchChart) as an ordinary grid of LookupTiles, so a title opens and
    * adds exactly like a search result — and Back from its detail screen lands
-   * here again, on the same tile. A genre holds two lists, shown one at a time
-   * under a Movies / Shows switch. Back from an open category returns to the
-   * cards (Keys.svelte → closeSearchChart). */
+   * here again, on the same tile. A genre and a Top 250 hold two lists, shown
+   * one at a time under a Movies / Shows switch. Back from an open category
+   * returns to the cards (Keys.svelte → closeSearchChart). */
   import { onDestroy, tick, untrack } from 'svelte';
   import Loading from './Loading.svelte';
   import LookupTile from './LookupTile.svelte';
@@ -47,11 +46,11 @@
   let loadingCats = false;
 
   /* The cards are built ahead of the first ▲, a few per idle period while the
-   * overlay is still hidden: building all 21 at once (2026-09-28; the critics'
-   * and IMDb's other lists made it 28) was the whole cost of opening Search the
-   * first time (~120 ms of script, measured on the TV). Most of it is the
-   * posters — assigning the src of an image that is already in the memory cache
-   * runs its load synchronously, ~1 ms per poster here, 63 of them then.
+   * overlay is still hidden: building all 21 at once (2026-09-28, three posters
+   * on each) was the whole cost of opening Search the first time (~120 ms of
+   * script, measured on the TV). Most of it was the images — assigning the src
+   * of one that is already in the memory cache runs its load synchronously,
+   * ~1 ms per poster, 63 of them then; a card is one picture now.
    * `nCards` counts the cards mounted so far (the index's order is the rows'
    * order, so they fill in top to bottom); raising Search mounts the rest at
    * once. */
@@ -64,21 +63,22 @@
    * left out. The lead row has no heading, the others one each. */
   const rows = $derived.by(() => {
     /** @type {Record<Reel.ChartGroup, Reel.ChartCategory[]>} */
-    const r = { top: [], canon: [], more: [], genre: [] };
+    const r = { top: [], canon: [], genre: [] };
     for (const c of shownCats) r[c.group]?.push(c);
     return r;
   });
   /** @type {{ group: Reel.ChartGroup, head: string }[]} */
   const HEADED = [
     { group: 'genre', head: 'Best by genre' },
-    { group: 'canon', head: 'Critics & awards' },
-    { group: 'more', head: 'More from IMDb' }
+    { group: 'canon', head: 'Critics & awards' }
   ];
-  /* The genres with a picture (public/genres, made for this app); one IMDb adds
-   * later gets the posters until it has its own. */
-  const PICTURED = new Set(
-    'Action Adventure Animation Comedy Crime Documentary Drama Family Fantasy History Horror Music Mystery Romance Sci-Fi Sport Thriller War Western'.split(' ')
-  );
+  /* The lists with a picture (public/charts/<key>.webp, made for this app); one
+   * the server adds later gets its leading posters until it has its own. */
+  const PICTURED = new Set([
+    'imdb-top', 'letterboxd-top', 'sight-and-sound', 'afi-100', 'oscars-best-picture',
+    ...'Action Adventure Animation Comedy Crime Documentary Drama Family Fantasy History Horror Music Mystery Romance Sci-Fi Sport Thriller War Western'
+      .split(' ').map((g) => 'genre-' + g)
+  ]);
 
   let idleId = 0;
   let prewarmTimer = 0;
@@ -93,7 +93,7 @@
   });
   // One chunk per idle period: the mount itself happens in Svelte's flush right
   // after this callback, so a timeRemaining() loop here would release them all.
-  /* Pre-built posters are loaded but not decoded — the overlay is hidden — so
+  /* Pre-built pictures are loaded but not decoded — the overlay is hidden — so
    * the first raise made the compositor decode all of them inside one commit
    * (an 85–90 ms task). Decoding them while building moved that off the ▲:
    * A/B on the TV, longest task of the first open 93 → 46 ms. */
@@ -141,10 +141,10 @@
   });
 
   const chart = $derived(S.searchChart ? chartCache.get(S.searchChart) || null : null);
-  /* The open chart's lists (a genre's movies and shows; every other chart has
-   * one), and the one on screen. One at a time: the shows would start 15 rows
-   * down, and a window over two grids re-laid the page out inside glide frames
-   * (tried on the TV 2026-12-23 with 50 + 50 titles). */
+  /* The open chart's lists (movies and shows of a genre or a Top 250; the
+   * critics' charts have one), and the one on screen. One at a time: the shows
+   * would start 15 rows down, and a window over two grids re-laid the page out
+   * inside glide frames (tried on the TV 2026-12-23 with 50 + 50 titles). */
   const lists = $derived((chart?.sections || []).filter((s) => s.results.length));
   let kind = $state(0);
   const list = $derived(lists[kind] || null);
@@ -386,13 +386,13 @@
   <Loading inline delay={300} />
 {/if}
 
-<!-- A category card: its name (and who publishes the list) on the left; on the
-     right a stack of its leading posters, or the genre's picture across it. -->
+<!-- A category card: its name (and who publishes the list) on the left of its
+     picture, or beside a stack of its leading posters while it has none. -->
 {#snippet card(/** @type {Reel.ChartCategory} */ c, /** @type {string} */ kicker)}
-  {@const pic = c.group === 'genre' && PICTURED.has(c.title)}
+  {@const pic = PICTURED.has(c.key)}
   <button class="catcard focus" class:pic class:busy={opening === c.key} data-focus="cat-{c.key}" onclick={() => openChart(c)}>
     <div class="ccart">
-      {#if pic}<img class="whole" src="./genres/{c.title}.webp" alt="" decoding="async" />
+      {#if pic}<img class="whole" src="./charts/{c.key}.webp" alt="" decoding="async" />
       {:else}
         {#each c.posters as p, i (p)}
           <img src={p} alt="" decoding="async" style="--i:{i}" />

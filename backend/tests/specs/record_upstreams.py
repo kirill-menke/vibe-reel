@@ -212,7 +212,7 @@ async def record_letterboxd(dest: Path | None = None) -> None:
     d.mkdir(parents=True, exist_ok=True)
     meta = {"recorded": dt.date.today().isoformat()}
     for name, key in (("list-paged.html", "letterboxd-top"), ("list-single.html", "afi-100")):
-        path = charts._BY_KEY[key]["letterboxd"]
+        path = charts._BY_KEY[key]["letterboxd"]["movie"]
         (d / name).write_text(await c._lb_get(f"{charts.LETTERBOXD}/{path}/"), encoding="utf-8")
         meta[name] = {"path": path}
     slug, imdb = LETTERBOXD_FILM
