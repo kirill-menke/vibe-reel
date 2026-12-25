@@ -302,12 +302,12 @@ a still-growing playlist with livehls's `s00000.m4s` names, all no-store;
 Without an entry it answers like a reel-api without qBittorrent (503).
 The browse charts (`srv.world.ml.charts`, key → `{ key, title, source, group,
 sections: [{ type, title, entries }] }`) come in reel-api's display order with
-at least one per row: IMDb's Top 250 Movies/Shows and Letterboxd's Top 250
-(`top`), the Best Picture winners (`canon`; `ranked: false` serves `rank:
-null`), IMDb's lowest rated (`more`), three genres (`genre`). `srv.world.ml.oldCharts
-= true` answers like a reel-api from before the critics' lists: IMDb's `top-*` and
-`genre-*` only, without `source`/`group` — models.py requires both, so such a test
-allows those violations (`42-tv-browse`).
+at least one per row: IMDb's and Letterboxd's Top 250, each with two kinds
+(`top`), three genres (`genre`), the Best Picture winners (`canon`; `ranked:
+false` serves `rank: null`). `srv.world.ml.oldCharts = true` answers like a
+reel-api from before the critics' lists: IMDb's Top 250s as a chart per kind
+(`top-movie`, `top-tv`) and `genre-*` only, without `source`/`group` — models.py
+requires both, so such a test allows those violations (`42-tv-browse`).
 
 **Ownership and quotas** (run/design.md §5, pinned by `05-fake-ownership`).
 Every reel-api route sees the guard's user (`ctx.user = { id, name, admin }`,

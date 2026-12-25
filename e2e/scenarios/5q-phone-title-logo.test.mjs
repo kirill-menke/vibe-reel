@@ -1,8 +1,8 @@
 /* Phone: a title's logo stands in for its name where Jellyfin has one
  * (phone/src/components/TitleArt.svelte) — on Home's hero and the title pages.
  * The name stays in the heading, and nothing under the heading moves, whenever
- * the logo comes and whether it comes at all. Search's genre cards show their
- * own picture (phone/src/lib/genreart.js), the other lists the posters. */
+ * the logo comes and whether it comes at all. Every list in Search shows a
+ * picture of its own (phone/src/lib/chartart.js). */
 import { test, assert } from '../lib/runner.mjs';
 import { movie, setPosition } from '../lib/world.mjs';
 import { bootPhone, openTab, tapIn, topHas } from '../lib/phone.mjs';
