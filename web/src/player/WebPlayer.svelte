@@ -13,8 +13,11 @@
  *             loading / error card); a click on the picture toggles pause; a
  *             double click toggles full screen (on this layer, so the
  *             controls come along); a click outside an open panel closes it
- *             (on the picture: without pausing); the wheel over the speaker
- *             sets the volume
+   *             (on the picture: without pausing); the wheel over the speaker
+   *             sets the volume
+   *   finger    (a phone's or tablet's browser) a tap on the picture shows the
+   *             controls and the next one hides them, never pausing; two quick
+   *             taps on its left or right half go 10 s back or forward
  *   keyboard  shortcuts.js maps keys to actions (Space / K, ← → / J L, 0–9,
  *             < >, ↑ ↓, M, C, S, E, Shift+N, F, P, ?, Esc); "?" lists them.
  *             Each action that changes nothing visible in the bar answers
@@ -58,7 +61,7 @@
   import { SPEEDS, speedText, speedName, endClock } from '$lib/speed.js';
   import { panelIn, panelOut } from '$p/player/pickers.js';
   import { choiceIn, panelStep, trapTab, canRefocus, routeAction } from './focusnav.js';
-  import { stageClicks, fullScreenStuck, chipName } from './stage.js';
+  import { stageClicks, stageTaps, fullScreenStuck, chipName } from './stage.js';
 
   const SPIN_DELAY = 450;
 
@@ -562,6 +565,8 @@
       document.removeEventListener('fullscreenerror', err);
     };
   });
+  /* an iPhone's browsers have no full screen but the video's own: no button */
+  const fsOk = typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function';
   let fsAskAt = 0;
   /* Synchronous from the key / click handler (a request after an await loses
    * the user activation, which Firefox insists on), on the whole layer so the
@@ -741,15 +746,30 @@
     set('nexttrack', P.next && !P.trailer ? () => playNext(true) : null);
   });
 
-  /* ---------------- mouse ---------------- */
-  function onMove() {
-    if (!open) return;
+  /* ---------------- mouse and finger ---------------- */
+  /* What pressed last. A finger has no hover: its pointer enters with the press
+   * and leaves with the lift, before the click. So its moves and leaves say
+   * nothing about the controls — the picture's taps do (stageTaps) — and a
+   * press on a control restarts their idle timeout, or they could go, and take
+   * the click with them, under the finger. */
+  let touch = false;
+  /** @param {PointerEvent} e */
+  function onPress(e) {
+    playerTouched();
+    touch = e.pointerType === 'touch';
+    if (touch && ctl && isControl(/** @type {Element} */ (e.target))) showOsd();
+  }
+  /** @param {PointerEvent} e */
+  function onMove(e) {
+    if (!open || e.pointerType === 'touch') return;
     playerTouched();
     showOsd();
   }
   /* the pointer left the window: hide the controls now rather than after the
    * idle timeout, unless they are held (paused, a panel, a drag) */
-  function onLeave() {
+  /** @param {PointerEvent} e */
+  function onLeave(e) {
+    if (e.pointerType === 'touch') return;
     overControls = false;
     hover = null;
     if (open && video && !video.paused && !P.panel && !scrubbing && P.scrub == null) hideOsd();
@@ -770,6 +790,19 @@
    * (stageClicks: the pause waits out the double click, and a slow one puts
    * back the pause its own first click fired — never an earlier click's). */
   const stage = stageClicks({ pause: () => pauseWithFlash(), full: () => toggleFull(), can: () => open && !busy });
+  const taps = stageTaps({
+    up: () => ctl,
+    show: showOsd,
+    // paused, they stay up: the timeout has to run again once it plays on
+    hide: () => (P.paused ? showOsd() : hideOsd()),
+    seek: (side) => {
+      const d = side === 'left' ? -SEEK_STEP : SEEK_STEP;
+      P.skipped = null;
+      seekTo(effectivePos() + d, true);
+      flashSeek(d);
+    },
+    can: () => open && !busy
+  });
   /** @param {MouseEvent} e */
   function onStageClick(e) {
     if (!open || isControl(/** @type {Element} */ (e.target))) return;
@@ -778,11 +811,12 @@
       return;
     }
     if (busy) return stage.cancel();
+    if (touch) return taps.tap(e.clientX < window.innerWidth / 2 ? 'left' : 'right');
     stage.click(e.detail);
   }
   /** @param {MouseEvent} e */
   function onStageDbl(e) {
-    if (!open || isControl(/** @type {Element} */ (e.target))) return;
+    if (!open || touch || isControl(/** @type {Element} */ (e.target))) return;
     stage.dbl();
   }
 
@@ -794,7 +828,7 @@
   function onBarMove(e) {
     const hit = /** @type {Element} */ (e.target).closest?.('.vr-scrub__hit');
     const track = hit?.querySelector('.scrubber__track');
-    if (!track || !P.dur || scrubbing) {
+    if (!track || !P.dur || scrubbing || e.pointerType === 'touch') {
       hover = null;
       return;
     }
@@ -1002,8 +1036,9 @@
   tabindex="-1"
   role="application"
   aria-label="Video player"
+  data-tracks={trackTab}
   style:--sub-scale={(SET.subSize || 100) / 100}
-  onpointerdowncapture={playerTouched}
+  onpointerdowncapture={onPress}
   onpointermove={onMove}
   onpointerleave={onLeave}
   onclickcapture={onClickOutside}
@@ -1133,11 +1168,13 @@
           <button class="wpbtn" type="button" aria-label="Next episode" data-tip={nextTip} onclick={() => playNext(true)}><Icon name="skip" /></button>
         {/if}
         {#if pipOk}<button class="wpbtn" class:wpbtn--on={pip} type="button" aria-label="Picture in Picture" data-tip={pip ? 'Leave Picture in Picture (P)' : 'Picture in Picture (P)'} onclick={togglePip}><Icon name="pip" /></button>{/if}
-        <button class="wpbtn" type="button" aria-label={full ? 'Exit full screen' : 'Full screen'} data-tip="{full ? 'Exit full screen' : 'Full screen'} (F)" onclick={toggleFull}>
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
-            {#if full}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
-          </svg>
-        </button>
+        {#if fsOk}
+          <button class="wpbtn" type="button" aria-label={full ? 'Exit full screen' : 'Full screen'} data-tip="{full ? 'Exit full screen' : 'Full screen'} (F)" onclick={toggleFull}>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              {#if full}<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />{:else}<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{/if}
+            </svg>
+          </button>
+        {/if}
       </div>
     </div>
   </div>

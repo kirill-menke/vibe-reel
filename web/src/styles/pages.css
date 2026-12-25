@@ -116,6 +116,22 @@
   border-radius: var(--r-pill); background: var(--surface-2);
 }
 
+/* A film's or an episode's details (makers, tracks, file) stand beside its
+   synopsis where the window has the room, not below the cast and the rails:
+   the page is one column, but for its text's row, where they follow the text
+   column (at most 1080 px). Foot to foot with it, so they stay under the
+   backdrop. */
+@media (min-width: 1200px) {
+  .wapp .screen:has(> .detail__kvsec) {
+    display: grid; align-content: start;
+    grid-template-columns: minmax(0, 1080px) clamp(360px, 31vw, 560px) minmax(0, 1fr);
+  }
+  .wapp .screen:has(> .detail__kvsec) > * { grid-column: 1 / -1; min-width: 0; }
+  .wapp .screen:has(> .detail__kvsec) > .detail__body { grid-column: 1; grid-row: 2; align-self: start; }
+  .wapp .screen > .detail__kvsec { grid-column: 2; grid-row: 2; align-self: end; padding: 0; }
+  .wapp .detail__kvsec > * { padding-left: 0; }
+}
+
 /* A very short window (320 × 200 = 400 % zoom): the title column rides
    2.6 × 64 px up over the backdrop's foot, and the landscape hero is only
    66 % of the window — 132 px there, so the column started 34 px above the

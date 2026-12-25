@@ -61,6 +61,53 @@
   .wplayer__row .wvol:is(:hover, :active, :has(:focus-visible)) .wvol__range { width: 84px; opacity: 1; margin: 0; }
   .wplayer__row .wvol:is(:hover, :active, :has(:focus-visible)) + .wplayer__time { opacity: 0; }
 }
+/* ---- a phone's browser ----
+   Narrower than the row's least, what follows the clock (tracks, speed,
+   episodes, the window's buttons) takes a line of its own under the transport
+   buttons: with more than six of them below 800 px, always below 690 px. The
+   spacer before them asks for more than a line, so it breaks the row; what
+   hangs above the bar moves up by that line. An upright phone spreads both
+   lines over its width: nine controls fit 336 px, a 360-px screen less the
+   bar's inset. */
+.wplayer {
+  --bar-line: 0px; --skip-raise: calc(132px + var(--bar-line));
+  touch-action: manipulation;   /* two quick taps seek: no zoom, no wait for one */
+}
+@media (max-width: 799.98px) {
+  .wplayer:has(.player__spacer:nth-last-child(n+8)) { --bar-line: 48px; }
+  .wplayer__row:has(> .player__spacer:nth-last-child(n+8)) { flex-wrap: wrap; row-gap: 4px; }
+}
+@media (max-width: 689.98px) {
+  .wplayer { --bar-line: 48px; }
+  .wplayer__row { flex-wrap: wrap; row-gap: 4px; justify-content: space-between; }
+}
+.wplayer__row > .player__spacer { flex: 1 1 calc(var(--bar-line) * 99); }
+.wplayer .vr-subs--raised { transform: translateY(calc(-120px - var(--bar-line))); }
+.wplayer .panel { bottom: calc(112px + var(--bar-line)); max-width: calc(100% - 2 * var(--gutter)); max-height: calc(100% - 112px - var(--bar-line) - var(--player-pad) - 64px); }
+@media (max-width: 480px) {
+  .wplayer__bar { left: var(--s-3); right: var(--s-3); }
+  .wplayer__row { column-gap: 0; }
+  .wplayer__row :is(.wpbtn, .wspeed) { width: 38px; }
+  .wplayer__row .pchip { width: 36px; }
+  /* the tracks: the chip's own list alone, side by side every name was cut */
+  .wplayer .panel__cols { grid-template-columns: minmax(0, 1fr); }
+  .wplayer[data-tracks="audio"] .panel__col:not([aria-label="Audio"]),
+  .wplayer[data-tracks="subs"] :is(.vr-colstack, .panel__col:not([aria-label="Subtitles"])),
+  .wplayer[data-tracks="quality"] .panel__col:not(.vr-quality) { display: none; }
+}
+/* held sideways there is no height over the bar for a list: it takes the
+   screen's, over the bar's end, like the phone app's side panel */
+@media (max-height: 480px) {
+  .wplayer .panel { top: var(--s-3); bottom: var(--s-3); max-height: none; }
+}
+/* no pointer that hovers: the slider would open with the tap that mutes and
+   lie over the clock (a phone has its own volume buttons), and a list of
+   keyboard shortcuts is of no use to a finger */
+@media (hover: none) {
+  .wplayer__row .wvol__range { display: none; }
+  .wplayer__row .wvol:is(:hover, :active, :has(:focus-visible)) + .wplayer__time { opacity: 1; }
+  .wkeysbtn { display: none; }
+}
 /* the speed button: text in a round button's place, wide enough for "0.75×"
    so the row does not move when the speed changes (the round buttons' own
    width in a narrow window, where every chip in the row is already an icon) */

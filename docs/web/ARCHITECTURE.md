@@ -118,7 +118,11 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   scrolls with the page (`position: relative; top: auto`); it always ends where the nav ends
   (the overlay-scrollbar strip). In a landscape window ≤ 500 px tall a title page's text
   rides up over the backdrop no further than the nav's foot; under 640 px the live download
-  state drops its width floor; under 480 px an episode's still takes a third of the card.
+  state drops its width floor; under 480 px an episode's still takes a third of the card and
+  the poster grids have the phone's three columns.
+- Search's genre cards stand 2, 4, 5 or 7 across (never a number that leaves the last of the
+  19 alone on its row), the few other lists in one row from 760 px, one below the other
+  under it. A chart with movies and shows has a tab list over its grid.
 - `screens.js` / `sheets.js` hold the phone's registries, minus Downloads and the offline
   sheet. Settings is the web's own; it has no My library row (the avatar's menu is the one
   way there), no subtitle size row (the player's Audio & Subtitles panel is the one
@@ -214,6 +218,17 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     timeout or when the pointer leaves the window; the cursor stays over a loading or
     error card. Every button has a tooltip naming its key, above the scrubber for the
     bottom row; a keyboard-focus tooltip fades after ~2.4 s.
+  - Finger (the site open in a phone's or tablet's browser): a tap on the picture shows
+    the controls, the next one hides them, and neither pauses — that is the button's, as
+    in the phone app; two quick taps on the left or right half seek ∓10 s. A finger's
+    pointer leaves with the lift, before its click, so enter / leave / move are the
+    mouse's alone.
+  - A window too narrow for the bar (under 690 px, or 800 px with more than six controls
+    after the clock) has it on two lines, transport over tracks and window buttons. Up to
+    480 px a track chip opens its own list alone; up to 480 px of height the lists take the
+    whole height, over the bar's end. Without a hovering pointer there is no volume slider
+    and no "?"; without the Fullscreen API (an iPhone) no full-screen button.
+    `e2e/scenarios/8p-web-touch-player.test.mjs` holds it at 393, 360 and 734 px.
   - Scrubber: a lighter fill and a hover preview (trickplay, chapter, time) follow
     the pointer. The bar's clock shows elapsed / total; a click flips it to time left
     and the time of day it ends ("−39:59 · ends 22:47", 24-hour, `endClock` in
@@ -283,7 +298,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     loading" (Retry from the position), and every request to reel-api has a 60 s deadline.
     An untagged trailer audio row reads "Original audio".
   - `player/stage.js` holds the pure pieces: `stageClicks` (a dblclick undoes only the pause
-    its own first click fired), `fullScreenStuck` (the "full screen didn't work" toast only
+    its own first click fired), `stageTaps` (a finger's), `fullScreenStuck` (the "full screen didn't work" toast only
     when the window neither grew nor covers 85 % of the screen — Chrome scales innerWidth
     with page zoom but not `screen.*`) and `chipName` ("Subtitles: English", "Audio:
     English DD+ 5.1"). While an error card is up, the busy ✕ is "Close trailer" / "Close
@@ -537,6 +552,8 @@ is not wired on the web): a click of any length stays a click.
 - Script branches: Login's error is `role=alert`, tied to its field (`aria-invalid`,
   `aria-describedby`); Overview's "more" is its own button; My library's Delete and
   LookupDetail's Add leave focus on the neighbour / the new status.
+- From 1200 px a movie's or episode's Details (makers, tracks, file) stand beside its text
+  column instead of below the cast and the rails, where the DOM has them (`pages.css`).
 - The Watched pill of a movie, episode or show page names what a click does while it is off:
   "Mark as watched" (neutral), then "Watched" (gold, `aria-pressed=true`). The action's label
   in MovieDetail and SeriesDetail, the same words on the phone (since 2026-11-28).

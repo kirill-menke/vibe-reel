@@ -1,5 +1,6 @@
-/* WebPlayer's small pure pieces: the picture's click / double-click, the
- * "full screen didn't take" check, and the track chips' accessible names. */
+/* WebPlayer's small pure pieces: the picture's click / double-click (a mouse)
+ * and tap / double-tap (a finger), the "full screen didn't take" check, and
+ * the track chips' accessible names. */
 
 /* A click on the picture pauses — a moment later (`dblMs`), so the two clicks
  * of a double click (full screen) don't pause and resume the film on the way
@@ -41,6 +42,41 @@ export function stageClicks({ pause, full, can, dblMs = 250, undoMs = 600, now =
       if (pausedAt && now() - pausedAt < undoMs && can()) pause();
       pausedAt = 0;
       full();
+    }
+  };
+}
+
+/* A finger on the picture (a phone's or a tablet's browser) never pauses: no
+ * pointer has brought the controls up before it, so the first tap does that
+ * and the next one takes them away — pausing is their button's, as in the
+ * phone app. Two quick taps on one half of the picture go back or forward
+ * instead, each further quick one again; controls only the first of them
+ * raised go down with the second.
+ *
+ *   const tp = stageTaps({ up, show, hide, seek, can });
+ *   el.onclick = () => tp.tap('left');
+ * `up()`: the controls are on screen. `can()` false (no player, a card up)
+ * drops a pending hide. */
+/** @typedef {'left' | 'right'} TapSide */
+/** @param {{ up: () => boolean, show: () => void, hide: () => void, seek: (side: TapSide) => void, can: () => boolean, tapMs?: number, runMs?: number, now?: () => number }} o */
+export function stageTaps({ up, show, hide, seek, can, tapMs = 300, runMs = 700, now = Date.now }) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  let last = { t: -Infinity, side: '', raised: false, run: false };
+  return {
+    /** @param {TapSide} side the half of the picture it landed on */
+    tap(side) {
+      clearTimeout(timer); // a hide the tap before was waiting with
+      const t = now();
+      if (side === last.side && t - last.t < (last.run ? runMs : tapMs)) {
+        if (last.raised) hide();
+        last = { t, side, raised: false, run: true };
+        seek(side);
+        return;
+      }
+      last = { t, side, raised: !up(), run: false };
+      if (last.raised) show();
+      else timer = setTimeout(() => can() && hide(), tapMs);
     }
   };
 }

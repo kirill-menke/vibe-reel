@@ -44,7 +44,6 @@
   --upnext-w: 380px;
   --trick-w: 240px;
   --trick-h: 135px;
-  --skip-raise: 132px;
   --player-pad: 20px;
   /* control sizes (F-10): pills 36 (chips, season pills, tabs), segmented 44,
      round icon buttons 36 in the page and 44 in the chrome */
@@ -402,7 +401,6 @@ html, body { overflow: hidden; }
 .wplayer__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; transition: opacity var(--dur-fast) linear; }
 .wplayer__video--dim { opacity: 0.5; }
 .wplayer .vr-cue { font-size: calc(clamp(22px, 2.3vw, 46px) * var(--sub-scale, 1)); }
-.wplayer .vr-subs--raised { transform: translateY(-120px); }
 
 .wplayer__chrome { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out); }
 .wplayer__chrome--hidden { opacity: 0; }
@@ -459,7 +457,7 @@ html, body { overflow: hidden; }
 /* Audio / Subtitles / Quality and Chapters: a popover over the right end of
    the bar, as tall as its lists (it scrolls past the top bar's line), not a
    full-height side panel */
-.wplayer .panel { top: auto; bottom: 112px; right: var(--gutter); z-index: 7; max-height: calc(100% - 112px - var(--player-pad) - 64px); }
+.wplayer .panel { top: auto; right: var(--gutter); z-index: 7; }   /* bottom: styles/player.css */
 .wplayer .panel .option { cursor: pointer; }
 
 /* skip chip and Up Next above the control bar */
