@@ -15,10 +15,43 @@
   padding-bottom: var(--s-8);
 }
 
-/* The phone fades its sort / filter row over the gutter because the row
-   scrolls there. Here it fits the window, and the fade would dim a focus
-   ring that reaches into the gutter. */
+/* Movies / Shows: what this is and how many at the left, how it is sorted and
+   filtered at the right, on one line that stays while the posters scroll: the
+   Sort control was a page of scrolling away from the middle of a library. The
+   bar spans the grid's rows, which is what lets it stick over all of them. */
+/* the phone fades its row over the gutter because the row scrolls there; here
+   it fits, and the fade would dim a focus ring that reaches into the gutter */
 .wapp .lib .chips { -webkit-mask-image: none; mask-image: none; }
+@media (min-width: 761px) {
+  .wapp .screen.lib {
+    --lib-bar: 68px;
+    display: grid; align-content: start;
+    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: calc(var(--wnav-h) + var(--lib-bar)) max-content max-content;
+    scroll-padding-top: calc(var(--wnav-h) + var(--lib-bar) + var(--s-3));
+  }
+  .wapp .lib > * { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .wapp .lib > .lib__more { grid-row: 3; }
+  .wapp .lib > .wtopmark { grid-area: auto; }
+  .wapp .lib > :is(.wtopbar, .chips, .lib__countrow, .count) {
+    grid-row: 1 / -1; align-self: start; position: sticky; top: var(--wnav-h); z-index: calc(var(--z-header) - 1);
+    display: flex; align-items: center; height: var(--lib-bar); margin-top: var(--wnav-h); padding-block: 0;
+  }
+  .wapp .lib > .wtopbar { grid-column: 1; padding-right: var(--s-4); }
+  .wapp .lib > :is(.lib__countrow, .count) { grid-column: 2; padding: 6px 0 0; }
+  .wapp .lib > .lib__countrow > .count { flex: none; padding: 0; }
+  .wapp .lib > .lib__countrow > .lib__clear { margin: 0 0 0 var(--s-2); }
+  .wapp .lib > .chips { grid-column: 3; }
+  .wapp .lib > .wtopbar::before {
+    content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: 100vw; height: 100%; pointer-events: none; opacity: 0;
+    background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 -1px 0 var(--line); transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .wapp:has(> .wnav--solid) .lib > .wtopbar::before { opacity: 1; }
+}
+.wapp .count { font: var(--t-callout); color: var(--text-dim); }
+/* one glass band, not two: no hairline between the navigation and the bar
+   under it (the Library's, Search's field) */
+.wapp:has(.route:not([hidden]) > :is(.lib, .srch--on)) > .wnav::before { box-shadow: none; }
 
 /* Grid captions get two lines (A-12): one line cut "The Shawshank
    Redemption" and made the three Lord of the Rings films the same "The Lord
@@ -39,7 +72,7 @@
 
 /* A tile reached by the grid's arrow keys (lib/gridkeys.js) — or by Tab —
    scrolls in clear of the navigation and a page's sticky bar above it. */
-.wapp .grid > .tile { scroll-margin-top: calc(var(--wnav-h) + 72px); scroll-margin-bottom: var(--s-6); }
+.wapp .grid > .tile { scroll-margin-top: calc(var(--wnav-h) + 80px); scroll-margin-bottom: var(--s-6); }
 
 /* Play on the poster under the pointer (lib/tileplay.js; the Movies and Shows
    grids, Home's Recently Added rails, Search's library matches): a round gold
@@ -94,3 +127,77 @@
 .wapp .srch--on .search__bg { transition: background-color var(--dur-base) var(--ease-out); }
 .wapp:has(> .wnav--solid) .srch--on .search__bg { background: var(--surface-3); }
 .wapp:has(> .wnav--solid) .srch--on .search__field:not(.search__field--focus) .search__bg { box-shadow: inset 0 0 0 1px var(--glass-line); }
+/* the field doesn't need the full width (its sticky glass bar does) */
+.search__field { max-width: 760px; }
+/* the clear button's cross is knocked out of its disc */
+.search .search__clear .i { color: #1c1c20; }
+
+/* Its three blocks of cards are the page's sections: headlines, at the gutter,
+   with the air between rails. */
+.wapp .srch .group { padding-top: var(--section-gap); }
+.wapp .srch .group:first-of-type { padding-top: var(--s-6); }
+.wapp .srch .group__label { padding: 0 var(--gutter) var(--s-4); font: var(--t-headline); letter-spacing: var(--t-headline-ls); color: var(--text); }
+.wapp .srch .catgrid { gap: var(--rail-gap); }
+/* The genres: nineteen, on rows that all end at the page's edge (a grid of
+   equal cards left a hole in its last one) — the first row wider, the rest
+   even. The spans are of the track count below. */
+.wapp .srch .catgrid:not(.catgrid--lists) { grid-template-columns: repeat(var(--cat-tracks), minmax(0, 1fr)); }
+.wapp .srch .catgrid:not(.catgrid--lists) > .catcard { grid-column: span var(--cat-span); height: clamp(112px, 8.6vw, 176px); aspect-ratio: auto; }
+.wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 5) { grid-column: span 7; }
+.srch { --cat-tracks: 35; --cat-span: 5; }                                /* 5 + 7 + 7 */
+@media (max-width: 1500px) {                                               /* 4 + 5 + 5 + 5 */
+  .srch { --cat-tracks: 20; --cat-span: 4; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 5) { grid-column: span 4; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 4) { grid-column: span 5; }
+}
+@media (max-width: 1100px) {                                               /* 3 + 4 × 4 */
+  .srch { --cat-tracks: 12; --cat-span: 3; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 5) { grid-column: span 3; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 3) { grid-column: span 4; }
+}
+@media (max-width: 700px) {                                                /* 1 + 9 × 2 */
+  .srch { --cat-tracks: 2; --cat-span: 1; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 5) { grid-column: span 1; }
+  .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(1) { grid-column: 1 / -1; }
+}
+/* the lists that aren't genres: their publisher's logo at the right */
+.wapp .srch .catgrid--lists .catcard--art { height: clamp(112px, 7.4vw, 152px); }
+@media (max-width: 700px) {
+  .wapp .srch .catgrid--lists { grid-template-columns: minmax(0, 1fr); }
+  .wapp .srch .catgrid--lists .catcard--art { height: 104px; }
+}
+.wapp .catcard__title { font: 650 calc(17 * var(--tu))/1.2 var(--font-ui); }
+
+/* ================================================================ a chart */
+/* its heading at the left and what is shown of it at the right, foot to foot */
+.wapp .chart .pagehead { padding-bottom: var(--s-4); }
+.wapp .chart__seg { width: min(100%, 520px); }
+@media (min-width: 1000px) {
+  .wapp .screen.chart { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: max-content; }
+  .wapp .chart > * { grid-column: 1 / -1; min-width: 0; }
+  .wapp .chart > .pagehead { grid-area: 2 / 1; }
+  .wapp .chart > .chart__bar { grid-area: 2 / 2; align-self: end; display: flex; align-items: center; }
+  .wapp .chart > .chart__bar > .pills { padding: 0 0 var(--s-4); }
+  .wapp .chart > .chart__bar > .chart__seg { width: 440px; padding: 0 var(--gutter) var(--s-4) var(--s-4); --seg-h: 32px; }
+}
+
+/* ================================================================== grids */
+/* One step denser in a narrow window. At ≤ 900 px four columns made each
+   poster ~200 px wide — bigger than at 1000 px (6 columns, ~144 px). */
+@media (max-width: 900px) { :root { --wgrid-cols: 5; } }
+@media (max-width: 720px) { :root { --wgrid-cols: 4; } }
+@media (max-width: 480px) { :root { --wgrid-cols: 3; } }   /* a phone's browser: the app's three */
+
+/* The hover ring and the focus ring sit outside the art frame. Two things
+   clipped them:
+   - grid tiles carry the phone's constant `content-visibility: auto`, whose
+     paint containment cut the ring on three sides (Chrome and Firefox alike).
+     A desktop lays a grid out cheaply; `visible` is just as constant, so the
+     Chromium leak on a *switching* content-visibility doesn't apply.
+   - a rail's track clips vertically (overflow-x: auto); room above and
+     below, taken back by a negative margin, keeps the tiles where they were. */
+.wapp :is(.lib__grid, .chart__grid, .srch__grid) > .tile { content-visibility: visible; }
+.wapp .rail__track { padding-block: 20px; margin-block: -20px; }
+/* a finished title in a library that is mostly finished: its tick says so,
+   the poster keeps its colours */
+.wapp .tile--watched .tile__frame > .art { opacity: 0.86; }

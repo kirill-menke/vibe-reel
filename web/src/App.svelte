@@ -18,6 +18,7 @@
   import Toast from '$p/components/Toast.svelte';
   import OfflineBanner from '$p/components/OfflineBanner.svelte';
   import ActionSheet from '$p/components/ActionSheet.svelte';
+  import Backdrop from './components/Backdrop.svelte';
   import WebNav from './components/WebNav.svelte';
   import WebPlayer from './player/WebPlayer.svelte';
   import { conn, checkServer } from '$p/lib/conn.svelte.js';
@@ -177,8 +178,8 @@
   let solid = $state(false);
   /** @type {IntersectionObserver | null} */
   let solidIo = null;
-  /** @type {Element | null} */
-  let solidOf = null;
+  /** the shown page's scroller (Backdrop fades the artwork with it) @type {HTMLElement | null} */
+  let solidOf = $state.raw(null);
   /** @param {HTMLElement | null} sc */
   function watchSolid(sc) {
     if (sc === solidOf) return;
@@ -217,7 +218,7 @@
   onMount(() => {
     const again = () => {
       insetW = -1;
-      measureScrollbar(solidOf instanceof HTMLElement ? solidOf : null);
+      measureScrollbar(solidOf);
     };
     addEventListener('resize', again);
     return () => removeEventListener('resize', again);
@@ -336,8 +337,9 @@
 
   /* ------------------------------------------------------------- sheets ---- */
   const SheetComp = $derived(R.sheet ? sheets[R.sheet.name] : null);
-  /* popovers hang under their nav button; everything else is a dialog */
-  const POPOVER = new Set(['accounts', 'notifications']);
+  /* popovers hang under what opened them (their nav button; the Library's
+   * Genre control, sheets/Genres.svelte); everything else is a dialog */
+  const POPOVER = new Set(['accounts', 'notifications', 'filter']);
   const sheetKind = $derived(R.sheet && POPOVER.has(R.sheet.name) ? 'popover' : 'dialog');
 
   /* Escape closes the sheet — unless a confirm (Sign out?) or a context menu
@@ -492,7 +494,10 @@
      outside it, and `inert` keeps Tab / the screen reader in it too — as for
      every other modal that holds a key in MODAL (lib/modal.svelte.js) -->
 <div class="wapp" class:wapp--player={R.modal === 'player'} inert={(!!R.sheet && !!SheetComp) || MODAL.holds.length > 0 || undefined}>
-  {#if shell}<WebNav {solid} />{/if}
+  {#if shell}
+    <Backdrop scroller={solidOf} />
+    <WebNav {solid} />
+  {/if}
 
   <div class="stage wstage" bind:this={stage} onscrollcapture={onScroll}>
     {#if shell}

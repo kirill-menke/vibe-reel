@@ -15,24 +15,185 @@
    spilling past the page edge or clipping mid-word without an ellipsis (A-05) */
 .wapp :is(.detail__title, .episode__title, .person__name, .mylib .row__title) { overflow-wrap: anywhere; }
 
-/* The title's logo in the place of its name, which it may stand wider than */
-.wapp .detail__title { --logo-side: clamp(130px, 11.4vw, 250px); --logo-w: clamp(250px, 30vw, 600px); --logo-h: clamp(80px, 8.2vw, 172px); --logo-line: calc(clamp(44px, 3.2vw, 68px) * 1.02); }
-.wapp .detail__title.titleart--logo { max-width: none; }
-
-/* The season bar's glass on the bar itself (not a z-index −1 ::before), and
-   nearly opaque: episode text under the pinned bar must not read through even
-   where backdrop-filter doesn't render (Firefox's WebRender on some GPUs).
-   The blur stays on permanently — only the tint fades in at the pin point —
-   so the layer isn't created mid-scroll (the phone's MOT-09 reason). */
-.wapp .detail__pills::before { content: none; }
-.wapp .detail__pills {
-  --pages-bar-bg: rgba(18, 18, 22, 0.94);
-  background-color: rgba(18, 18, 22, 0);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  transition: background-color var(--dur-fast) linear, box-shadow var(--dur-fast) linear;
+/* ============================================================ title pages */
+/* Movie, episode, show, not in the library, downloading. The picture is behind
+   the page (components/Backdrop.svelte); the page is one grid whose first row
+   is the first screen: the hero only holds its height (--backdrop-h, with the
+   head of the cast peeking in under it; a show stops where its seasons and the
+   first row of episodes fit too), the text stands at its foot, and a film's
+   facts beside it. A text taller than that makes the row taller, so it never
+   leaves the window's top, whatever its size (S1-4). */
+/* max-content rows: in a grid as tall as the window an `auto` one is only as
+   tall as its item's own min-height once the page is longer than that (the
+   cast stood on the second row of episodes) */
+.wapp .screen:has(> .detail__hero) { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; }
+.wapp .screen:has(> .detail__hero) > * { grid-column: 1 / -1; min-width: 0; }
+.wapp .screen > .detail__hero { grid-row: 1; height: var(--backdrop-h); clip-path: none; pointer-events: none; }
+.wapp .screen:has(> .detail__pills) > .detail__hero { height: var(--backdrop-h-show); }
+/* no artwork: only as tall as the text */
+.wapp .screen > .detail__hero--empty { height: 0; }
+.wapp .screen > .detail__body {
+  grid-row: 1; align-self: end; margin: 0; max-width: min(1240px, 100%);
+  padding: calc(var(--wnav-h) + var(--s-6)) var(--gutter) 0;
+  flex-flow: row wrap; align-items: center; gap: var(--s-4) var(--s-3);
 }
-.wapp .detail__pills.pills--sticky { background-color: var(--pages-bar-bg); box-shadow: inset 0 -1px 0 var(--line); }
 
+/* the text: title, one line of facts with the file's badges, synopsis, how far
+   along it is, the buttons — in the TV's order, whatever the DOM's (a reader
+   and Tab meet the buttons before the synopsis' "more", as before) */
+.wapp .detail__body > *, .wapp .detail__head > * { flex: 1 1 100%; min-width: 0; }
+.wapp :is(.detail__head, .detail__buttons) { display: contents; }
+.wapp .detail__head > .detail__eyebrow { order: -3; font: var(--t-callout); letter-spacing: 0; }
+.wapp .detail__head > .detail__series { order: -3; flex: 0 0 auto; margin-right: 100%; }
+.wapp .detail__head > .detail__title { order: -2; }
+.wapp .detail__head > :is(.meta, .detail__genres), .wapp .detail__body > :is(.techbadges, .detail__badgeslot) { order: -1; flex: 0 1 auto; margin-right: var(--s-1); }
+.wapp .detail__body > .detail__badgeslot { height: auto; min-height: 26px; }
+/* what follows the facts starts a line of its own */
+.wapp .detail__body > .overview-wrap { order: 0; margin-right: max(0px, calc(100% - 68ch)); }
+.wapp .detail__body > .detail__hint { order: 1; }
+.wapp .detail__body > .detail__resume { order: 2; }
+.wapp .detail__body > :is(.btn, .actions, .skel--pill), .wapp .detail__buttons > :is(.btn, .detail__morph) { order: 3; }
+.wapp .detail__body > .actions { order: 4; }
+.wapp .detail__noteslot { order: 5; }
+
+/* a two- or three-word title on one line ("Spider-Man: Brand New Day"), a long
+   one at most three lines (the nav bar carries the whole title) */
+.wapp .detail__title { padding-right: max(0px, calc(100% - 22ch)); }
+.wapp .detail__title--long {
+  font-size: clamp(36px, 2.6vw, 54px); padding-right: max(0px, calc(100% - 34ch));
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+/* The title's logo stands in the place of its name, which it may be wider than.
+   The text is held at its foot here, so a logo of any height grows upwards by
+   itself (the phone reserves the tallest one's room instead); until it is
+   there, the line keeps a middling one's. */
+.wapp .detail__title { --logo-side: clamp(130px, 11.4vw, 250px); --logo-w: clamp(250px, 30vw, 600px); --logo-h: clamp(80px, 8.2vw, 172px); }
+.wapp .detail__title.titleart--art { order: -2; min-height: 0; margin-top: 0; }
+.wapp .detail__title.titleart--logo { padding-right: 0; }
+.wapp .detail__title.titleart--wait { min-height: calc(var(--logo-h) * 0.7 + var(--logo-air)); }
+
+.wapp .detail__head > :is(.meta, .detail__genres) { font: 500 calc(15 * var(--tu))/1.4 var(--font-ui); color: var(--text-dim); }
+.wapp .meta__cert { height: 20px; padding: 0 6px; font-size: calc(12 * var(--tu)); }
+.wapp .overview { color: var(--text); opacity: 0.86; text-wrap: pretty; }
+.wapp .overview--clamp { -webkit-line-clamp: 4; line-clamp: 4; }
+/* "more" ends the clamped last line. The page behind it has no one colour to
+   fade into, so the text itself fades out under the word. */
+.wapp .overview__more--inline { padding-left: 0; background: none; }
+.wapp .overview-wrap:has(> .overview__more--inline) > .overview {
+  -webkit-mask: linear-gradient(270deg, transparent 3.2em, #000 6.4em) 0 100% / 100% 1.5em no-repeat, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 1.5em) no-repeat;
+  mask: linear-gradient(270deg, transparent 3.2em, #000 6.4em) 0 100% / 100% 1.5em no-repeat, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 1.5em) no-repeat;
+}
+
+/* the file's badges: quiet, one weight, big enough to read at arm's length */
+.techbadges { gap: 6px; }
+.tech, .tech--strong {
+  height: 24px; padding: 0 8px; border-radius: 6px; font: 650 calc(12.5 * var(--tu))/1 var(--font-ui); letter-spacing: 0.01em;
+  color: var(--text-dim); background: var(--glass); box-shadow: none;
+}
+
+/* a fixed length reads as progress, with the time right after it */
+.wapp .detail__resume { font: var(--t-callout); }
+.wapp .detail__resume .progress { flex: 0 1 320px; }
+
+/* ---- the buttons: one row on every title page ---- */
+.wapp :is(.detail__body, .detail__buttons) > :is(.btn--block, .btn--primary) { flex: 0 0 auto; width: auto; min-width: 184px; padding: 0 var(--s-6); }
+.wapp .detail__body > .actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; gap: var(--s-2); }
+/* LookupDetail / PendingDetail: the live state's line changes width with every
+   poll — room for "43% · 7.4 MB/s · 1 h 12 min left", so the actions beside it
+   hold still — and its note takes the line under the buttons */
+.wapp .detail__morph { flex: 0 0 auto; min-width: 220px; }
+.wapp .detail__morph .btn { padding: 0 var(--s-6); }
+.wapp .detail__morph:has(.btn__pct) { min-width: 360px; }
+.wapp .detail__noteslot { flex: 1 1 100%; min-height: 1lh; font: var(--t-callout); margin-top: calc(var(--s-1) * -1); }
+.wapp .detail__noteslot .detail__note { font: inherit; text-align: left; max-width: 90ch; }
+
+/* secondary actions: glass pills, icon and word */
+.wapp .action {
+  flex: none; flex-direction: row; gap: 6px; min-width: 0; height: var(--btn-h); padding: 0 var(--s-5) 0 10px; white-space: nowrap;
+  border-radius: var(--r-pill); background-color: var(--glass); color: var(--text); font: var(--t-button);
+  transition: background-color var(--dur-fast) linear, transform var(--dur-fast) var(--ease-out);
+}
+.wapp .action__icon { width: 32px; height: 32px; background: none; }
+.wapp .detail__body .btn:not(:disabled):not(.btn--status):active { transform: scale(0.98); }
+
+/* ---- a film's or an episode's facts (makers, tracks, file) ----
+   Beside its text, foot to foot, where the window has the room; below the cast
+   where it hasn't. Beside the text they need no heading of their own. */
+@media (min-width: 1200px) {
+  .wapp .screen:has(> .detail__kvsec) { grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 520px); }
+  .wapp .screen:has(> .detail__kvsec) > .detail__body { grid-column: 1; }
+  .wapp .screen > .detail__kvsec { grid-area: 1 / 2; align-self: end; padding: 0 var(--gutter) 0 0; }
+  .wapp .detail__kvsec > .section__head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .wapp .detail__kvsec > .kv { padding: 2px 0 2px var(--s-5); border-left: 1px solid var(--line); }
+}
+.wapp .kv dt { color: var(--text-dim); }
+.wapp .kv dd { color: var(--text); opacity: 0.9; }
+
+/* ---- seasons and episodes ---- */
+/* Season pills wrap instead of scrolling sideways: the scroller hides its bar
+   and a mouse wheel scrolls the page, so a long show's later seasons were
+   out of reach without Shift+wheel. */
+.wapp .pills { flex-wrap: wrap; overflow: visible; }
+.wapp .detail__gap { height: var(--s-5); }
+/* The pinned season bar's glass is nearly opaque: episode text under it must
+   not read through even where backdrop-filter doesn't render (Firefox's
+   WebRender on some GPUs). It fades in with its own layer (the phone's
+   ::before): at rest the bar stands on the artwork, and a blur there was a
+   band across the picture. */
+.wapp .detail__pills::before { background: rgba(18, 18, 22, 0.94); }
+
+/* Episodes: the TV's cards, still on top, several to a row — a season's episodes
+   are looked over by their pictures, and the row starts on the first screen.
+   Name, then number · length · how far you are, then two lines of synopsis. */
+.wapp .detail__episodes { padding-top: 0; }
+.wapp .episodes.detail__episodes {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--still-w)), 1fr)); gap: var(--s-8) var(--rail-gap);
+  align-content: start; padding: var(--s-3) var(--gutter) 0;
+}
+.wapp .detail__episodes .episode {
+  grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding: 0; background: none; border-radius: var(--r-thumb);
+}
+.wapp .detail__episodes .episode__still { width: 100%; }
+.wapp .detail__episodes .episode__head { flex-flow: row wrap; gap: 3px 10px; }
+.wapp .detail__episodes .episode__title { order: -1; flex: 1 1 100%; }
+.wapp .detail__episodes .episode__overview { font-size: calc(14 * var(--tu)); margin-top: -4px; color: var(--text-dim); }
+.wapp .detail__episodes .detail__epskel { grid-template-columns: minmax(0, 1fr); padding: 0; align-content: start; }
+.wapp .detail__episodes .detail__epskel .skel--thumb { width: 100%; }
+.wapp .detail__sum { padding-block: var(--s-3) 0; }
+.wapp .episode:not([tabindex]) { cursor: default; }
+/* a playable one says so on its still, as Continue Watching does */
+.wapp .episode[tabindex] .episode__still::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='28' fill='%23e6b450'/%3E%3Cpath d='M22 17.5v21a1.2 1.2 0 0 0 1.8 1l16.6-10.5a1.2 1.2 0 0 0 0-2L23.8 16.5a1.2 1.2 0 0 0-1.8 1z' fill='%230a0a0c'/%3E%3C/svg%3E") center / clamp(44px, 16%, 60px) no-repeat,
+    rgba(10, 10, 12, 0.32);
+  opacity: 0; transition: opacity var(--dur-base) var(--ease-out); pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) { .wapp .episode[tabindex]:hover .episode__still::after { opacity: 1; } }
+.wapp .episode[tabindex]:focus-visible .episode__still::after { opacity: 1; }
+/* a narrow window: a list again, still beside name — one card a row was a
+   screen per episode */
+@media (max-width: 699.98px) {
+  .wapp .episodes.detail__episodes { gap: var(--s-5); }
+  .wapp .detail__episodes .episode { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); align-items: center; gap: var(--s-2) var(--s-3); }
+  .wapp .detail__episodes .episode__overview { margin-top: 0; }
+  .wapp .detail__episodes .detail__epskel { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); align-items: center; }
+}
+
+/* =============================================================== settings */
+/* settings-like pages read as a column, not a 2560-px-wide list */
+.wapp .settings > .pagehead { max-width: 900px; }
+.wapp .settings .group__label { padding-left: var(--gutter); font: var(--t-button); letter-spacing: -0.01em; color: var(--text); }
+.wapp .settings .group__foot { padding-left: var(--gutter); }
+/* one column of ≤ 720 px (a switch 840 px from its label was a long way for
+   the eye), two side by side once the window has room */
+.wsettings__cols { display: grid; grid-template-columns: minmax(0, 720px); align-items: start; }
+@media (min-width: 1400px) {
+  .wsettings__cols { grid-template-columns: repeat(2, minmax(0, 680px)); }
+  /* every list insets by the gutter on both sides: pull the second column
+     in, or the two cards stood two gutters (up to 128 px) apart */
+  .wsettings__col + .wsettings__col { margin-left: calc(var(--s-6) - var(--gutter)); }
+}
 /* Settings fits a 1440×900 window (A-17): the page kept the phone's 64-px
    tab-bar clearance under its last footnote — 22 px of scroll for nothing */
 .wapp .screen.settings { padding-bottom: var(--s-8); }
@@ -95,55 +256,23 @@
    the empty Art's tonal placeholder painted over them (A-09) */
 .wapp .person__photo > .art:not(:has(img)) { background: none; }
 
-/* Loading skeletons in the desktop layout (A-14): the title page's
-   placeholders were the phone's — a 990-px block button, round actions on a
-   line of their own, overview lines across the whole column — so everything
-   jumped when the page landed. Title at the title's size, the 200-px Play
-   pill and two action pills on one row, the overview at its reading width. */
-.wapp .detail__skel-late .detail__head > .skel--line-lg { width: min(440px, 100%) !important; height: 47px !important; }
-.wapp .detail__skel-late .detail__head > .skel--line { height: 18px; }
-.wapp .detail__body > .skel--pill { flex: 0 0 200px; }
-.wapp .detail__skelaction { width: 124px; height: var(--btn-h); border-radius: var(--r-pill); background: var(--surface-2); opacity: 0.7; }
+/* Loading skeletons in the desktop layout (A-14): title at the title's size,
+   the Play pill and two action pills on one row, the synopsis at its reading
+   width — where the page will put them. */
+.wapp .detail__skel-late .detail__head > .skel--line-lg { order: -2; flex: 0 0 min(440px, 100%); margin-right: 100%; height: 47px !important; }
+.wapp .detail__skel-late .detail__head > .skel--line { order: -1; flex: 0 0 auto; height: 16px; }
+.wapp .detail__body > .skel--pill { flex: 0 0 184px; }
+.wapp .detail__skelaction { width: 124px; height: var(--btn-h); border-radius: var(--r-pill); background: var(--glass); opacity: 0.7; }
 .wapp .detail__skelaction:nth-child(2) { width: 144px; }
 .wapp .detail__skelaction:nth-child(3) { display: none; }
 .wapp .detail__skelaction > .skel { display: none; }
-.wapp .detail__body > .skel-stack { max-width: 75ch; }
+.wapp .detail__body > .skel-stack { order: 0; margin-right: max(0px, calc(100% - 68ch)); }
 /* a person opened from a link has no name until the record lands: a name and
    a facts line in the header's text column, beside the photo */
 .wapp .person__name:empty { width: min(320px, 100%); min-height: 47px; border-radius: var(--r-xs); background: var(--surface-2); opacity: 0.7; }
 .wapp .person__name:empty::after {
   content: ""; display: block; position: relative; top: calc(47px + var(--s-2)); width: 55%; height: 16px;
   border-radius: var(--r-pill); background: var(--surface-2);
-}
-
-/* A film's or an episode's details (makers, tracks, file) stand beside its
-   synopsis where the window has the room, not below the cast and the rails:
-   the page is one column, but for its text's row, where they follow the text
-   column (at most 1080 px). Foot to foot with it, so they stay under the
-   backdrop. */
-@media (min-width: 1200px) {
-  .wapp .screen:has(> .detail__kvsec) {
-    display: grid; align-content: start;
-    grid-template-columns: minmax(0, 1080px) clamp(360px, 31vw, 560px) minmax(0, 1fr);
-  }
-  .wapp .screen:has(> .detail__kvsec) > * { grid-column: 1 / -1; min-width: 0; }
-  .wapp .screen:has(> .detail__kvsec) > .detail__body { grid-column: 1; grid-row: 2; align-self: start; }
-  .wapp .screen > .detail__kvsec { grid-column: 2; grid-row: 2; align-self: end; padding: 0; }
-  .wapp .detail__kvsec > * { padding-left: 0; }
-}
-
-/* A very short window (320 × 200 = 400 % zoom): the title column rides
-   2.6 × 64 px up over the backdrop's foot, and the landscape hero is only
-   66 % of the window — 132 px there, so the column started 34 px above the
-   window and its h1 could not be seen or scrolled to (S1-4). It now rides up
-   no further than the navigation's foot; wherever the hero has the room
-   (any window over ~280 px tall) that is the full 2.6 × 64 as before. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .wapp .detail__hero:not(.detail__hero--empty) + .detail__body {
-    margin-top: calc(-1 * clamp(0px, min(var(--backdrop-h), 66dvh) - var(--wnav-h) - var(--s-2), var(--s-16) * 2.6));
-  }
-  /* …and a logo no higher than the line it stands for */
-  .wapp .detail__title { --logo-side: 96px; --logo-h: var(--logo-line); }
 }
 
 /* A narrow window: the live download state keeps to the column (S1-5). Its
@@ -163,3 +292,46 @@
   .wapp .detail__resume .progress { flex: 1 1 100%; }
   .wapp .detail__resume > span { max-width: 100%; }
 }
+
+/* ================================================================= person */
+/* A portrait as it is (the phone cuts a circle out of it) in a column of its
+   own that stays while the filmography scrolls, everything else beside it. */
+.wapp .screen:has(> .person__head) { --person-photo: clamp(200px, 15.6vw, 330px); }
+.wapp .person__photo { height: auto; aspect-ratio: 2 / 3; border-radius: var(--r-card); box-shadow: var(--shadow-float); }
+.wapp .person__photo .cast__initials { font-size: 64px; }
+.wapp .person__name { max-width: 24ch; }
+.wapp .person__bio .overview-wrap { max-width: 75ch; }
+@media (min-width: 900px) {
+  .wapp .screen:has(> .person__head) {
+    --person-top: calc(var(--wnav-h) + var(--s-6));
+    display: grid; align-content: start; column-gap: var(--s-10);
+    grid-template-columns: calc(var(--gutter) + var(--person-photo)) minmax(0, 1fr); grid-template-rows: repeat(4, max-content) 1fr;
+  }
+  .wapp .screen:has(> .person__head) > * { grid-column: 2; min-width: 0; }
+  .wapp .person__head { display: contents; text-align: left; }
+  /* (a margin, not the page's padding: a sticky box stops short of that) */
+  .wapp .person__photo { grid-area: 1 / 1 / -1 / 2; align-self: start; justify-self: end; margin-top: var(--person-top); position: sticky; top: var(--person-top); }
+  .wapp .person__name { grid-area: 1 / 2; padding-top: calc(var(--person-top) + var(--s-3)); }
+  .wapp .person__facts { grid-area: 2 / 2; padding-top: var(--s-2); }
+  .wapp .person__bio { grid-row: 3; padding: var(--s-4) var(--gutter) 0 0; }
+  .wapp .screen:has(> .person__head) > :is(.section, .person__err) { grid-row: 4; }
+  .wapp .person__head ~ .section :is(.section__head, .chips, .grid) { padding-left: 0; }
+  .wapp .person__head ~ .section .grid { grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 9.4vw, 190px), 1fr)); }
+}
+@media (max-width: 899.98px) {
+  .wapp .screen:has(> .person__head) { --person-photo: 150px; --grid-cols: var(--wgrid-cols); }
+}
+
+/* ============================================================= my library */
+/* the quota is a card, the titles as many beside each other as fit: one column
+   of them left two thirds of the window empty and hid most of a library */
+.wapp .mylib > :not(.group:has(.mylib__item)) { max-width: 720px; }
+.wapp .mylib .list:has(> .mylib__item) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--s-3); border-radius: 0; background: none; overflow: visible; }
+.wapp .mylib__item { border-radius: var(--r-card); background: var(--surface-1); overflow: hidden; }
+.wapp .mylib__item + .mylib__item::before { content: none; }
+.wapp .mylib__status.is-in { color: var(--text-faint); }
+.wapp .mylib .group__label { padding-left: var(--gutter); font: var(--t-button); letter-spacing: -0.01em; color: var(--text); }
+.wapp .mylib .group__foot { padding-left: var(--gutter); }
+/* the way to delete is there, not shouting from every row */
+.wapp .mylib__del { color: var(--text-faint); transition: color var(--dur-fast) linear, background-color var(--dur-fast) linear; }
+.wapp .mylib__del:is(:hover, :focus-visible):not(:disabled) { color: var(--danger); }

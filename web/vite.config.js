@@ -49,11 +49,14 @@ const REDIRECTS = new Map([
   [path.join(phone, 'components/TopBar.svelte'), path.join(web, 'components/TopBar.svelte')],
   [path.join(phone, 'components/Rail.svelte'), path.join(web, 'components/Rail.svelte')],
   // the pushed pages' header lives in WebNav (the one desktop bar)
-  [path.join(phone, 'components/NavBar.svelte'), path.join(web, 'components/NavBar.svelte')]
+  [path.join(phone, 'components/NavBar.svelte'), path.join(web, 'components/NavBar.svelte')],
+  // Home's and the title pages' artwork lives behind the page (components/Backdrop.svelte)
+  [path.join(phone, 'lib/carousel.js'), path.join(web, 'lib/carousel.js')],
+  [path.join(phone, 'components/detail/DetailHero.svelte'), path.join(web, 'components/DetailHero.svelte')]
 ]);
 /* a variant that wraps the phone original imports it under its real path */
 const WRAPPERS = new Set([path.join(web, 'lib/gestures.js')]);
-const NAMES = /(nav\.svelte|focus|lifecycle|offline\.svelte|homesnap\.svelte|push|restore\.svelte|gestures|Sheet\.svelte|TopBar\.svelte|Rail\.svelte|NavBar\.svelte)(\.js)?$/;
+const NAMES = /(nav\.svelte|focus|lifecycle|offline\.svelte|homesnap\.svelte|push|restore\.svelte|gestures|carousel|Sheet\.svelte|TopBar\.svelte|Rail\.svelte|NavBar\.svelte|DetailHero\.svelte)(\.js)?$/;
 
 const moduleRedirects = {
   name: 'web-module-redirects',

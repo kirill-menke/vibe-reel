@@ -25,7 +25,7 @@
      overflow: hidden, which cut an outside ring away completely. The first
      and last row take the list's corners so the ring follows the card.
    - fields ring their box (the input itself has none).
-   - tiles ring their artwork: a dark gap + a gold ring, and a gold title. */
+   - tiles and episodes ring their artwork: a dark gap + a gold ring. */
 :root {
   --ring-w: 2px;
   --ring-gap: 2px;
@@ -34,7 +34,7 @@
 }
 :focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: var(--ring-gap); }
 :is(.btn, .row, .chip, .pill, .seg__opt, .switch, .action, .iconbtn, .avatarbtn, .closebtn, .cast, .catcard,
-  .option, .episode, .tile__add, .tileplay, .notif, .ctx__item, .actsheet__btn):focus-visible {
+  .option, .tile__add, .tileplay, .notif, .ctx__item, .actsheet__btn):focus-visible {
   outline: var(--ring-w) solid var(--ring); outline-offset: var(--ring-gap);
 }
 :is(.btn--primary, .switch--on, .wnav__skip, .actsheet__btn:not(.actsheet__btn--danger, .actsheet__btn--cancel)):focus-visible { outline-color: var(--ring-on-gold); }
@@ -61,9 +61,8 @@
 .field--error .field__box { box-shadow: inset 0 0 0 var(--ring-w) var(--danger); }
 /* tiles: the ring sits on the art, not round art + caption (a tile's
    content-visibility clipped an outer ring to the caption side) */
-.tile:focus-visible { outline: none; }
-.tile:focus-visible .tile__frame { box-shadow: 0 0 0 var(--ring-gap) var(--bg), 0 0 0 calc(var(--ring-gap) + var(--ring-w)) var(--ring), var(--shadow-float); }
-.tile:focus-visible .tile__title { color: var(--gold); }
+:is(.tile, .episode):focus-visible { outline: none; }
+:is(.tile:focus-visible .tile__frame, .episode:focus-visible .episode__still) { box-shadow: 0 0 0 var(--ring-gap) var(--bg), 0 0 0 calc(var(--ring-gap) + var(--ring-w)) var(--ring), var(--shadow-float); }
 .catcard:focus-visible { outline-offset: 3px; }
 
 /* ============================================================== the font */
@@ -98,7 +97,6 @@
 .episode__title, .catcard__title { font-size: calc(16 * var(--tu)); }
 /* the navigation and the action pills are buttons (16), not a 15 between */
 .wnav__tab, .action { font: var(--t-button); }
-.wnav__tab .i { width: var(--icon-xs); height: var(--icon-xs); }
 .wnav__skip { font: var(--t-button); }
 .wnav__name { font-size: calc(26 * var(--tu)); }
 /* the player's own px (sizes kept, now scaled by --tu) */
@@ -115,13 +113,12 @@
 /* Two pill heights (F-10): 36 for chips, season pills and nav tabs (the chip
    was 34), 44 for segmented options (--seg-h, web.css §1). Round icon buttons
    are 36 in the page and 44 in the chrome (nav, back). Primary buttons have
-   one shape on Home's hero and the title pages: 32 px sides, at least 200 px
-   wide (the hero's Resume was 24 px / 147 px). */
+   one shape on Home's hero and the title pages: at least 184 px wide. */
 .chip { height: var(--btn-h-sm); }
-.hero__actions > .btn { padding: 0 var(--s-8); }
-/* …in a window with room for it: at 320 px (400 % zoom) a 200-px Resume
+.hero__actions > .btn { padding: 0 var(--s-6); }
+/* …in a window with room for it: at 320 px (400 % zoom) one that wide
    pushed Details past the edge (S1-1) */
-@media (min-width: 640px) { .hero__actions > .btn--primary { min-width: 200px; } }
+@media (min-width: 640px) { .hero__actions > .btn--primary { min-width: 184px; } }
 
 /* ================================================================ states */
 /* Pressed (F-06): every button-like control gives under the mouse, as the
@@ -136,33 +133,46 @@
 .switch:not([disabled]):active::after { width: calc(var(--switch-h) - 4px + 7px); }
 .switch--on:not([disabled]):active::after { transform: translateX(calc(var(--switch-w) - var(--switch-h) - 7px)); }
 
-/* Selected / current (F-09): gold on --gold-soft, as SPEC has it ("gold
-   marks the active tab, selection") and as chips, the open bell / avatar
-   and action pills already were. A season pill was a solid white fill — the
-   brightest thing on the page for "this one is showing". The segmented
-   control keeps its neutral thumb: it is a switch between views, its labels
-   are on the thumb. (The current nav tab is the shell's: see its notes.) */
-.pill--active { background: var(--gold-soft); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-line); }
-@media (hover: hover) and (pointer: fine) {
-  :is(.pill--active, .chip--on, .action--on, .wnav__btn--on, .wnav__tab--on):not(:disabled):hover {
-    background-color: rgba(230, 180, 80, 0.22); background-image: none;
-  }
-}
+/* Selected / current (F-09): white glass, as on the TV — gold is the main
+   action's, the keyboard ring's and the watched line's. One look for the
+   current section, the season on screen, a filter that is on, an open bell. */
+:is(.pill--active, .chip--on, .wnav__btn--on) { background: var(--selected); color: var(--text); box-shadow: none; }
+.action--on { color: var(--text); }
+.action--on .action__icon { background: none; color: var(--gold); }
 
-/* the title pages' action pills (their hover lives in web.css "lane: detail"
-   as a solid #303038 / gold .24): the same tint and gold as everything else */
-@media (hover: hover) and (pointer: fine) {
-  .wapp .action:not(:disabled):hover { background-color: var(--surface-2); background-image: linear-gradient(var(--hover-tint), var(--hover-tint)); }
-  .wapp .action--on:not(:disabled):hover { background-color: rgba(230, 180, 80, 0.22); background-image: none; }
-}
+/* the account signed in, a choice in a list: the tick is the mark */
+:is(.row--selected, .row--action) .row__title { color: var(--text); }
+.avatar, .accounts__add { background: var(--selected); color: var(--text); }
+.notif--unseen::before { background: var(--text); }
+
+/* Watched: a dark disc with a gold check — on a poster the solid gold one
+   outshone the artwork of a library that is mostly watched. */
+.tick:not(.tick--hollow) { background: rgba(10, 10, 12, 0.84); color: var(--gold); }
+
+/* Downloading is white, how far you have watched is gold: the two are never
+   the same line. */
+.ring--glass .ring__value, .action__ring .ring__value { stroke: var(--text); }
+:is(.btn--status .btn__pct, .pill__pct, .tile__sub--gold, .notif__time--gold) { color: var(--text); }
+.badge--gold:not(.badge--rank) { background: #fff; color: #111; }
+.btn--status .btn__fill { background: var(--glass); }
+.episode__status { color: var(--text-dim); }
+.episode__status .i { color: var(--gold); }
+
+/* A word that is a control (Clear filters, Select all) or a heading's kicker
+   needs no colour of its own. */
+.btn--text { color: var(--text); }
+:is(.hero__eyebrow, .pagehead__eyebrow, .group__label) { font: var(--t-callout); letter-spacing: 0; text-transform: none; color: var(--text-dim); }
 
 /* Disabled (F-17): one opacity, SPEC's 40 % (the action pills had 50 %). */
 .wapp .action:disabled, .btn[disabled], .switch[disabled], .ctx__item:disabled { opacity: var(--disabled-opacity); }
 
-/* Artwork hover (F-05): the gold-line ring, like tiles and cast photos — the
-   category cards brightened and drew an inset hairline instead. */
+/* Artwork hover (F-05): tiles are in web.css §5; the category cards, the cast
+   and the episodes' stills take the same light ring. */
 @media (hover: hover) and (pointer: fine) {
-  .catcard:hover { filter: none; box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--gold-line); }
+  .catcard:hover { filter: none; box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--hover-ring); }
+  .cast { cursor: pointer; }
+  .cast__photo, .episode__still { transition: box-shadow var(--dur-fast) linear, transform var(--dur-release) var(--spring-snappy); }
+  :is(.cast:hover .cast__photo, .episode[tabindex]:hover .episode__still) { box-shadow: 0 0 0 2px var(--hover-ring); }
 }
 
 /* While a scroller moves (tiletips.js sets html.wscrolling until 150 ms after
@@ -199,7 +209,7 @@
    system colours (forced-color-adjust: none + Highlight / CanvasText).
    Last in the file, after the selected / hover looks it overrides. */
 @media (forced-colors: active) {
-  .tile:focus-visible .tile__frame { outline: 3px solid Highlight; outline-offset: 2px; }
+  :is(.tile:focus-visible .tile__frame, .episode:focus-visible .episode__still) { outline: 3px solid Highlight; outline-offset: 2px; }
   .tile:focus-visible .tile__title { color: Highlight; }
   .field--focus .field__box, .search__field--focus .search__bg { outline: 2px solid Highlight; outline-offset: -2px; }
 
@@ -211,9 +221,8 @@
   .switch[disabled]::after { background: GrayText; }
 
   /* the current / selected one of a set — under the pointer too. !important:
-     every selected and selected-hover look (here, shell.css, web.css) is a
-     gold rule of up to 0,4,0 that comes later or weighs more; the season
-     pill's kept gold on gold-soft (~1.8:1 in a light theme, S2-4) */
+     selected looks elsewhere (the navigation's, web.css) weigh more, and a
+     white glass on a light theme's page is no difference at all (S2-4) */
   :is(.seg__opt--active, .wnav__tab--on, .pill--active, .chip--on, .action--on, .wnav__btn--on) {
     forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
   }

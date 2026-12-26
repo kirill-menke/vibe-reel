@@ -28,31 +28,28 @@
 /* the section menu button exists below 640 px only */
 .wnav__menu { display: none; }
 
-/* ---- the trail: "‹ Movies › Pulp Fiction" ---- */
-/* the trail takes the room between the sections and the bell; what it shows
+/* ---- the trail: "‹", "‹ Pulp Fiction", "… › ‹ Pulp Fiction › Tim Roth" ---- */
+/* the trail takes the room between the sections and Search; what it shows
    follows that room (container queries below), not the window */
-.wnav__trail { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: 1 1 0; container: wtrail / inline-size; }
-/* a hairline between the sections and the trail */
-.wnav__trail::before {
-  content: ""; flex: none; width: 1px; height: 22px; background: var(--line);
-  margin-left: calc(clamp(16px, 2.4vw, 40px) / -2); margin-right: calc(clamp(16px, 2.4vw, 40px) / 2 - var(--s-2));
-}
+.wnav__trail { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: 1 1 0; container: wtrail / inline-size; margin-left: calc(clamp(16px, 2.4vw, 40px) / -2); }
 .wnav__crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .wnav__crumbitem { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .wnav__crumbitem--earlier { flex: 0 2 auto; }
 .wnav__sep, .wnav__gap { flex: none; padding: 0 2px; color: var(--text-faint); font: 600 15px/1 var(--font-ui); }
+/* Back: a round arrow; with the page's name where the bar doesn't say it already */
 .wnav__back {
-  display: inline-flex; align-items: center; gap: 2px; flex: none; min-width: 0; max-width: 260px;
-  height: 36px; padding: 0 14px 0 8px; border-radius: var(--r-pill);
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-width: 0; max-width: 260px;
+  width: 38px; height: 38px; border-radius: var(--r-pill);
   font: 600 15px/1 var(--font-ui); color: var(--text);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-line);
+  background: var(--glass);
   transition: background-color var(--dur-fast) linear;
 }
-.wnav__back .i { flex: none; width: 18px; height: 18px; }
-.wnav__backto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wnav__backword { display: none; }
+.wnav__back .i { flex: none; width: 20px; height: 20px; margin-left: -2px; }
+.wnav__back--named { width: auto; padding: 0 16px 0 10px; }
+.wnav__back--named .i { margin-left: 0; }
+.wnav__backto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+/* a bare arrow and the title after it need no "›" between them */
+.wnav__crumbitem:has(> .wnav__back:not(.wnav__back--named)) + .wnav__crumbitem--here > .wnav__sep { display: none; }
 .wnav__crumb {
   min-width: 0; max-width: 220px; height: 36px; padding: 0 8px; border-radius: var(--r-pill);
   font: 600 15px/1 var(--font-ui); color: var(--text-dim);
@@ -66,22 +63,32 @@
 .wnav__crumbitem--here.wnav__crumbitem--on { opacity: 1; visibility: visible; transition: opacity var(--dur-fast) linear, visibility 0s; }
 .wnav__trailing { flex: none; display: flex; align-items: center; }
 /* little room: the page title goes first, then the earlier pages, then the
-   back control's words ("‹ Back") */
+   back control's words */
 @container wtrail (max-width: 360px) { .wnav__crumbitem--earlier { display: none; } }
 @container wtrail (max-width: 240px) { .wnav__crumbitem--here { display: none; } .wnav__back { max-width: 100%; } }
-@container wtrail (max-width: 110px) { .wnav__backto { display: none; } .wnav__backword { display: inline; } }
+@container wtrail (max-width: 110px) { .wnav__backto { display: none; } .wnav__back--named { width: 38px; padding: 0; } }
 .wnav__end { flex: none; }
 
-/* hover: web.css §5 (the back pill takes the over-media tint, crumbs and
-   the menu button the plain one; the current tab stays gold, look.css) */
-
 /* ---- narrower windows ---- */
+/* on Search itself the page has the field: here it is the lit section */
+.wnav__search--on { width: auto; padding-right: 16px; box-shadow: none; }
+.wnav__search--on > .wnav__key { display: none; }
+
+/* no room for a field's width, or no "/" key to press: Search is its glass */
+@media (max-width: 1100px) {
+  .wnav__search { width: 44px; height: 44px; padding: 0; justify-content: center; margin: 0; background: none; box-shadow: none; color: var(--text); }
+  .wnav__search .i { width: 22px; height: 22px; }
+  .wnav__search--on { background: var(--glass); }
+  .wnav__searchword, .wnav__key { display: none; }
+  .wnav__end { gap: 4px; }
+}
+@media (hover: none) { .wnav__key { display: none; } }
 @media (max-width: 900px) {
   .wnav__word { display: none; }
   .wnav__mono { display: inline; }
 }
-/* below ~640 px (a 1280 px window at 200 %, a phone-sized one): the four
-   sections fold into a menu, the trail into "‹ Back" */
+/* below ~640 px (a 1280 px window at 200 %, a phone-sized one): the sections
+   fold into a menu, the trail into its arrow */
 @media (max-width: 639.98px) {
   .wnav { gap: var(--s-2); padding-left: 12px; padding-right: max(8px, calc(12px - var(--wnav-right-pad, 0px))); }
   .wnav__menu {
@@ -91,23 +98,20 @@
   .wnav__tabs {
     display: none; position: absolute; top: calc(var(--wnav-h) - 4px); left: 12px; z-index: 2;
     flex-direction: column; align-items: stretch; gap: 2px; min-width: 180px; padding: 6px;
-    border-radius: var(--r-card, 14px); background: var(--surface-1);
+    border-radius: var(--r-card, 14px); background: var(--panel);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--line);
   }
   .wnav--menu .wnav__tabs { display: flex; }
   .wnav__tab { justify-content: flex-start; height: 40px; }
-  /* one left edge for the four labels: Search's glyph pushed its label
-     22 px right of Home / Movies / Shows (S1-9) */
-  .wnav__tab .i { display: none; }
-  .wnav__trail::before { display: none; }
+  .wnav__trail { margin-left: 0; }
   .wnav__crumbitem--earlier, .wnav__crumbitem--here, .wnav__backto { display: none; }
-  .wnav__backword { display: inline; }
-  .wnav__end { gap: 4px; }
+  .wnav__back--named { width: 38px; padding: 0; }
+  .wnav__end { gap: 0; }
 }
 /* a short window (a laptop at 200 %+): a lower bar */
 @media (max-height: 420px) {
   :root { --wnav-h: 48px; }
-  .wnav__back, .wnav__crumb, .wnav__tab { height: 32px; }
+  .wnav__back, .wnav__crumb, .wnav__tab, .wnav__search { height: 32px; }
 }
 
 /* ======================================================= pages under it */
@@ -170,14 +174,3 @@
   .banner__text { font-size: 0; }
 }
 
-/* Person's profile head cleared the old second bar (photo at y 128): it now
-   starts where every other page head does, under the one bar */
-.wapp .person__head { padding-top: calc(var(--wnav-h) + var(--s-4)); }
-/* …and below ~560 px (400 % zoom) it stacks, as on the phone: the 168 px
-   photo beside the name ran 31 px past a 320 px window */
-@media (max-width: 560px) {
-  .wapp .person__head { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; justify-items: center; text-align: center; }
-  .wapp .person__photo, .wapp .person__name, .wapp .person__facts { grid-area: auto; grid-row: auto; }
-  .wapp .person__name { max-width: 100%; overflow-wrap: anywhere; }
-  .wapp .person__bio { padding-left: var(--gutter); }
-}

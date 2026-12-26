@@ -1,21 +1,23 @@
 <script>
   /* The desktop's one fixed bar, in place of the phone's tab bar and of every
-   * pushed page's own bar: the wordmark, the four sections, the page trail,
-   * then the bell (new seasons + "Ready to watch", the Notifications popover)
-   * and the avatar (the Accounts popover).
+   * pushed page's own bar: the wordmark, Home · Movies · Shows, the page
+   * trail, then at the right end Search, the bell (new seasons + "Ready to
+   * watch", the Notifications popover) and the avatar (the Accounts popover).
    *
-   * - Sections are real <a href>s: a middle click or Ctrl+click opens one in
-   *   a new tab; a plain click switches tabs in place (router.switchTab: the
-   *   active one again pops to its root, then scrolls to the top). Below
-   *   ~640 px they fold into a menu button.
+   * - Sections and Search are real <a href>s: a middle click or Ctrl+click
+   *   opens one in a new tab; a plain click switches tabs in place
+   *   (router.switchTab: the active one again pops to its root, then scrolls to
+   *   the top). Below ~640 px the sections fold into a menu button.
    * - The trail (pushed pages; their NavBar publishes title / solid / onback
-   *   through lib/pagebar.svelte.js): "‹ Movies" is Back ("Back to Movies"),
-   *   earlier pages pop to their level, a long trail collapses in the middle,
-   *   and once the page has scrolled past its own title the title joins it
-   *   ("‹ Movies › Pulp Fiction") as a button back to the top. It comes right
-   *   after the sections, so Back is the first Tab stop after them.
-   * - Over a page's hero the bar is transparent; once the page scrolls it
-   *   turns to glass (`solid`, from App). */
+   *   through lib/pagebar.svelte.js): a round "‹" is Back ("Back to Movies");
+   *   it carries the parent's name only where the lit section beside it
+   *   doesn't already say it (a page under another page, Settings). Earlier
+   *   pages pop to their level, a long trail collapses in the middle, and once
+   *   the page has scrolled past its own title the title joins it ("‹ Pulp
+   *   Fiction") as a button back to the top. It comes right after the sections,
+   *   so Back is the first Tab stop after them.
+   * - Over artwork the bar is transparent; once the page scrolls it turns to
+   *   glass (`solid`, from App). */
   import Icon from '$p/components/Icon.svelte';
   import Avatar from '$p/components/Avatar.svelte';
   import { R, switchTab, openSheet, closeSheet, pop, popToRoot, scrollToTop } from '$p/lib/router.svelte.js';
@@ -31,8 +33,7 @@
   const ITEMS = [
     { tab: 'home', label: 'Home', href: '/' },
     { tab: 'movies', label: 'Movies', href: '/movies' },
-    { tab: 'shows', label: 'Shows', href: '/shows' },
-    { tab: 'search', label: 'Search', href: '/search' }
+    { tab: 'shows', label: 'Shows', href: '/shows' }
   ];
 
   const unread = $derived(unreadCount() + unseenLanded());
@@ -48,9 +49,13 @@
   const trail = $derived(crumbsFor(R.stacks[R.tab]));
   const here = $derived(trail.length > 1 ? trail[trail.length - 1] : null);
   const parent = $derived(trail.length > 1 ? trail[trail.length - 2] : null);
-  const earlier = $derived(collapse(trail.slice(0, -2), 1));
+  /* the section lit at the head of the trail says its root (Search is lit at the other end) */
+  const rootLit = $derived(!!current && current !== 'search');
+  const earlier = $derived(collapse(trail.slice(rootLit ? 1 : 0, -2), 1));
   const bar = $derived(here ? BARS.byKey[here.key] : undefined);
   const showTitle = $derived(!!(bar?.solid && bar.title));
+  /* Back's own words: not when the parent is that lit section */
+  const named = $derived(!!parent && !(trail.length === 2 && rootLit));
 
   /* sections menu (narrow windows) */
   let menuOpen = $state(false);
@@ -121,7 +126,7 @@
 
 <svelte:window onclick={outside} onkeydown={menuKey} />
 
-<header class="wnav" class:wnav--solid={solid} class:wnav--deep={!!parent} class:wnav--menu={menuOpen}>
+<header class="wnav" class:wnav--solid={solid} class:wnav--menu={menuOpen}>
   <a class="wnav__skip" href="#content" onclick={skip}>Skip to content</a>
   <a class="wnav__mark" href="/" aria-label="VibeReel — Home" onclick={(e) => go(e, 'home')}>
     <span class="wordmark wnav__word" aria-hidden="true">Vibe<span class="wordmark__accent">Reel</span></span>
@@ -141,7 +146,7 @@
   <nav class="wnav__tabs" id="wnav-sections" aria-label="Sections" onfocusout={menuBlur}>
     {#each ITEMS as it (it.tab)}
       <a class="wnav__tab" class:wnav__tab--on={current === it.tab} href={it.href} aria-current={current === it.tab ? 'page' : undefined} onclick={(e) => go(e, it.tab)}>
-        {#if it.tab === 'search'}<Icon name="search" size="sm" />{/if}{it.label}
+        {it.label}
       </a>
     {/each}
   </nav>
@@ -159,8 +164,13 @@
           </li>
         {/each}
         <li class="wnav__crumbitem">
-          <button type="button" class="wnav__back" aria-label={parent.label ? `Back to ${parent.label}` : 'Back'} onclick={back}
-            ><Icon name="chevron-left" size="sm" /><span class="wnav__backto">{parent.label || 'Back'}</span><span class="wnav__backword">Back</span></button
+          <button
+            type="button"
+            class="wnav__back"
+            class:wnav__back--named={named}
+            aria-label={parent.label ? `Back to ${parent.label}` : 'Back'}
+            title={parent.label ? `Back to ${parent.label}` : 'Back'}
+            onclick={back}><Icon name="chevron-left" size="sm" />{#if named}<span class="wnav__backto">{parent.label || 'Back'}</span>{/if}</button
           >
         </li>
         {#if bar?.title}
@@ -176,6 +186,15 @@
     </nav>
   {/if}
   <div class="wnav__end">
+    <a
+      class="wnav__search"
+      class:wnav__search--on={current === 'search'}
+      href="/search"
+      aria-label="Search"
+      aria-current={current === 'search' ? 'page' : undefined}
+      aria-keyshortcuts="/"
+      onclick={(e) => go(e, 'search')}><Icon name="search" size="sm" /><span class="wnav__searchword">Search</span><kbd class="wnav__key" aria-hidden="true">/</kbd></a
+    >
     <button
       type="button"
       class="iconbtn wnav__btn"

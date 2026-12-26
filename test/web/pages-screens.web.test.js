@@ -4,16 +4,13 @@
  *    to the field it is about, the wordmark the page's h1;
  *  - Overview (C-12): "more" is the control, the paragraph is text, and focus
  *    lands on the paragraph after expanding (not on <body>);
- *  - weberror.svelte.js (A-07 / A-09): the full-page LoadError over a page;
- *  - DetailHero's sharpenHero (E-02): TMDB w1280 → original after decode on a
- *    hero wider than 1440 device px. */
+ *  - weberror.svelte.js (A-07 / A-09): the full-page LoadError over a page. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync, tick } from 'svelte';
 import { mockFetch } from '../helpers/fetch.js';
 import Login from '../../phone/src/screens/Login.svelte';
 import Overview from '../../phone/src/components/detail/Overview.svelte';
 import { pageError, visibleScreen } from '../../phone/src/components/detail/weberror.svelte.js';
-import { sharpenHero } from '../../phone/src/components/detail/DetailHero.svelte';
 
 /** @type {any[]} */
 let comps = [];
@@ -147,62 +144,6 @@ describe('pageError (A-07 / A-09)', () => {
     card.close(); // twice is harmless
     expect(screen.querySelector('.wpage__err')).toBeNull();
     expect(screen.classList.contains('wpage--error')).toBe(false);
-  });
-});
-
-describe('sharpenHero (E-02)', () => {
-  const W1280 = 'https://image.tmdb.org/t/p/w1280/abc.jpg';
-  const ORIG = 'https://image.tmdb.org/t/p/original/abc.jpg';
-  /** @type {(() => void)[]} */
-  let decodes = [];
-  beforeEach(() => {
-    decodes = [];
-    vi.stubGlobal(
-      'Image',
-      class {
-        src = '';
-        decode() {
-          return new Promise((r) => decodes.push(r));
-        }
-      }
-    );
-  });
-  const hero = (src) => {
-    const img = document.createElement('img');
-    img.setAttribute('src', src);
-    document.body.append(img);
-    return img;
-  };
-
-  it('swaps a w1280 for the original once it decoded, on a hero over 1440 device px', async () => {
-    vi.stubGlobal('innerWidth', 1920);
-    const img = hero(W1280);
-    expect(sharpenHero(img)).toBe(false); // the w1280 fades in as usual
-    expect(img.getAttribute('src')).toBe(W1280);
-    decodes[0]();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(img.getAttribute('src')).toBe(ORIG);
-    expect(sharpenHero(img)).toBe(true); // our own swap: no fade
-  });
-
-  it('keeps w1280 at 1440 device px or less, and other hosts alone', () => {
-    vi.stubGlobal('innerWidth', 1280);
-    expect(sharpenHero(hero(W1280))).toBe(false);
-    vi.stubGlobal('innerWidth', 1920);
-    expect(sharpenHero(hero('https://artworks.thetvdb.com/banners/x.jpg'))).toBe(false);
-    expect(decodes.length).toBe(0);
-  });
-
-  it('does not swap when the hero moved on meanwhile', async () => {
-    vi.stubGlobal('innerWidth', 2560);
-    const img = hero(W1280);
-    sharpenHero(img);
-    img.setAttribute('src', 'https://image.tmdb.org/t/p/w1280/other.jpg');
-    decodes[0]();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(img.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w1280/other.jpg');
   });
 });
 

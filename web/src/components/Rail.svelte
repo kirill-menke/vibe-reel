@@ -4,8 +4,10 @@
    * edge of the track pages it by most of its width (smoothly), dimmed until
    * the pointer is over the track; none at the end it has reached. The track
    * still scrolls by trackpad / Shift+wheel, and ← / → step between its tiles
-   * from the keyboard. */
+   * from the keyboard. The heading of a rail that shows the newest of a whole
+   * section (Recently Added) is a link to that section. */
   import Icon from '$p/components/Icon.svelte';
+  import { switchTab } from '$p/lib/router.svelte.js';
 
   /** @type {{ title?: string, sub?: string, head?: VR.Snip, label?: string, class?: string, track?: HTMLElement | null, children?: VR.Snip }} */
   let { title = '', sub = '', head, label = '', class: cls = '', track = $bindable(null), children } = $props();
@@ -138,6 +140,16 @@
   }
 
   const name = $derived(label || (title && sub ? title + ' ' + sub : title));
+
+  /** @type {Record<string, { tab: VR.TabName, href: string } | undefined>} */
+  const MORE = { 'Recently Added Movies': { tab: 'movies', href: '/movies' }, 'Recently Added Shows': { tab: 'shows', href: '/shows' } };
+  const more = $derived(MORE[name]);
+  /** @param {MouseEvent} e a plain click stays in the page, as on the navigation's links */
+  function openMore(e) {
+    if (!more || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    switchTab(more.tab);
+  }
   const leftName = $derived(name ? 'Scroll ' + name + ' left' : 'Scroll left');
   const rightName = $derived(name ? 'Scroll ' + name + ' right' : 'Scroll right');
 </script>
@@ -146,7 +158,10 @@
   {#if head || title}
     <div class="rail__head">
       {#if head}{@render head()}{:else}
-        <h2 class="rail__title">{title}{#if sub}<span class="rail__title-sub">{sub}</span>{/if}</h2>
+        {#snippet text()}{title}{#if sub}<span class="rail__title-sub">{sub}</span>{/if}{/snippet}
+        <h2 class="rail__title">
+          {#if more}<a class="wrail__more" href={more.href} onclick={openMore}>{@render text()}<Icon name="chevron-right" size="sm" /></a>{:else}{@render text()}{/if}
+        </h2>
       {/if}
     </div>
   {/if}

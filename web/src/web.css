@@ -5,12 +5,15 @@
 
      1. tokens        responsive token reassignments (the phone's are px for 393)
      2. shell         top navigation, the stage under it, route fade
-     3. pages         tab roots, rails (edge paddles), grids, Home hero, title pages
+     3. pages         the artwork behind them, rails (edge paddles)
      4. popovers      the phone's sheets as popovers / dialogs, confirm, toast
      5. hover         pointer affordances (the phone has none by design)
      6. player        the desktop player (web/src/player/WebPlayer.svelte)
 
-   Only tokens and layout move here; the phone files stay untouched. */
+   Only tokens and layout move here; the phone files stay untouched. The look is
+   the TV app's (src/styles, "Look and layout" in CLAUDE.md): artwork over the
+   whole window, gold for the main action and for how far you have watched,
+   white glass for what is selected. */
 
 /* ================================================================ 1. tokens */
 :root {
@@ -25,19 +28,35 @@
   --tu: 1px;
   font-size: 16px;
 
+  /* What stands on the page is white over it, not a grey of its own: the
+     artwork's glow behind the page (components/Backdrop.svelte) comes through.
+     What floats over the page (popovers, dialogs, menus) is solid. */
+  --surface-1: rgba(255, 255, 255, 0.05);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --surface-3: rgba(255, 255, 255, 0.13);
+  --surface-press: rgba(255, 255, 255, 0.2);
+  --panel: #17171b;
+  --glass: rgba(255, 255, 255, 0.12);     /* a control on artwork, at rest */
+  --selected: rgba(255, 255, 255, 0.2);   /* the picked one of a set */
+
   --gutter: clamp(24px, 3.2vw, 64px);
   --rail-gap: clamp(12px, 0.9vw, 18px);
   --grid-gap: clamp(14px, 1.1vw, 22px);
   --grid-row-gap: clamp(22px, 1.8vw, 32px);
   --section-gap: clamp(28px, 2.4vw, 44px);
   --poster-w-rail: clamp(148px, 10.4vw, 236px);
-  --thumb-w-rail: clamp(280px, 19vw, 420px);
+  --thumb-w-rail: clamp(270px, 18.4vw, 400px);
   --cast-w: clamp(92px, 6.4vw, 128px);
-  --still-w: clamp(200px, 14vw, 280px);
+  --still-w: clamp(250px, 17.4vw, 400px);   /* the least width of an episode card */
   --grid-cols: 6;
   --wgrid-cols: 6;
-  --hero-h: clamp(480px, min(68vh, 40vw), 940px);
-  --backdrop-h: clamp(480px, min(72vh, 42vw), 920px);
+  /* The first screen. Home's hero leaves room for one whole rail of wide tiles
+     under it; a title page for the head of its cast; a show for its seasons and
+     the first row of episodes. A window taller than it is wide stops earlier:
+     its artwork is only so high. */
+  --hero-h: clamp(min(480px, 78vh), min(100vh - var(--section-gap) - 46px - var(--thumb-w-rail) * 9 / 16 - 52px, 62vw + 220px), 1100px);
+  --backdrop-h: clamp(400px, min(100vh - 104px, 62vw + 420px), 1240px);
+  --backdrop-h-show: clamp(360px, min(100vh - var(--still-w) * 9 / 16 - 190px, 62vw + 300px), 1100px);
   --catcard-h: 180px;
   --toast-max-w: 480px;
   --sheet-side-w: 620px;
@@ -66,12 +85,12 @@
   --t-title:  400 clamp(44px, 3.2vw, 68px)/1.02 var(--font-display);
   --t-large:  400 clamp(36px, 2.4vw, 48px)/1.05 var(--font-display);
   --t-heading:   600 calc(24 * var(--tu))/1.2 var(--font-ui);
-  --t-headline:  600 calc(20 * var(--tu))/1.25 var(--font-ui);
+  --t-headline:  650 calc(20 * var(--tu))/1.25 var(--font-ui);  --t-headline-ls: -0.015em;
   --t-body:      400 calc(16 * var(--tu))/1.5 var(--font-ui);
   --t-button:    600 calc(16 * var(--tu))/1 var(--font-ui);
   --t-button-sm: 600 calc(14 * var(--tu))/1 var(--font-ui);
   --t-callout:   500 calc(14 * var(--tu))/1.4 var(--font-ui);
-  --t-tile:      500 calc(14 * var(--tu))/1.25 var(--font-ui);
+  --t-tile:      600 calc(14 * var(--tu))/1.3 var(--font-ui);
   --t-num:       600 calc(14 * var(--tu))/1 var(--font-ui);
   --t-caption:   500 calc(13 * var(--tu))/1.3 var(--font-ui);
   --t-micro:     700 calc(12 * var(--tu))/1 var(--font-ui);
@@ -109,6 +128,8 @@ html, body { overflow: hidden; }
 .wstage { position: absolute; inset: 0; }
 
 .route { contain: strict; }
+/* the artwork stands behind every page */
+.wapp .route, .wapp .route > .screen { background: none; }
 .route:not([hidden]) { animation: wroute-in 160ms var(--ease-out); }
 @keyframes wroute-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .route:not([hidden]) { animation: none; } }
@@ -119,8 +140,6 @@ html, body { overflow: hidden; }
   position: fixed; top: 0; left: 0; right: 0; z-index: 30; height: var(--wnav-h);
   display: flex; align-items: center; gap: clamp(16px, 2.4vw, 40px);
   padding: 0 var(--gutter);
-  background: linear-gradient(180deg, rgba(10, 10, 12, 0.82) 0%, rgba(10, 10, 12, 0.35) 70%, rgba(10, 10, 12, 0) 100%);
-  transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 .wnav::before {
   content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0;
@@ -143,20 +162,35 @@ html, body { overflow: hidden; }
 .wnav__mark .wordmark { font-size: 28px; line-height: 1; }
 .wnav__tabs { display: flex; align-items: center; gap: 4px; }
 .wnav__tab {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 36px; padding: 0 14px; border-radius: var(--r-pill);
-  font: 600 15px/1 var(--font-ui); color: var(--text-dim); text-decoration: none;
+  display: inline-flex; align-items: center;
+  height: 36px; padding: 0 15px; border-radius: var(--r-pill);
+  color: var(--text-dim); text-decoration: none;
   transition: color var(--dur-fast) linear, background-color var(--dur-fast) linear;
 }
-.wnav__tab .i { width: 17px; height: 17px; }
-.wnav__tab--on { color: var(--gold); background: var(--gold-soft); }
+.wnav__tab--on { color: var(--text); background: var(--glass); }
 .wnav__end { margin-left: auto; display: flex; align-items: center; gap: var(--s-2); }
-.wnav__btn--on { background: var(--gold-soft); border-radius: var(--r-pill); }
-/* on Settings / My library no section is current (WebNav): the avatar wears
-   the ring instead, so the bar still says where you are */
-.wnav__btn--here .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold); }
+/* Search, drawn as the field it opens (its page's field takes the cursor) */
+.wnav__search {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  width: 212px; height: 38px; margin-right: var(--s-2); padding: 0 8px 0 13px; border-radius: var(--r-pill);
+  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-dim); text-decoration: none;
+  font: 500 calc(15 * var(--tu))/1 var(--font-ui);
+  transition: color var(--dur-fast) linear, background-color var(--dur-fast) linear;
+}
+.wnav__search .i { width: 17px; height: 17px; }
+.wnav__search--on { background: var(--glass); color: var(--text); }
+.wnav__key {
+  margin-left: auto; display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px;
+  font: 600 12px/1 var(--font-ui); color: var(--text-faint); background: var(--surface-2);
+}
+/* the bell and the avatar carry no disc of their own */
+.wnav .iconbtn { color: var(--text); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.wnav .iconbtn__badge { background: #fff; color: #111; box-shadow: none; }
 .wnav .avatarbtn { border-radius: var(--r-pill); padding: 2px; }
-.wnav .iconbtn { color: var(--text); }
+.wnav .wnav__btn--on { background: var(--glass); }
+/* on Settings / My library no section is lit (WebNav): the avatar wears
+   the ring instead, so the bar still says where you are */
+.wnav__btn--here .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 
 /* the phone's top bars (TopBar variant: a large title only) */
 .wtopbar { padding: calc(var(--safe-top) + var(--s-4)) var(--gutter) var(--s-2); min-height: 0; }
@@ -168,76 +202,65 @@ html, body { overflow: hidden; }
 .toast { bottom: var(--s-8); }
 
 /* ================================================================= 3. pages */
-/* rails: the track hides its bar and snaps lightly; edge paddles over it page
-   it for a mouse. A paddle rests dimmed, so a rail that goes on shows it
-   before the pointer arrives (and where nothing hovers), and is full under
-   the pointer */
+/* The artwork behind the page (components/Backdrop.svelte), under every route
+   and as wide as the window. */
+.wback { position: absolute; inset: 0; overflow: hidden; contain: strict; pointer-events: none; }
+.wback__glow, .wback__pics, .wback__pic, .wback__scrim, .wback__grain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wback__pic > img {
+  width: 100%; height: min(100%, max(56.25vw, 62vh));
+  object-fit: cover; object-position: 50% 22%;
+  -webkit-mask-image: linear-gradient(#000 58%, transparent); mask-image: linear-gradient(#000 58%, transparent);
+}
+/* dark where the text stands: the navigation, the left column, the foot */
+.wback__scrim {
+  opacity: 0; transition: opacity 300ms linear;
+  background:
+    linear-gradient(180deg, rgba(10, 10, 12, 0.66) 0, rgba(10, 10, 12, 0.3) 72px, rgba(10, 10, 12, 0) 160px),
+    linear-gradient(90deg, rgba(10, 10, 12, 0.88) 0, rgba(10, 10, 12, 0.7) 24%, rgba(10, 10, 12, 0.3) 46%, rgba(10, 10, 12, 0) 64%),
+    linear-gradient(0deg, rgba(10, 10, 12, 0.94) 0, rgba(10, 10, 12, 0.8) 24%, rgba(10, 10, 12, 0.36) 46%, rgba(10, 10, 12, 0) 66%);
+}
+.wback__scrim--on { opacity: 1; }
+.wback__grain { opacity: 0; }
+.wback__grain--on { opacity: 1; }
+/* an upright window: the text takes its width, so only the foot darkens */
+@media (max-width: 700px) {
+  .wback__scrim {
+    background:
+      linear-gradient(180deg, rgba(10, 10, 12, 0.66) 0, rgba(10, 10, 12, 0.3) 72px, rgba(10, 10, 12, 0) 160px),
+      linear-gradient(0deg, rgba(10, 10, 12, 0.94) 0, rgba(10, 10, 12, 0.86) 36%, rgba(10, 10, 12, 0.5) 60%, rgba(10, 10, 12, 0) 82%);
+  }
+}
+
+/* rails: the track hides its bar and snaps lightly; a paddle over each edge
+   pages it for a mouse. It rests dimmed, so a rail that goes on shows it
+   before the pointer arrives, and is full under the pointer. A finger swipes. */
 .rail__track { scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); overscroll-behavior-x: contain; }
 .wrail__wrap { position: relative; }
 .wrail__edge {
-  position: absolute; top: 0; bottom: 0; z-index: 2; width: var(--gutter); min-width: 36px;
+  position: absolute; top: 0; bottom: 0; z-index: calc(var(--z-media-ui) + 2); width: var(--gutter); min-width: 48px;
   display: grid; place-items: center; color: var(--text); opacity: 0.6;
   transition: opacity var(--dur-fast) linear;
 }
-.wrail__edge--l { left: 0; background: linear-gradient(90deg, rgba(10, 10, 12, 0.9), rgba(10, 10, 12, 0)); }
-.wrail__edge--r { right: 0; background: linear-gradient(270deg, rgba(10, 10, 12, 0.9), rgba(10, 10, 12, 0)); }
-.wrail__edge .i { width: 28px; height: 28px; }
-.wrail__edge[hidden] { display: none; }
-@media (hover: hover) { .wrail__wrap:hover .wrail__edge { opacity: 1; } }
-
-/* Home hero: styles/home.css */
-
-/* title pages: the backdrop is a wide hero; over its lower edge a text
-   column (title, meta, actions, overview) no wider than reads well, with the
-   primary button and the secondary actions in one row instead of stacked */
-.detail__hero .art img { object-position: 50% 25%; }
-.detail__scrim {
-  background:
-    linear-gradient(90deg, rgba(10, 10, 12, 0.72) 0%, rgba(10, 10, 12, 0.25) 40%, rgba(10, 10, 12, 0) 65%),
-    var(--scrim-hero);
-}
-.detail__body {
-  flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-3);
-  max-width: min(1080px, 100%);
-  margin-top: calc(var(--s-16) * -2.6);
-}
-.detail__body > * { flex: 1 1 100%; min-width: 0; }
-.detail__body > .btn--block, .detail__body > .btn--primary { flex: 0 0 auto; width: auto; min-width: 200px; padding: 0 var(--s-8); }
-.detail__body > .actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; gap: var(--s-2); }
-.detail__buttons { flex-direction: row; flex-wrap: wrap; align-items: center; }
-.detail__buttons > .btn { flex: 0 0 auto; width: auto; min-width: 200px; padding: 0 var(--s-8); }
-.detail__note { text-align: left; }
-/* secondary actions as labelled pills (icon + word) */
-.action {
-  flex: none; flex-direction: row; gap: 8px; min-width: 0; height: var(--btn-h); padding: 0 var(--s-5) 0 var(--s-2); white-space: nowrap;
-  border-radius: var(--r-pill); background: var(--surface-2); color: var(--text);
-  font: 600 calc(15 * var(--tu))/1 var(--font-ui);
+.wrail__edge--l { left: 0; }
+.wrail__edge--r { right: 0; }
+.wrail__edge .i {
+  width: 40px; height: 40px; padding: 9px; border-radius: var(--r-pill);
+  background: rgba(24, 24, 28, 0.86); box-shadow: 0 0 0 1px var(--glass-line), 0 6px 20px rgba(0, 0, 0, 0.45);
   transition: background-color var(--dur-fast) linear;
 }
-.action__icon { width: 34px; height: 34px; background: none; }
-.action--on { background: var(--gold-soft); color: var(--gold); }
-.action--on .action__icon { background: none; }
-/* a two- or three-word title on one line ("Spider-Man: Brand New Day"), a long
-   one at most three lines (the nav bar carries the whole title) */
-.detail__title { max-width: 22ch; }
-.detail__title--long {
-  font-size: clamp(36px, 2.6vw, 54px); max-width: 34ch;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+.wrail__edge[hidden] { display: none; }
+@media (hover: hover) {
+  .wrail__wrap:hover .wrail__edge { opacity: 1; }
+  .wrail__edge:hover .i { background: rgba(58, 58, 64, 0.95); }
 }
-.detail__body .overview-wrap, .detail__body > p { max-width: 75ch; }
-/* "more" ends the clamped third line (the wrap is the text column, not the
-   page): a longer fade so no half-cut word peeks out before it */
-.overview__more--inline { padding-left: 64px; background: linear-gradient(90deg, transparent, var(--bg) 48px); }
+@media (hover: none) { .wrail__edge { display: none; } }
+/* a heading that leads to its whole section */
+.wrail__more { display: inline-flex; align-items: baseline; gap: inherit; text-decoration: none; border-radius: 6px; }
+.wrail__more .i { align-self: center; width: 18px; height: 18px; margin-left: -2px; color: var(--text-faint); transition: translate var(--dur-fast) var(--ease-out), color var(--dur-fast) linear; }
+@media (hover: hover) { .wrail__more:hover .i { color: var(--text); translate: 3px 0; } }
 
-/* episodes as a two-column card list */
-.episodes.detail__episodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 620px), 1fr)); column-gap: var(--s-4); padding: 0 calc(var(--gutter) - var(--s-3)); }
-.detail__episodes .episode { grid-template-columns: var(--still-w) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; padding: var(--s-3); border-radius: var(--r-card); }
-.detail__episodes .episode__still { grid-row: 1 / span 2; }
-.detail__episodes .episode__head { padding-top: var(--s-1); }
-.detail__episodes .episode__overview { grid-column: 2; margin-top: 0; -webkit-line-clamp: 3; }
-
-/* search: the field doesn't need the full width (its sticky glass bar does) */
-.search__field { max-width: 760px; }
+/* Home: styles/home.css · title pages: styles/pages.css · grids and Search:
+   styles/browse.css */
 .search__input:focus-visible { outline: none; }
 
 /* ============================================================ 4. popovers */
@@ -249,14 +272,40 @@ html, body { overflow: hidden; }
 .wsheethost--dialog { inset: 0; display: grid; place-items: center; }
 .wsheet {
   position: relative; left: auto; right: auto; bottom: auto; top: auto;
-  width: min(420px, calc(100vw - 2 * var(--gutter)));
+  width: min(400px, calc(100vw - 2 * var(--gutter)));
   max-height: min(78vh, 760px);
-  border-radius: var(--r-sheet);
+  border-radius: 18px; background: var(--panel);
   padding-bottom: 0;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--line);
   animation: wpop var(--dur-fast) var(--ease-out);
   outline: none;
 }
+/* What hangs under its button is a menu, not a page of cards: flat rows with
+   the page's own inset, a small heading, no grouped boxes. */
+.wsheethost--popover .sheet__head { padding: var(--s-4) var(--s-3) var(--s-1) var(--s-5); }
+.wsheethost--popover .sheet__title { font: var(--t-button); letter-spacing: -0.01em; }
+.wsheethost--popover .closebtn { background: none; }
+.wsheethost--popover .list { margin: 0 var(--s-2); border-radius: 12px; background: none; }
+.wsheethost--popover .list > .row { padding-inline: var(--s-3); border-radius: 12px; }
+.wsheethost--popover .list > .row + .row::before { display: none; }
+.wsheethost--popover .list > .row .row__icon { background: none !important; } /* (Sign out's is an inline style) */
+.wsheethost--popover .group { padding-top: var(--s-2); }
+.wsheethost--popover .list + .group::before { content: ""; display: block; height: 1px; margin: 0 var(--s-5) var(--s-2); background: var(--line); }
+.wsheethost--accounts .group__label { padding: 0 var(--s-5) var(--s-2); font: var(--t-caption); letter-spacing: 0; text-transform: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the genres (sheets/Genres.svelte places it under its control) */
+.wsheethost--filter { right: auto; }
+.wsheethost--filter .wsheet { width: min(420px, calc(100vw - 16px)); max-height: min(560px, max(200px, var(--room, 70vh))); }
+.wsheethost--filter .sheet__head { display: none; }
+.wsheethost--filter .sheet__body { padding: var(--s-2); }
+.gpicks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.gpick {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-width: 0;
+  height: 38px; padding: 0 var(--s-3); border-radius: 10px; color: var(--text-dim); font: 500 calc(15 * var(--tu))/1 var(--font-ui);
+}
+.gpick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.gpick .i { color: var(--gold); }
+.gpick--on { color: var(--text); background: var(--surface-2); }
+.gpicks__none { grid-column: 1 / -1; padding: var(--s-4); font: var(--t-callout); color: var(--text-dim); }
 .wsheethost--dialog .wsheet { width: min(620px, calc(100vw - 2 * var(--gutter))); max-height: min(82vh, 860px); }
 /* inside a popover the page gutter (up to 64 px — the phone's lists and
    labels inset by it) squeezed a 420 px card to a 340 px column, indented
@@ -281,7 +330,7 @@ html, body { overflow: hidden; }
   width: min(460px, calc(100vw - 2 * var(--gutter))); max-width: none;
   display: flex; flex-flow: row wrap; justify-content: flex-end; align-items: center; gap: var(--s-3);
   padding: var(--s-6); border-radius: var(--r-sheet);
-  background: var(--surface-1);
+  background: var(--panel);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 0 1px var(--line);
 }
 .actsheet__group { display: contents; }
@@ -312,30 +361,31 @@ html, body { overflow: hidden; }
   }
 }
 
-/* Login: a card centred in the window instead of a phone screen at the top
-   of an empty page — a faint gold glow behind it, as the hero art would be */
+/* Login: a glass card in the window's left half, the film strip of the TV's
+   empty screens beside it (public/bg-reel.webp) */
 .wloginhost {
   --safe-top: 0px;
-  background:
-    radial-gradient(ellipse 60% 50% at 50% 0%, rgba(230, 180, 80, 0.08), rgba(230, 180, 80, 0) 70%),
-    var(--bg);
+  background: var(--bg) url('../../public/bg-reel.webp') 70% 50% / cover no-repeat;
 }
-.wloginhost .screen { display: flex; flex-direction: column; padding: var(--s-8) var(--s-4); }
+.wloginhost .screen { display: flex; flex-direction: column; padding: var(--s-8) clamp(16px, 9vw, 200px); background: linear-gradient(90deg, rgba(10, 10, 12, 0.72), rgba(10, 10, 12, 0) 70%); }
 .wloginhost .login {
-  width: 100%; max-width: 460px; margin: auto; /* auto: centred, and still scrolls when taller than the window */
+  width: 100%; max-width: 440px; margin: auto 0; /* centred by its height, and still scrolls when taller than the window */
   padding: var(--s-10) var(--s-8) var(--s-8);
-  background: var(--surface-1); border-radius: var(--r-sheet);
+  background: rgba(20, 20, 24, 0.78); border-radius: var(--r-sheet);
+  -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--line);
 }
 .wloginhost .login .list { background: var(--surface-2); }
+@media (max-width: 760px) { .wloginhost .login { margin-inline: auto; } }
 
 /* ================================================================ 5. hover */
 /* Pointer affordances, two kinds (F-05):
    - surface controls (chips, pills, segmented options, action pills, round
      icon buttons, nav tabs, rows, menu items, glass / surface buttons) lay
      one white tint over whatever they are filled with — a background-image,
-     so glass stays glass and a selected (gold-soft) one stays gold;
-   - artwork (tiles, cast photos, category cards) gets the gold-line ring.
+     so glass stays glass and a selected one stays the lightest;
+   - artwork (tiles, episodes, cast photos, category cards) grows a little
+     and takes a light ring. Gold is the keyboard's ring (look.css).
    Glass over artwork or video takes the stronger over-media tint; gold fills
    brighten. No lane file adds a hover of its own (S3-5): they were eight
    looks — solid greys, white .1 / .12 / .16 fills — and the confirm's and
@@ -347,6 +397,7 @@ html, body { overflow: hidden; }
      hero's Pause / ‹ ›, the navigation's back pill over a backdrop, a tile's
      ⋯, the player's controls and cards) .08 doesn't read — twice that */
   --hover-tint-media: rgba(255, 255, 255, 0.16);
+  --hover-ring: rgba(255, 255, 255, 0.72);
 }
 @media (hover: hover) and (pointer: fine) {
   /* a pointer only where a click does something: a row is clickable as a
@@ -355,12 +406,8 @@ html, body { overflow: hidden; }
   a, button, [role="button"], .tile, .chip, .option, select { cursor: pointer; }
   button:disabled, [aria-disabled="true"], .row[disabled] { cursor: default; }
 
-  /* the tint, never over a selected one: a selected chip / tab / action pill /
-     open bell keeps its gold, a stronger gold-soft under the pointer
-     (look.css) — the tint and the cream text turned the current nav tab
-     into an unselected one (S3-4) */
-  :is(.chip:not(.chip--on), .pill:not(.pill--active), .seg__opt:not(.seg__opt--active), .action:not(.action--on),
-    .iconbtn:not(.wnav__btn--on), .avatarbtn:not(.wnav__btn--on), .closebtn, .wnav__tab:not(.wnav__tab--on), .wnav__crumb, .wnav__menu,
+  :is(.chip, .pill, .seg__opt:not(.seg__opt--active), .action,
+    .iconbtn, .avatarbtn, .closebtn, .wnav__tab, .wnav__search, .wnav__crumb, .wnav__menu, .gpick,
     .row:where(a, button, [role="button"], [tabindex]:not([tabindex="-1"]), .setrow), .notif, .ctx__item, .option,
     .ctxmore:not(.ctxmore--tile), .actsheet__btn--cancel, .actsheet__btn--danger,
     .btn--glass, .btn--surface, .btn--danger):not(:disabled, .wplayer *):hover {
@@ -373,7 +420,7 @@ html, body { overflow: hidden; }
      (Retry, Open on YouTube, Back to this tab) light up more */
   .wplayer :is(.pchip, .wpbtn, .iconbtn, .closebtn, .btn--glass, .btn--surface):not(:disabled):hover { background-color: var(--hover-tint-media); }
   .wplayer .option:hover { background-color: var(--hover-tint); }
-  :is(.pill:not(.pill--active), .seg__opt, .wnav__tab:not(.wnav__tab--on), .chip:not(.chip--on), .wnav__crumb, .ctxmore):not(:disabled):hover { color: var(--text); }
+  :is(.pill, .seg__opt, .wnav__tab, .wnav__search, .chip, .wnav__crumb, .ctxmore, .gpick):not(:disabled):hover { color: var(--text); }
   /* gold fills brighten: Play / Resume, and the confirm's gold answer */
   :is(.btn--primary, .actsheet__btn:not(.actsheet__btn--danger, .actsheet__btn--cancel)) { transition: filter var(--dur-fast) linear, transform var(--dur-release) var(--spring-snappy); }
   :is(.btn--primary, .actsheet__btn:not(.actsheet__btn--danger, .actsheet__btn--cancel)):not(:disabled):hover { filter: brightness(1.12); }
@@ -381,8 +428,7 @@ html, body { overflow: hidden; }
   .skipchip:hover { background: #fff; }
 
   .tile .tile__frame { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-  .tile:hover .tile__frame { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--gold-line), var(--shadow-float); }
-  .tile:hover .tile__title { color: var(--gold); }
+  .tile:hover .tile__frame { transform: scale(1.035); box-shadow: 0 0 0 2px var(--hover-ring), var(--shadow-float); }
 }
 /* keyboard focus: one ring language — styles/look.css */
 
@@ -471,20 +517,6 @@ html, body { overflow: hidden; }
 /* context menus: see styles/ctx.css (a plain menu at the pointer / the ⋯) */
 .ctx { position: fixed; }
 
-/* settings-like pages read as a column, not a 2560-px-wide list */
-.wapp .mylib > * { max-width: 900px; }
-/* Settings: one column of ≤ 720 px (a switch 840 px from its label was a
-   long way for the eye), two side by side once the window has room —
-   the page then fits a 1080p screen without scrolling */
-.wapp .settings > .pagehead { max-width: 900px; }
-.wsettings__cols { display: grid; grid-template-columns: minmax(0, 720px); align-items: start; }
-@media (min-width: 1400px) {
-  .wsettings__cols { grid-template-columns: repeat(2, minmax(0, 640px)); }
-  /* every list insets by the gutter on both sides: pull the second column
-     in, or the two cards stood two gutters (up to 128 px) apart */
-  .wsettings__col + .wsettings__col { margin-left: calc(var(--s-6) - var(--gutter)); }
-}
-
 /* lane: player ====================================================== */
 /* (web/src/player/WebPlayer.svelte; overrides section 6 where it says so) */
 
@@ -569,188 +601,3 @@ html, body { overflow: hidden; }
   background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(255, 255, 255, 0.08);
 }
 .wkeys__or, .wkeys__plus { padding: 0 2px; font-size: 12px; color: var(--text-faint); }
-
-/* ============================================================ lane: detail */
-/* Title pages (Movie/Series/Lookup/Pending detail), Person and their parts
-   (phone/src/components/detail) on a desktop window. */
-
-/* The hero in whole pixels. --backdrop-h is vh/vw-based (777.6 px at
-   1920×1080, 537.6 at 1280×800); the backdrop is its own layer (parallax), and
-   Chrome let one row of it show under the scrim's last, fractional pixel — a
-   grey hairline across the page at the hero's foot. Firefox snapped it
-   already. (A window under 500 px tall keeps detail.css's shorter hero.) */
-@media (min-height: 501px) {
-  .wapp .detail__hero:not(.detail__hero--empty) { height: round(down, var(--backdrop-h), 1px); }
-}
-
-/* The resume bar ran the whole 1080-px column (a 900-px hairline for "30 min
-   left"); a fixed length reads as progress, with the time right after it. */
-.wapp .detail__resume .progress { flex: 0 1 440px; }
-
-/* Tech badges and the certification box were the phone's 11-px chips — too
-   small to read at arm's length next to 16-px body text. */
-.wapp .techbadges { gap: 8px; }
-.wapp .tech { height: 26px; padding: 0 9px; font-size: calc(13 * var(--tu)); letter-spacing: 0.03em; border-radius: 6px; }
-.wapp .meta__cert { height: 20px; padding: 0 6px; font-size: calc(12 * var(--tu)); }
-
-/* One action row on every title page. LookupDetail / PendingDetail wrap their
-   primary button (Add to library, the live download state, Play while
-   downloading) and its note in .detail__buttons: as a row of its own, the
-   note sat top-aligned beside the button in 12-px type and Trailer / Cancel
-   fell to the next line — where the overview then filled the space beside
-   them. Unboxed, the buttons share the row with the secondary actions, the
-   note gets a full line under them, and the text follows. */
-.wapp .detail__buttons { display: contents; }
-.wapp .detail__morph { flex: 0 0 auto; min-width: 220px; }
-.wapp .detail__morph .btn { padding: 0 var(--s-8); }
-/* the live state's line changes width with every poll: room for
-   "43% · 7.4 MB/s · 1 h 12 min left", so the actions beside it hold still */
-.wapp .detail__morph:has(.btn__pct) { min-width: 360px; }
-.wapp .detail__noteslot { order: 1; flex: 1 1 100%; min-height: 1lh; font: var(--t-callout); margin-top: calc(var(--s-1) * -1); }
-.wapp .detail__noteslot .detail__note { font: inherit; text-align: left; max-width: 90ch; text-wrap: pretty; }
-.wapp .detail__body > :is(.overview-wrap, .techbadges, .detail__hint, .detail__badgeslot) { order: 2; }
-/* the overview never shares a line with buttons: a 75-ch item fit beside a
-   lone Trailer pill; the margin makes its outer size the full row */
-.wapp .detail__body > .overview-wrap { margin-right: max(0px, calc(100% - 75ch)); }
-
-/* secondary action pills: hover, press and disabled states (the phone's
-   press styles live on the circle, which the pill look hides) */
-.wapp .action { transition: background-color var(--dur-fast) linear, transform var(--dur-fast) var(--ease-out); }
-.wapp .action:not(:disabled):active { transform: scale(0.97); }
-.wapp .action:disabled { opacity: 0.5; cursor: default; }
-.wapp .detail__body .btn:not(:disabled):not(.btn--status):active { transform: scale(0.98); }
-
-/* Season pills wrap instead of scrolling sideways: the scroller hides its bar
-   and a mouse wheel scrolls the page, so a long show's later seasons were
-   out of reach without Shift+wheel. */
-.wapp .pills { flex-wrap: wrap; overflow: visible; }
-
-/* Episodes: two columns from 1280 px (the 620-px minimum left 1280 with one
-   column of 950-px-wide lines; above 1500 px it stays, so 1920 keeps two
-   roomy columns rather than three clipped ones); body-size overviews no
-   longer than reads well. Rows that do nothing on a click (LookupDetail's,
-   a download's) get no pointer and no hover; a playable one shows a play
-   glyph on its still. */
-@media (max-width: 1499px) {
-  .wapp .episodes.detail__episodes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); }
-}
-.wapp .detail__episodes .episode__overview { font-size: calc(14 * var(--tu)); max-width: 75ch; }
-.wapp .episode:not([tabindex]) { cursor: default; }
-.wapp .episode__still::after {
-  content: ""; position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: var(--r-pill);
-  background: rgba(10, 10, 12, 0.62) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z' fill='%23fff'/%3E%3C/svg%3E") 55% 50% / 24px no-repeat;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-  opacity: 0; transition: opacity var(--dur-fast) linear; pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wapp .episode:not([tabindex]):hover { background-color: transparent; }
-  .wapp .episode[tabindex]:hover { background-color: var(--surface-1); }
-  .wapp .episode[tabindex]:hover .episode__title { color: var(--gold); }
-  .wapp .episode[tabindex]:hover .episode__still::after { opacity: 1; }
-  .wapp .cast { cursor: pointer; }
-  .wapp .cast__photo { transition: box-shadow var(--dur-fast) linear, transform var(--dur-release) var(--spring-snappy); }
-  .wapp .cast:hover .cast__photo { box-shadow: 0 0 0 2px var(--gold-line); }
-  .wapp .cast:hover .cast__name { color: var(--gold); }
-}
-.wapp .episode[tabindex]:focus-visible .episode__still::after { opacity: 1; }
-
-/* Person: a profile header — photo beside name and facts, the bio under the
-   name at a reading width — instead of the phone's centred column with a bio
-   running the full 1800-px page; the filmography grid gets the desktop
-   column count (the shell's `.person` hook matches no element). */
-.wapp .screen:has(> .person__head) { --person-photo: 168px; --grid-cols: var(--wgrid-cols); }
-.wapp .person__head {
-  display: grid; grid-template-columns: var(--person-photo) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
-  column-gap: var(--s-8); row-gap: var(--s-2); justify-items: start; text-align: left;
-  padding-top: calc(var(--safe-top) + var(--s-16));
-}
-/* name + facts centred on the photo: the two 1fr rows share what the photo
-   adds over them */
-.wapp .person__photo { grid-row: 1 / -1; }
-.wapp .person__name { grid-area: 2 / 2; }
-.wapp .person__facts { grid-area: 3 / 2; }
-.wapp .person__bio { padding-left: calc(var(--gutter) + var(--person-photo) + var(--s-8)); }
-.wapp .person__bio .overview-wrap { max-width: 75ch; }
-@media (max-width: 700px) { .wapp .person__bio { padding-left: var(--gutter); } }
-
-/* ========================================================== lane: browse */
-/* Home, Library, Search, Chart: tiles, rails and grids under a mouse and a
-   keyboard. */
-
-/* Grids: one step denser in a narrow window. At ≤ 900 px four columns made
-   each poster ~200 px wide — bigger than at 1000 px (6 columns, ~144 px). */
-@media (max-width: 900px) { :root { --wgrid-cols: 5; } }
-@media (max-width: 720px) { :root { --wgrid-cols: 4; } }
-@media (max-width: 480px) { :root { --wgrid-cols: 3; } }   /* a phone's browser: the app's three */
-
-/* The hover lift + ring and the focus ring sit outside the art frame. Two
-   things clipped them:
-   - grid tiles carry the phone's constant `content-visibility: auto`, whose
-     paint containment cut the ring on three sides (Chrome and Firefox alike).
-     A desktop lays a grid out cheaply; `visible` is just as constant, so the
-     Chromium leak on a *switching* content-visibility doesn't apply.
-   - a rail's track clips vertically (overflow-x: auto); room above and
-     below, taken back by a negative margin, keeps the tiles where they were. */
-.wapp :is(.lib__grid, .chart__grid, .srch__grid) > .tile { content-visibility: visible; }
-.wapp .rail__track { padding-block: 12px; margin-block: -12px; }
-
-/* keyboard focus on a tile (the art ring): styles/look.css */
-
-/* Continue Watching tiles play on a click (the others open a page):
-   say so with a play button over the art on hover and on keyboard focus.
-   It lives in the frame's ::before (the press veil), whose look stays fixed
-   so only its opacity fades — swapping the background on hover flashed the
-   phone's black veil on the way out. */
-.home__cell[data-cell^="cw-"] .tile__frame::before {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='28' fill='%23e6b450'/%3E%3Cpath d='M22 17.5v21a1.2 1.2 0 0 0 1.8 1l16.6-10.5a1.2 1.2 0 0 0 0-2L23.8 16.5a1.2 1.2 0 0 0-1.8 1z' fill='%230a0a0c'/%3E%3C/svg%3E") center / clamp(44px, 16%, 60px) no-repeat,
-    rgba(10, 10, 12, 0.32);
-}
-.home__cell[data-cell^="cw-"] .tile:focus-visible .tile__frame::before { opacity: 1; }
-@media (hover: hover) and (pointer: fine) {
-  .home__cell[data-cell^="cw-"] .tile:hover .tile__frame::before { opacity: 1; }
-}
-
-/* Search's browse categories: the genres in as many columns as the window
-   holds and none left alone on the last row (19 of them: 4, 5 or 7 across, not
-   6); a phone's browser has the app's two. The few other lists share one row of
-   wide cards; where three get narrow they grow taller, the name under the logo. */
-.wapp .srch .catgrid { grid-template-columns: repeat(var(--genre-cols, 2), minmax(0, 1fr)); gap: var(--grid-gap); }
-@media (min-width: 700px) { .wapp .srch .catgrid { --genre-cols: 4; } }
-@media (min-width: 1000px) { .wapp .srch .catgrid { --genre-cols: 5; } }
-@media (min-width: 1360px) { .wapp .srch .catgrid { --genre-cols: 7; } }
-.wapp .srch .catgrid--lists { grid-template-columns: minmax(0, 1fr); }
-.wapp .srch .catgrid--lists .catcard--art { aspect-ratio: 3 / 1; height: auto; max-height: 300px; }
-@media (min-width: 760px) {
-  .wapp .srch .catgrid--lists { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-  .wapp .srch .catgrid--lists .catcard--art { min-height: 172px; }
-  .wapp .srch .catgrid--lists .catcard__title { max-width: none; }
-}
-@media (min-width: 1280px) {
-  .wapp .srch .catgrid--lists .catcard__title { max-width: 50%; font-size: calc(20 * var(--tu)); }
-}
-.wapp .srch .catcard { --catcard-poster-w: 64px; }
-@media (hover: hover) and (pointer: fine) {
-  .catcard { transition: transform var(--dur-base) var(--ease-out), filter var(--dur-fast) linear, box-shadow var(--dur-fast) linear; }
-  .catcard:hover { box-shadow: inset 0 0 0 1px var(--gold-line); }
-}
-
-/* Chart: the All / Not in library / In library control is three words, not
-   a 1800-px bar; the Movies / Shows switch stands beside it where both fit */
-.wapp .chart__seg :is(.seg, .skel) { max-width: 520px; }
-.wapp .chart__bar { display: flex; flex-wrap: wrap; align-items: center; }
-.wapp .chart__bar > .pills { flex: none; padding: 0 0 var(--s-4) var(--gutter); }
-.wapp .chart__bar > .chart__seg { flex: 0 1 calc(520px + 2 * var(--gutter)); min-width: 0; }
-
-/* Home while loading: the page counts as hero-less (`screen--below-topbar`,
-   for the error / empty cards), which pushed the skeleton hero 116 px down —
-   everything jumped up when the real hero replaced it. A hero, skeleton or
-   not, runs under the navigation. */
-.wapp .home.screen--below-topbar:has(> .hero) { padding-top: 0; }
-
-/* the quick-add "+" on a poster (Trending, Search, charts) answers the
-   pointer before the click: gold, like the action it starts */
-@media (hover: hover) and (pointer: fine) {
-  .tile__add:not([aria-disabled]):hover { background: var(--gold); color: var(--text-on-gold); box-shadow: none; }
-}

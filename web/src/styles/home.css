@@ -1,51 +1,62 @@
-/* VibeReel Web — lane "home": the Home hero (layout, alignment; one still
-   title, no paging), Home rails. */
+/* VibeReel Web — lane "home": the Home hero (one still title, no paging), Home's
+   rails. */
 
 /* ---- hero: the text column ------------------------------------------------
-   The phone places .hero__body at one gutter (left/right: var(--gutter)); the
-   desktop only widens the type column, actions in a row. It used to add a
-   gutter of padding on top — the eyebrow and title sat a second gutter right
-   of the rails, the navigation and every title page, and the column lost
-   2 × gutter of width (632 px at 2560: a two-line title). */
+   The hero draws no picture of its own: lib/carousel.js hands it to the layer
+   behind the page (components/Backdrop.svelte), which darkens it where the
+   text stands. The column holds what the TV's does: the title (its logo), the
+   facts and the synopsis (components/HeroFacts.svelte, put into place here),
+   how far along it is, the buttons. */
+.homehero { background: none; }
+.homehero > :is(.homehero__media, .hero__scrim) { display: none; }
+.homehero__body { opacity: 1; }
 .hero__body { max-width: min(760px, 52vw); }
-.hero__meta { max-width: 640px; }
+.hero__body > .hfacts { order: 1; }
+.hero__body > .hero__meta { order: 2; }
+.hero__body > .hfacts__text { order: 3; }
+.hero__body > .hero__progress { order: 4; }
+.hero__body > .hero__actions { order: 5; }
 /* the title's logo grows with the window, as the serif does */
 .wapp .hero__title { --logo-side: clamp(140px, 12.4vw, 270px); --logo-w: clamp(260px, 32vw, 640px); --logo-h: clamp(88px, 9vw, 190px); }
-.hero__scrim {
-  background:
-    linear-gradient(90deg, rgba(10, 10, 12, 0.78) 0%, rgba(10, 10, 12, 0.35) 38%, rgba(10, 10, 12, 0) 62%),
-    linear-gradient(180deg, rgba(10, 10, 12, 0.5) 0%, rgba(10, 10, 12, 0) 18%, rgba(10, 10, 12, 0) 55%, rgba(10, 10, 12, 0.85) 88%, #0a0a0c 100%);
+
+/* year · runtime · ★ · certificate, genres, badges: one line, as on a title page */
+.hfacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.hfacts__genres { font: var(--t-callout); color: var(--text-dim); }
+.hfacts__text {
+  max-width: 64ch; font: var(--t-body); color: var(--text-dim); text-wrap: pretty;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
+/* the phone's one line of facts is the episode's name, or a second copy of
+   what the line above it says ("2007 · Crime") */
+.hero__body .hero__meta { margin: 0; max-width: 640px; font: 600 calc(16 * var(--tu))/1.35 var(--font-ui); color: var(--text); }
+.hero__body:has(> .hfacts--title) > .hero__meta { display: none; }
+.hero__body .hero__progress { font: var(--t-callout); }
+.hero__body .hero__progress .progress { width: 220px; }
 
 /* ---- hero height ----------------------------------------------------------
-   --hero-h's 480-px floor (web.css tokens) is taller than a 450-px window
-   (1440 × 900 at 200 % zoom): the first screen was all hero. In a short window
-   the hero leaves about a fifth of it, so the first rail's head and the top of
-   its tiles show. Home is the token's only user (.hero). */
-.wapp .home { --hero-h: clamp(min(480px, 78vh), min(68vh, 40vw), 940px); }
-/* …and never shorter than its text under the navigation (S1-1). The text
-   blocks (one per slide, stacked) were absolute at the hero's foot: in a
-   320 × 200 window (400 % zoom) the 156-px hero put the eyebrow and title
-   above the window, where nothing could scroll to them. They now share one
-   grid cell at the hero's foot, so the hero grows past --hero-h when its
-   text needs it — and keeps exactly --hero-h whenever the text fits (every
-   window over ~250 px tall): the padding only counts once the text reaches
-   the navigation (border-box min-height). Media and scrim stay absolute over
-   the whole hero. */
+   --hero-h (web.css tokens) leaves the first rail whole under it. Never shorter
+   than its text under the navigation (S1-1): the text blocks were absolute at
+   the hero's foot, and in a 320 × 200 window (400 % zoom) they stood above the
+   window, where nothing could scroll to them. They share one grid cell at the
+   hero's foot, so the hero grows when its text needs it — the padding only
+   counts once the text reaches the navigation (border-box min-height). */
 .wapp .home > .hero {
   display: grid; height: auto; min-height: var(--hero-h);
   padding-top: calc(var(--wnav-h) + var(--s-2));
 }
 .wapp .home > .hero > .hero__body {
   position: relative; inset: auto; grid-area: 1 / 1; align-self: end;
-  margin: 0 var(--gutter) var(--s-5);
+  margin: 0 var(--gutter);
 }
 /* a narrow window: the text column takes the width (the phone's landscape
    rule halves it), and the buttons wrap instead of running off the edge */
-@media (max-width: 639.98px) {
-  .wapp .home > .hero > .hero__body { width: auto; max-width: none; }
+@media (max-width: 899.98px) {
+  .wapp .home > .hero > .hero__body { width: auto; max-width: 640px; }
 }
 .wapp .home .hero__actions { flex-wrap: wrap; }
+/* a low window has no room for reading: the title and the buttons stay */
+@media (max-height: 620px) { .hfacts__text { -webkit-line-clamp: 2; line-clamp: 2; } }
+@media (max-height: 480px) { .hero__body > :is(.hfacts__text, .hfacts) { display: none; } }
 
 /* ---- Home as a hidden route ------------------------------------------------
    Home stays mounted under every other route (display: none) and its rails
@@ -54,3 +65,17 @@
    warnings in Chrome per deep link). Under a hidden route the height computes
    to 0 instead — nothing shows there either way. */
 [hidden] .home__rail { height: 0; }
+
+/* ---- rails ---------------------------------------------------------------
+   Continue Watching plays on a click (the others open a page): say so with a
+   play button over the art on hover and on keyboard focus. It lives in the
+   frame's ::before (the press veil), whose look stays fixed so only its
+   opacity fades — swapping the background on hover flashed the phone's black
+   veil on the way out. */
+.home__cell[data-cell^="cw-"] .tile__frame::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='28' fill='%23e6b450'/%3E%3Cpath d='M22 17.5v21a1.2 1.2 0 0 0 1.8 1l16.6-10.5a1.2 1.2 0 0 0 0-2L23.8 16.5a1.2 1.2 0 0 0-1.8 1z' fill='%230a0a0c'/%3E%3C/svg%3E") center / clamp(44px, 16%, 60px) no-repeat,
+    rgba(10, 10, 12, 0.32);
+}
+@media (hover: hover) { .home__cell[data-cell^="cw-"] .tile:hover .tile__frame::before { opacity: 1; } }
+.home__cell[data-cell^="cw-"] .tile:focus-visible .tile__frame::before { opacity: 1; }

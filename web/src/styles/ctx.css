@@ -19,6 +19,9 @@
   align-self: flex-start !important; transform-origin: var(--wctx-origin, left top) !important;
   max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain;
 }
+/* the current choice: its tick is the mark, the words stay words */
+.ctx .ctx__item--on { color: var(--text); font-weight: 600; }
+.ctx .ctx__item--on .i { color: var(--gold); }
 /* desktop rows: denser than the phone's 44-px tap targets */
 .ctx .ctx__item { min-height: 40px; padding-block: 8px; }
 /* the item under the pointer / with keyboard focus — one look for both (the
@@ -47,33 +50,38 @@
 .tile:has(.ctxmore--tile[aria-expanded="true"]) .tile__corner { opacity: 0; }
 @media (hover: none) { .ctxmore--tile { opacity: 1; pointer-events: auto; } }
 
-/* episode rows: a permanent trailing button in the card's top-right corner */
-.episode > .ctxmore--episode { position: absolute; top: var(--s-2); right: var(--s-2); z-index: 1; color: var(--text-dim); }
-.episode:has(> .ctxmore--episode) .episode__head { padding-right: 36px; }
-/* A narrow window (under 480 px: 400 % zoom, a phone-sized one): the still
-   takes a third of the card instead of its 200 px, and the ⋯ keeps clear of
-   the episode-number line only, a little higher up, so the title gets the
-   whole text column (S1-3). At 320 px the 200-px still and the 36-px pad
-   had left the title 14 px: one letter a line. (Stacked, a full-width still
-   filled a 200-px-tall window by itself.) */
-@media (max-width: 479.98px) {
-  .wapp .detail__episodes .episode { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); }
-  .wapp .detail__episodes .episode__still { width: 100%; }
-  .wapp .detail__episodes .episode > .ctxmore--episode { top: var(--s-1); }
-  .wapp .episode:has(> .ctxmore--episode) .episode__head:has(> .episode__num) { padding-right: 0; }
-  .wapp .episode:has(> .ctxmore--episode) .episode__num { padding-right: 36px; }
+/* episodes: on the still, as on a tile */
+.episode > .ctxmore--episode {
+  position: absolute; top: 6px; right: 6px; z-index: calc(var(--z-media-ui) + 1);
+  background: var(--chip-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) linear, background-color var(--dur-fast) linear;
 }
+.episode:is(:hover, :focus-within) > .ctxmore--episode, .ctxmore--episode[aria-expanded="true"] { opacity: 1; pointer-events: auto; }
+.episode:is(:hover, :focus-within):has(> .ctxmore--episode) .tile__corner,
+.episode:has(> .ctxmore--episode[aria-expanded="true"]) .tile__corner { opacity: 0; }
+/* a list in a narrow window (pages.css): the still is small, so the button
+   keeps to the row's end, always there */
+@media (max-width: 699.98px) {
+  .episode > .ctxmore--episode {
+    top: -6px; right: -6px; color: var(--text-dim); opacity: 1; pointer-events: auto;
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  }
+  .wapp .episode:has(> .ctxmore--episode) .episode__title { padding-right: 24px; }
+  .episode:has(> .ctxmore--episode) .tile__corner { opacity: 1 !important; }
+}
+@media (hover: none) { .episode > .ctxmore--episode { opacity: 1; pointer-events: auto; } }
 
 /* season pills: one button right after the pills, for the selected season */
 .detail__pills:has(> .ctxmore) { display: flex; align-items: center; }
 .detail__pills:has(> .ctxmore) > .pills { flex: 0 1 auto; min-width: 0; padding-right: var(--s-2); }
-.detail__pills > .ctxmore--season { margin-right: var(--gutter); color: var(--text-dim); background: var(--surface-2); }
+.detail__pills > .ctxmore--season { margin-right: var(--gutter); width: var(--btn-h-sm); height: var(--btn-h-sm); color: var(--text-dim); }
 
 /* Home's hero: a glass round as tall as the Details pill before it */
+.hero__actions > .btn--glass { background: var(--glass); box-shadow: none; }
 .hero__actions > .ctxmore--hero {
   width: var(--btn-h); height: var(--btn-h);
-  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-line);
+  background: var(--glass);
   transition: background-color var(--dur-fast) linear;
 }
 

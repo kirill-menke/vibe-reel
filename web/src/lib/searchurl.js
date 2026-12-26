@@ -115,7 +115,7 @@ export function initSearchUrl() {
       const el = /** @type {Element} */ (e.target);
       if (el.closest?.('.route[data-route="search"] .search__clear')) setTimeout(write, 0);
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (el.closest?.('.wnav__tab[href="/search"]') && R.tab !== 'search') setTimeout(() => focusField(), 0);
+      if (el.closest?.('.wnav a[href="/search"]') && R.tab !== 'search') setTimeout(() => focusField(), 0);
     },
     true
   );

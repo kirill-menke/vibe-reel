@@ -26,6 +26,7 @@ import { initSearchUrl } from './lib/searchurl.js';
 import { initTileTips } from './lib/tiletips.js';
 import { initCtxMenu } from './lib/ctxmenu.js';
 import { initHeroMore } from './lib/heromore.js';
+import { initHeroFacts } from './lib/herofacts.js';
 import { initPagesA11y } from './lib/pagesa11y.js';
 import { initRoving } from './lib/roving.js';
 import { initConfirmTab } from './lib/confirmtab.js';
@@ -50,6 +51,7 @@ initSearchUrl(); // /search?q=…
 initTileTips(); // the whole title of a cut-off tile caption on hover
 initCtxMenu(); // context menus: at the pointer / the ⋯, keyboard, focus return; nested-button keys
 initHeroMore(); // Home's hero: the ⋯ of the title it resumes
+initHeroFacts(); // …and that title's facts and synopsis
 initPagesA11y(); // title pages: download state as a progressbar, initials out of names
 initRoving(); // arrow keys in radio groups, tab lists and poster grids; live regions
 initConfirmTab(); // Tab / Shift+Tab walk the confirm's answers as drawn (Keep, Delete) and stay inside it
