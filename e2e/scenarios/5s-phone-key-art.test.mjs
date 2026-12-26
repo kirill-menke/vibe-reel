@@ -9,6 +9,8 @@ import { bootPhone, openTab, tapIn, topHas } from '../lib/phone.mjs';
 
 const LIST = /\/RemoteImages$/;
 const poster = (srv, name, more = {}) => ({ ProviderName: 'TheMovieDb', Type: 'Primary', RatingType: 'Score', Url: `${srv.urls.tmdb}/t/p/original/${name}.jpg`, Width: 2000, Height: 3000, CommunityRating: 5, VoteCount: 2, Language: null, ...more });
+/* not the newest: Home's hero has asked for those already */
+const older = (srv) => srv.world.list('Movie').sort((a, b) => (a.DateCreated < b.DateCreated ? 1 : -1)).slice(20);
 const shown = (srv) => srv.requests({ origin: 'tmdb' }).map((r) => r.path.replace('/t/p/', '').replace('.jpg', ''));
 const thumbs = (srv) => shown(srv).filter((p) => p.startsWith('w92/')).sort();
 
@@ -70,10 +72,27 @@ test('phone key art: a title’s page opens on the best poster without lettering
   assert(asked > 0 && thumbs(srv).length === weighed);
 });
 
+test('phone key art: while the picture is on its way nothing stands in its place, no empty frame either', { app: 'phone' }, async (t) => {
+  const { page, srv } = t;
+  const it = older(srv)[0];
+  it.RemoteImages = [poster(srv, 'one')];
+  await bootPhone(t);
+  await openTab(page, 'Movies');
+  srv.fault({ origin: 'tmdb', path: /\/w1280\// }, { delay: 1500 });
+  await tapIn(page, '.lib__grid .tile[role="button"]', new RegExp('^' + it.Name));
+  // browsers outline an <img> without a source, Chrome with a broken-picture sign
+  const drawn = await page.waitFor(() => {
+    const i = document.querySelector('.detail__hero--tall .art > img:not([src])');
+    return i && { seen: i.checkVisibility({ visibilityProperty: true }) };
+  }, { what: 'the picture on its way' });
+  assert.equal(drawn.seen, false);
+  await untilSrc(page, /one/);
+  assert.equal(await page.eval(() => document.querySelector('.detail__hero--tall .art > img').checkVisibility({ visibilityProperty: true })), true);
+});
+
 test('phone key art: without one, with a server that can’t say, or with a picture that doesn’t load, the backdrop stands there', { app: 'phone', timeout: 60000, allowErrors: [/status of (404|500) /] }, async (t) => {
   const { page, srv } = t;
-  // not the newest: Home's hero has asked for those already
-  const [none, fails, gone] = srv.world.list('Movie').sort((a, b) => (a.DateCreated < b.DateCreated ? 1 : -1)).slice(20);
+  const [none, fails, gone] = older(srv);
   fails.RemoteImages = [poster(srv, 'fine')];
   gone.RemoteImages = [poster(srv, 'half')];
   await bootPhone(t);
@@ -106,7 +125,7 @@ test('phone key art: without one, with a server that can’t say, or with a pict
 
 test('phone key art: an answer that takes too long leaves the backdrop alone while the page is up, and is there on the next visit', { app: 'phone', timeout: 60000 }, async (t) => {
   const { page, srv } = t;
-  const it = srv.world.list('Movie').sort((a, b) => (a.DateCreated < b.DateCreated ? 1 : -1))[20];
+  const it = older(srv)[0];
   it.RemoteImages = [poster(srv, 'slow')];
   await bootPhone(t);
   await openTab(page, 'Movies');

@@ -104,6 +104,7 @@
 .detail__scrim, .zoom-art__scrim { background: var(--head), var(--foot); }
 
 .detail__hero > .art { bottom: 1px; }
+.art > img:not([src]) { visibility: hidden; } /* still on its way (use:decoded): browsers outline an <img> without a source */
 @media (orientation: portrait) {
   .detail__hero:not(.detail__hero--empty) { height: calc(var(--safe-top) + 64vw); }
   .detail__hero.detail__hero--tall { height: var(--art-h); }
