@@ -422,7 +422,8 @@ is not wired on the web): a click of any length stays a click.
 - **Keys (WAI-ARIA menu):** focus on the first enabled item; ↑ ↓ wrap, Home End,
   type-ahead; Enter / Space activate; Esc and Tab close and give focus back to the source
   (or, when an item removed it, to its neighbour). MODAL `ctx` while open.
-- **The ⋯:** on tiles a glass button at the art's top-right, shown on hover / focus-within,
+- **The ⋯:** on tiles a round button at the art's top-right (dark, no `backdrop-filter`: on a
+  touch screen every tile shows its own), shown on hover / focus-within,
   `tabindex=-1` (the tile advertises Shift+F10 in `aria-keyshortcuts` and its description);
   on episodes the same button on the still, a Tab stop (the keyboard path to a pending row's
   Cancel), always visible where they are a list; after

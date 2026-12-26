@@ -6,7 +6,7 @@
  *
  * ⋯ ("More actions for <title>", aria-haspopup=menu, aria-expanded while its
  * menu is up), only where the node has a menu:
- *   - tile: a round glass button at the art's top-right, shown on hover and
+ *   - tile: a round button at the art's top-right, shown on hover and
  *     :focus-within; tabindex -1, so a rail or grid gets no second Tab stop
  *     per tile — the keyboard has Shift+F10 / the Menu key on the tile itself,
  *     which says so (aria-keyshortcuts + its description).
