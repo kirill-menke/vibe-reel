@@ -1,4 +1,4 @@
-/* Home hero carousel — a finger-tracked blur/crossfade between backdrops.
+/* Home hero carousel — a finger-tracked blur/crossfade between the slides' pictures.
  *
  * The position is one float `p` (slide index; p = 2.4 is 40 % of the way from
  * slide 2 to slide 3). Every visual is a pure function of p, so a drag, the
@@ -12,8 +12,14 @@
  * other way; at f = 1 the incoming slide is exactly what it looks like as the
  * next base, so the role swap at an integer is invisible.
  *
+ * A slide is opaque as a whole: its picture and the foot that fades it into
+ * the page's light (.homehero__foot), faded in together as one group. The
+ * light itself — the picture's colour on the page behind the hero and the
+ * first rails, .home__lights — crosses over with the same number, so picture
+ * and page always agree.
+ *
  * Blur is never animated. Each slide has three static layers: the sharp
- * <img> and two pre-blurred copies — a 480 px rendition of the image drawn
+ * <img> and two pre-blurred copies — a small rendition of the image drawn
  * into small canvases (240 and 96 px wide), box-blurred there once and scaled
  * up by CSS (the upscale itself is most of the blur). A blur level is two
  * dissolves, sharp → soft → heavy, each a small visual step, so the midpoints
@@ -26,22 +32,25 @@
  * the compositor does without repainting; an animated `filter: blur()` on a
  * full-width image re-runs the blur every frame.
  *
- * Before its backdrop has decoded, a slide shows the item's blurhash (a 32×18
+ * Before its picture has decoded, a slide shows the item's blurhash (a tiny
  * canvas under the stack, scaled up by the compositor): colours at once, no
  * text on flat black. When the image arrives the slide *comes into focus* —
  * a readiness r (0 → 1, `focusIn`) fades the real stack in heavily blurred
  * over the hash and sharpens it through the same two-dissolve ladder a swipe
  * uses. A cache hit (placeholder up < 100 ms) or an off-screen slide skips it.
  *
- * DOM contract (children of the node `attach` is used on):
+ * DOM contract (`attach` is used on the hero; the lights stand right before it):
  *   .homehero__media[data-i]  > canvas (blurhash) + canvas (heavy) + canvas (soft)
- *                               + img (sharp), bottom → top
+ *                               + img (sharp), bottom → top, + the foot
  *   .homehero__body[data-i]   the text block of slide i
  *   .homehero__dots .dots__dot[data-i]   (--k = how active, 0…1)
+ *   .home__lights > [data-i]  the light of slide i
  * It sets data-role = base | in | off on each media (z-index, visibility) and
  * --hot on the media/body of the settled slide and its two neighbours
  * (will-change: promoted while idle, so a drag starts on ready layers
  * instead of promoting — and re-rastering — under the finger).
+ *
+ * The web has a hero of its own (web/src/lib/carousel.js).
  */
 import { easeSheet, easeInout, easeOut, reducedMotion, DUR } from './safe.js';
 import { drawBlurhash } from './blurhash.js';
@@ -56,6 +65,11 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smooth = (x) => ((x = clamp01(x)), x * x * (3 - 2 * x));
 /** @type {(a: number, n: number) => number} */
 const mod = (a, n) => ((a % n) + n) % n;
+/** @param {HTMLElement} el @param {'base' | 'in' | 'off'} role */
+function stack(el, role) {
+  el.style.zIndex = role === 'in' ? '2' : role === 'base' ? '1' : '0';
+  el.style.visibility = role === 'off' ? 'hidden' : '';
+}
 
 export class HeroCarousel {
   /** @param {{ onsettle?: (i:number)=>void, ondominant?: (i:number)=>void }} cb */
@@ -306,41 +320,43 @@ export class HeroCarousel {
     const PX = 0.06 * w, Z = 0.12;
     const TX = 32; // text slide
 
+    // coverage of the incoming slide, picture and light alike
+    const cover = rm ? f : smooth((f - 0.08) / 0.84);
+
     for (const m of /** @type {NodeListOf<VR.HeroMedia>} */ (node.querySelectorAll(':scope > .homehero__media'))) {
       const i = +/** @type {string} */ (m.dataset.i);
       if (heat) m.classList.toggle('homehero__media--hot', near(i));
       const role = i === A ? 'base' : i === B ? 'in' : 'off';
       if (m.dataset.role !== role) {
         m.dataset.role = role;
-        m.style.zIndex = role === 'in' ? '2' : role === 'base' ? '1' : '0';
-        m.style.visibility = role === 'off' ? 'hidden' : '';
+        stack(m, role);
       }
       if (role === 'off') continue;
+      m.style.opacity = role === 'base' ? '1' : cover.toFixed(4);
       // children: blurhash, heavy blur, soft blur, sharp (bottom → top)
       const [hash, heavy, soft, sharp] = /** @type {[VR.HeroHashCanvas?, HTMLElement?, HTMLElement?, HTMLElement?]} */ (/** @type {unknown} */ (m.children));
-      let c = 1, bl = 0, tf = ''; // coverage, blur level 0 (sharp) … 1 (heavy)
+      let bl = 0, tf = ''; // blur level 0 (sharp) … 1 (heavy)
       if (rm) {
-        c = role === 'base' ? 1 : f; // reduced motion: a plain crossfade
+        // reduced motion: a plain crossfade
       } else if (role === 'base') {
         bl = smooth(f / 0.6); // blurs out over the first 60 %
         tf = `translate3d(${(-f * PX).toFixed(2)}px,0,0) scale(${(1 + Z * f).toFixed(4)})`;
       } else {
-        c = smooth((f - 0.08) / 0.84); // fades in blurred …
-        bl = 1 - smooth((f - 0.4) / 0.6); // … and sharpens over the last 60 %
+        bl = 1 - smooth((f - 0.4) / 0.6); // fades in blurred and sharpens over the last 60 %
         tf = `translate3d(${((1 - f) * PX).toFixed(2)}px,0,0) scale(${(1 + Z * (1 - f)).toFixed(4)})`;
       }
       // not decoded yet / coming into focus: the real stack covers only part
       // of the slide (fades in over the first 40 % of r) and is at least as
       // blurred as r says (heavy → sharp over the last 80 %)
       const r = m.__r ?? 0;
-      // no blurred copies yet (built in idle time): a plain crossfade of the
-      // sharp layer, as with reduced motion — the transform still drifts
+      // no blurred copies yet (built in idle time): the sharp layer alone, as
+      // with reduced motion — the transform still drifts
       const flat = rm || !m.__blurred || (r < 1 && !m.__fiBlur);
-      let cr = c;
+      let cr = 1; // what the real stack covers
       if (r < 1) {
-        if (flat) cr = c * r;
+        if (flat) cr = r;
         else {
-          cr = c * smooth(r / 0.4);
+          cr = smooth(r / 0.4);
           bl = Math.max(bl, 1 - smooth((r - 0.2) / 0.8));
         }
       }
@@ -348,20 +364,25 @@ export class HeroCarousel {
       // (.5 → 1) — each step is a small change, so no sharp ghost over mush
       const so = cr * (1 - clamp01(bl * 2));
       const mo = cr * (1 - clamp01(bl * 2 - 1));
-      const ho = cr;
       // anything under a fully opaque layer is pure overdraw: hide it
-      const op = flat ? [0, 0, cr] : [so > 0.999 || mo > 0.999 ? 0 : ho, so > 0.999 ? 0 : mo, so];
-      // the blurhash fills what the real stack leaves of the slide's coverage
-      // c (exactly: stacked it composes back to c), gone once that is opaque
+      const op = flat ? [0, 0, cr] : [so > 0.999 || mo > 0.999 ? 0 : cr, so > 0.999 ? 0 : mo, so];
+      // the blurhash stands under all of them until they cover the slide
       const q = 1 - (1 - op[0]) * (1 - op[1]) * (1 - op[2]);
-      const hq = !hash?.__drawn || q > 0.999 ? 0 : clamp01((c - q) / (1 - q));
+      const hq = hash?.__drawn && q < 0.999 ? 1 : 0;
       [hash, heavy, soft, sharp].forEach((el, k) => {
         if (!el) return;
         const o = k ? op[k - 1] : hq;
         el.style.opacity = o.toFixed(4);
         el.style.transform = tf;
-        if (!k) el.style.visibility = o > 0.001 ? '' : 'hidden';
+        if (!k) el.style.visibility = o ? '' : 'hidden';
       });
+    }
+
+    for (const l of /** @type {NodeListOf<HTMLElement>} */ (node.parentElement?.querySelectorAll(':scope > .home__lights > [data-i]') || [])) {
+      const i = +/** @type {string} */ (l.dataset.i);
+      const role = i === A ? 'base' : i === B ? 'in' : 'off';
+      stack(l, role);
+      l.style.opacity = role === 'base' ? '1' : cover.toFixed(4);
     }
 
     for (const b of /** @type {NodeListOf<HTMLElement>} */ (node.querySelectorAll(':scope > .homehero__body'))) {
@@ -396,26 +417,26 @@ export class HeroCarousel {
   }
 }
 
-/* use:heroArt={{ url, blur, hash }} on a .homehero__media: draw the blurhash
- * into the bottom canvas at once; decode the backdrop detached (see
- * src/lib/decoded.js — an undecoded 1920 image blocks the commit), then give
- * the sharp <img> its src and let the carousel bring the slide into focus.
- * `blur` is a 480 px rendition of the same image, the source of the blurred
+/* use:heroArt={{ url, blur, hash, tall, onfail }} on a .homehero__media: draw
+ * the blurhash into the bottom canvas at once; decode the picture detached (see
+ * src/lib/decoded.js — an undecoded image this large blocks the commit), then
+ * give the sharp <img> its src and let the carousel bring the slide into focus.
+ * `blur` is a small rendition of the same image, the source of the blurred
  * copies (see below). Only the newest url wins; url null releases the
- * backdrop (Home keeps the current slide and its neighbours only — a decoded
- * 1920 backdrop is ~8 MB). The copies stay (~150 KB a slide): a slide that
- * comes back needs only its backdrop decoded again, not its copies rebuilt. */
+ * picture (Home keeps the current slide and its neighbours only — decoded it
+ * is ~9 MB). The copies stay (~150 KB a slide): a slide that comes back needs
+ * only its picture decoded again, not its copies rebuilt. */
 /** @param {VR.HeroMedia} node @param {VR.HeroArt} [arg] @returns {import('svelte/action').ActionReturn<VR.HeroArt>} */
 export function heroArt(node, arg) {
   let want = /** @type {string | null} */ (null), drawn = /** @type {string | null} */ (null), start = 0;
   const car = () => /** @type {VR.HeroNode | null} */ (node.parentElement)?.__carousel;
   /** @param {VR.HeroArt} [a] */
-  function set({ url: u = null, blur: bu = null, hash = null } = {}) {
+  function set({ url: u = null, blur: bu = null, hash = null, tall = false, onfail } = {}) {
     /** @type {VR.HeroHashCanvas | null} */
     const hc = node.querySelector('.homehero__hash');
     if (hc && hash !== drawn) {
       drawn = hash;
-      hc.__drawn = !!hash && drawBlurhash(hc, hash);
+      hc.__drawn = !!hash && (tall ? drawBlurhash(hc, hash, 18, 27) : drawBlurhash(hc, hash));
       car()?.frame();
     }
     want = u;
@@ -433,26 +454,22 @@ export function heroArt(node, arg) {
       if (!node.__blurred && img.complete) blurJob(node, bu, img);
       return;
     }
-    // web: nothing while Home is a hidden route (see "web: what loads when")
-    if (__WEB__ && webWait(node, () => want === u && set({ url: u, blur: bu, hash }))) return;
     // a first image starts out of focus; a changed one swaps in when decoded
     if (!img?.getAttribute('src')) node.__r = 0;
-    node.__failed = false;
     start = performance.now();
     const pre = new Image();
-    if (__WEB__) pre.fetchPriority = 'high';
     pre.src = u;
     // the small rendition loads alongside: it is usually there first
     blurJob(node, bu, null);
     const apply = (/** @type {boolean} */ ok) => {
       if (want !== u) return;
+      if (!ok) {
+        // a broken picture: the blurhash (or the page's light) stays, unless there is another
+        car()?.frame();
+        return onfail?.();
+      }
       if (img) img.src = u;
       const c = car();
-      if (!ok) {
-        // a broken backdrop: the blurhash (or flat surface) stays
-        node.__failed = true;
-        return c?.frame();
-      }
       // the fallback source, should the small rendition fail
       const j = jobs.get(node);
       if (j && j.url === bu) blurJob(node, bu, pre);
@@ -522,7 +539,8 @@ function blurJob(m, bu, big) {
   if (!bu) j.fail = true; // nothing small to load: the full image is the source
   else {
     const s = new Image();
-    if (__WEB__) s.fetchPriority = 'low';
+    // TMDB's key art: its pixels are read back below. No tile shows this size (artlight.js)
+    if (bu.includes('/t/p/')) s.crossOrigin = 'anonymous';
     s.src = bu;
     s.decode().then(
       () => jobs.get(m) === j && ((j.src = s), kickBlurs()),
@@ -626,16 +644,6 @@ function drawBlur(cv, img, w) {
   if (!ctx) return;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, w, h);
-  if (__WEB__) {
-    // the engine's own blur (Chrome, Firefox) instead of reading the pixels
-    // back for three JS passes (~65 ms of main thread per Home mount at 1×);
-    // drawn over the unfiltered copy, so the soft edge it leaves at the
-    // canvas border has colour under it, not black
-    ctx.filter = 'blur(1.4px)';
-    ctx.drawImage(src, 0, 0, w, h);
-    ctx.filter = 'none';
-    return;
-  }
   try {
     const d = ctx.getImageData(0, 0, w, h);
     for (let p = 0; p < 3; p++) boxBlur(d.data, w, h, 1);
@@ -672,41 +680,4 @@ function boxBlur(px, w, h, r) {
   };
   pass(px, tmp, w, h, 4, w * 4); // rows
   pass(tmp, px, h, w, w * 4, 4); // columns
-}
-
-
-/* ------------------------------------------------ web: what loads when ---- */
-/* The phone's Home is the first screen and its hero is all that is on it. On
- * the web Home can be a hidden route under a deep link, and a backdrop is up
- * to 3840 wide, so (web build only — the phone drops all of this) the hero's
- * one slide loads nothing under a hidden route (an ancestor with [hidden])
- * until that route shows, and then at fetchpriority high. */
-/** @type {WeakMap<Element, Array<() => void>>} */
-const shown = new WeakMap();
-
-/** true: `again` runs once the route shows
- * @param {VR.HeroMedia} m @param {() => void} again @returns {boolean} */
-function webWait(m, again) {
-  const route = m.closest('[hidden]');
-  if (!route) return false;
-  whenShown(route, again);
-  return true;
-}
-
-/** @param {Element} route @param {() => void} fn @returns {void} */
-function whenShown(route, fn) {
-  const fns = shown.get(route);
-  if (fns) {
-    fns.push(fn);
-    return;
-  }
-  shown.set(route, [fn]);
-  const mo = new MutationObserver(() => {
-    if (route.closest('[hidden]')) return;
-    mo.disconnect();
-    const all = shown.get(route) || [];
-    shown.delete(route);
-    for (const f of all) f();
-  });
-  mo.observe(route, { attributes: true, attributeFilter: ['hidden'] });
 }

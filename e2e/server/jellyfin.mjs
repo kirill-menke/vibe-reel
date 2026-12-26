@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 
 /* ItemFields enum of 12.1 — the optional parts of a BaseItemDto. */
 export const OPTIONAL_FIELDS = new Set('AirTime,CanDelete,CanDownload,ChannelInfo,Chapters,Trickplay,ChildCount,CumulativeRunTimeTicks,CustomRating,DateCreated,DateLastMediaAdded,DisplayPreferencesId,Etag,ExternalUrls,Genres,ItemCounts,MediaSourceCount,MediaSources,OriginalTitle,Overview,ParentId,Path,People,PlayAccess,ProductionLocations,ProviderIds,PrimaryImageAspectRatio,RecursiveItemCount,Settings,SeriesStudio,SortName,SpecialEpisodeNumbers,Studios,Taglines,Tags,RemoteTrailers,MediaStreams,SeasonUserData,DateLastRefreshed,DateLastSaved,RefreshState,ChannelImage,EnableMediaSourceDisplay,Width,Height,ExtraIds,LocalTrailerCount,IsHD,SpecialFeatureCount'.split(','));
-const INTERNAL = new Set(['childIds']);
+const INTERNAL = new Set(['childIds', 'RemoteImages']);
 
 /* Operations without `security` in the spec (fallback when it isn't cached). */
 const ANON = [
@@ -582,6 +582,13 @@ export function createJellyfin(srv) {
     if (!imgCache.has(key)) imgCache.set(key, png(w, h, it.Id + type));
     return ctx.image(imgCache.get(key));
   }
+  /* what the metadata providers offer: a test sets an item's RemoteImages (none by default) */
+  r.add('GET', '/Items/{itemId}/RemoteImages', (ctx) => {
+    const it = W().items.get(ctx.params.itemId.toLowerCase());
+    if (!it) return ctx.status(404, 'Item not found');
+    const Images = (it.RemoteImages || []).filter((i) => i.Type === (ctx.q('type') || i.Type) && i.ProviderName === (ctx.q('providerName') || i.ProviderName));
+    return { Images, TotalRecordCount: Images.length, Providers: ['TheMovieDb'] };
+  });
   r.add('GET,HEAD', '/Items/{itemId}/Images/{imageType}', image);
   r.add('GET,HEAD', '/Items/{itemId}/Images/{imageType}/{imageIndex}', image);
 

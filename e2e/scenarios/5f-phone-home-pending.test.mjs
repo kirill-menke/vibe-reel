@@ -70,7 +70,7 @@ test('phone home pending: a requested movie and show lead Recently Added in view
     // the page zooms out of the tile: Back is tapped once it rests
     await page.waitFor(() => [...document.querySelectorAll('.route')].every((r) => r.getAnimations().every((a) => a.playState !== 'running')) && !document.querySelector('.route[hidden] ~ .route')?.inert, { what: 'the push settled', timeout: 5000 });
     await tapIn(page, '.iconbtn', /^Back/);
-    await page.waitFor(() => document.querySelector('.home')?.checkVisibility(), { what: 'back on Home', timeout: 8000 });
+    await topHas(page, '.home'); // at rest: a script's scroll while the page still moves makes Chrome snap the rails anew
     await pendingLeads(page, 'Shows', /^Paper Lanterns, /);
   });
 

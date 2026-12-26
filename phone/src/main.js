@@ -10,6 +10,7 @@ import './styles/player-phone.css';
 import './styles/offline.css';
 import './styles/mylibrary.css';
 import './styles/zoom.css';
+import './styles/look.css';
 import App from './App.svelte';
 import { initLifecycle } from './lib/lifecycle.js';
 import { initPushLinks, syncPush } from './lib/push.js';

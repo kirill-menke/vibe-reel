@@ -29,7 +29,8 @@
    *   tint        the image's average colour ('rgb(…)', blurhash avgColor())
    *               → the loading placeholder takes a dark version of it
    *   download    { status: 'downloading' | 'queued', p: 0–1, sub? } →
-   *               dimmed art + ring with % (downloading) or clock + "Queued";
+   *               the % (downloading) or a clock + "Queued" on the art: dimmed,
+   *               with a ring (web), filling up from the bottom (phone);
    *               `sub` replaces the caption's sub (gold while downloading)
    *   skeleton    render the loading placeholder instead (variant decides shape)
    *   onclick     tap;   onlongpress(detail)  hold 500 ms (context menu)
@@ -174,6 +175,7 @@
         <span class="tile__corner tick" aria-label="Watched"><Icon name="check" /></span>
       {/if}
       {#if dl}
+        {#if !__WEB__}<span class="tile__fill" style="--p: {dl.p || 0}"></span>{/if}
         <div class="tile__overlay">
           {#if dl.status === 'downloading'}
             <ProgressRing p={dl.p || 0} glass />

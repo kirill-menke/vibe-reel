@@ -196,10 +196,14 @@
   import Skeleton from '../components/Skeleton.svelte';
   import StateMessage from '../components/StateMessage.svelte';
   import LoadError from '../components/LoadError.svelte';
+  import Icon from '../components/Icon.svelte';
+  import ContextMenu from '../components/ContextMenu.svelte';
   import { mlChart } from '$lib/medialib.js';
   import { seedAdds } from '$lib/lookup.svelte.js';
   import { scrollPast } from '../lib/gestures.js';
   import { DUR, rm, fadeInRest } from '../lib/safe.js';
+  import { chartArt } from '../lib/chartart.js';
+  import { lit, lightOf } from '../lib/artlight.js';
   import { sliceAhead } from '../../../web/src/lib/gridkeys-slices.js';
 
   let { params = {}, active = false } = $props();
@@ -308,6 +312,17 @@
     { value: 'out', label: 'Not in library' },
     { value: 'in', label: 'In library' }
   ];
+  /* phone: a chip beside the kinds, its menu under it (a second control over the
+   * full width pushed the first row of posters down by its own height) */
+  let filterRect = $state(/** @type {DOMRect | null} */ (null));
+  /** @type {VR.CtxItem[]} */
+  const filterItems = $derived(FILTERS.map((f) => ({ label: f.value === 'all' ? 'All titles' : f.label, checked: f.value === filter, action: () => ((filter = f.value), settle()) })));
+
+  /* phone: the list's picture from its card on Search heads its page and lights it */
+  const art = __WEB__ ? null : chartArt(key);
+  let light = $state(/** @type {string | null} */ (null));
+  if (!__WEB__) lightOf(art).then((c) => (light = c));
+
   /** @param {string} v */
   function setKind(v) {
     if (v === list?.type) return;
@@ -334,7 +349,11 @@
 </script>
 
 <NavBar {title} {solid} />
-<main class="screen chart" bind:this={el} use:scrollPast={{ y: 64, onchange: (v) => (solid = v) }}>
+<main class="screen chart {art ? 'chart--art' : ''}" bind:this={el} use:scrollPast={{ y: __WEB__ || !art ? 64 : 150, onchange: (v) => (solid = v) }}>
+  {#if !__WEB__ && art}
+    <div class="detail__light detail__light--card" aria-hidden="true" use:lit={light}></div>
+    <div class="chart__art" aria-hidden="true"><img src={art} alt="" /></div>
+  {/if}
   <div class="spacer-navbar"></div>
   <header class="pagehead">
     <p class="pagehead__eyebrow">{eyebrow}</p>
@@ -361,7 +380,13 @@
           {/each}
         </div>
       {/if}
-      <div class="chart__seg"><Segmented options={FILTERS} value={filter} label="Filter" onchange={(/** @type {string} */ v) => ((filter = v), settle())} /></div>
+      {#if __WEB__}
+        <div class="chart__seg"><Segmented options={FILTERS} value={filter} label="Filter" onchange={(/** @type {string} */ v) => ((filter = v), settle())} /></div>
+      {:else}
+        <button type="button" class="chip chart__filter {filter === 'all' ? '' : 'chip--on'}" aria-haspopup="menu" onclick={(e) => (filterRect = e.currentTarget.getBoundingClientRect())}>
+          {filterItems.find((f) => f.checked)?.label}<Icon name="chevron-down" />
+        </button>
+      {/if}
     </div>
     {#if all.length}
       <div class="grid chart__grid">
@@ -380,3 +405,7 @@
     {/if}
   {/if}
 </main>
+
+{#if !__WEB__}
+  <ContextMenu open={!!filterRect} rect={filterRect} under label="Show" onclose={() => (filterRect = null)} items={filterItems} />
+{/if}

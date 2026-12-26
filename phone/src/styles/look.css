@@ -1,0 +1,338 @@
+/* The iPhone app's look: what sits on top of the shared sheets (the web build
+   imports those and has a look of its own, web/src/styles/look.css). Imported
+   last. Tokens and `calc(N * var(--tu))` type, as everywhere.
+
+   Three ideas carry it (docs/ios/ARCHITECTURE.md → "Look"):
+   · Pictures are upright. Home and the title pages open on key art, 2:3 across
+     the whole width, under the title's own logo (lib/keyart.svelte.js).
+   · A picture lights the page it is on: its colour, dark enough to read on
+     (lib/artlight.js), runs from its foot down behind what follows. --tint.
+   · Gold is for the way ahead: the one button to press, how far you are, where
+     you are. Everything else is white on glass. */
+
+/* the light of a page or a slide. Registered, so a colour that comes late (a
+   first visit) arrives instead of popping */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: #0a0a0c; }
+
+:root {
+  --r-poster: 10px;
+  --r-thumb: 12px;
+  --r-card: 18px;
+  --r-sheet: 28px;
+  --section-gap: 32px;
+  --fill: rgba(255, 255, 255, 0.11);        /* a control on a lit page or on art */
+  --fill-press: rgba(255, 255, 255, 0.2);
+  --edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); /* glass: a hairline of light */
+  --art-h: min(150vw, 100dvh - 130px);      /* key art, 2:3 across the screen; on the smallest it leaves the island its place */
+  --t-section: 700 calc(20 * var(--tu))/1.2 var(--font-ui);
+  --t-section-ls: -0.02em;
+}
+/* iOS blurs the strip under the status bar of a Home Screen app, ~28 pt into the
+   page (seen on 27.2): the bell's count and the top of the avatar stood in it */
+@media (display-mode: standalone) and (orientation: portrait) {
+  :root { --safe-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+}
+
+/* The lights lie under a page's content, above its background */
+.screen { isolation: isolate; }
+
+/* A picture's foot: it goes over into the light below it, and the title and the
+   buttons stand on that. Drawn small and scaled up (a smooth gradient loses
+   nothing): each would be an 8 MB layer at full size. */
+.homehero__foot, .detail__scrim {
+  --foot: linear-gradient(0deg,
+    var(--tint) 1%,
+    color-mix(in srgb, var(--tint) 96%, transparent) 14%,
+    color-mix(in srgb, var(--tint) 80%, transparent) 28%,
+    color-mix(in srgb, var(--tint) 42%, transparent) 43%,
+    color-mix(in srgb, var(--tint) 12%, transparent) 56%,
+    transparent 66%);
+  transition: --tint 0.5s linear;
+}
+/* …and its head, for the clock, the mark and the bell */
+.homehero .hero__scrim, .detail__scrim { --head: linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.18) 90px, transparent 170px); }
+
+/* ------------------------------------------------------------------ Home */
+.home__lights { position: absolute; inset: 0 0 auto; z-index: -1; pointer-events: none; overflow-x: clip; }
+.home__lights > i {
+  position: absolute; left: 0; top: 0; width: 10%; height: calc((var(--hero-h) + 430px) / 8); transform: scale(10.1, 8); transform-origin: 0 0;
+  will-change: opacity; transition: --tint 0.5s linear;
+  background: linear-gradient(180deg, var(--tint) calc((var(--hero-h) - 44px) / 8), var(--bg));
+}
+.homehero { background: none; }
+.homehero .hero__scrim { background: var(--head); }
+.homehero__foot {
+  position: absolute; left: -1%; top: 0; width: 10.2%; height: 12.5%; transform: scale(10.1, 8.02); transform-origin: 0 0;
+  background: var(--foot);
+}
+
+.homehero__body { align-items: center; text-align: center; gap: 10px; }
+.homehero .titleart__box, .detail__head .titleart__box { margin-inline: auto; }
+.homehero .hero__title, .detail__head .detail__title { width: 100%; }
+/* the title to resume says so on its button; the others say why they are here */
+.hero__eyebrow { color: var(--text-dim); font: var(--t-callout); letter-spacing: 0; text-transform: none; }
+[data-kind='cw'] > .hero__eyebrow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.homehero .hero__meta { max-width: 100%; margin-top: 0; }
+.homehero .hero__progress { justify-content: center; }
+.homehero .hero__progress .progress { width: 112px; }
+.homehero .hero__actions { width: 100%; max-width: 330px; justify-content: center; gap: 10px; margin-top: 6px; }
+.homehero .hero__actions .btn--primary { flex: 0 1 210px; }
+/* Details: the picture opens the page as well, so a mark is enough */
+.homehero .hero__actions .hero__info { width: var(--btn-h); padding: 0; }
+.hero__info > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hero__info .i { width: var(--icon); height: var(--icon); }
+.homehero__dots .dots__dot { background: rgba(255, 255, 255, 0.34); }
+.homehero__dots .dots__dot::after { background: #fff; }
+
+@media (orientation: portrait) and (max-width: 540px) {
+  :root { --hero-h: calc(var(--art-h) + 44px); }
+  .homehero__media { bottom: auto; height: var(--art-h); }
+  .homehero__media > canvas, .homehero__media > img { height: calc(100% - 1px); } /* no whole pixels: the foot reaches further than the picture */
+  .home > .hero > .homehero__media { transform-origin: 50% calc(100% + 44px); } /* pulled down: from the hero's own foot */
+  .homehero__body, .homehero__dots { bottom: 12px; }
+}
+
+/* ----------------------------------------------------------- Title pages */
+/* The light: from the hero's foot (or, under a poster card, from the top) down */
+.detail__light {
+  position: absolute; inset: 0 0 auto; z-index: -1; height: calc(var(--from) + 460px); pointer-events: none;
+  --from: calc(var(--safe-top) + 64vw);
+  background: linear-gradient(180deg, var(--tint) var(--from), var(--bg)); transition: --tint 0.5s linear;
+}
+.detail__light--tall { --from: var(--art-h); }
+.detail__light--card { --from: 90px; height: calc(var(--from) + 620px); }
+.detail__scrim, .zoom-art__scrim { background: var(--head), var(--foot); }
+
+.detail__hero > .art { bottom: 1px; }
+@media (orientation: portrait) {
+  .detail__hero:not(.detail__hero--empty) { height: calc(var(--safe-top) + 64vw); }
+  .detail__hero.detail__hero--tall { height: var(--art-h); }
+  .detail__body { margin-top: -48px; }
+  .detail__hero--tall + .detail__body { margin-top: -38vw; }
+}
+
+/* The title, what it is, and the way in, one axis under the picture; what is
+   read (the story, the facts) keeps the left edge */
+.detail__body { gap: 14px; }
+.detail__head { align-items: center; text-align: center; }
+.detail__head .meta { justify-content: center; }
+.detail__title { --logo-side: calc(126 * var(--tu)); --logo-w: 280px; --logo-h: calc(100 * var(--tu)); }
+.detail__body .titleart__box, .homehero .titleart__box { filter: drop-shadow(0 1px 12px rgba(0, 0, 0, 0.4)); }
+.detail__series { align-self: center; }
+.detail__eyebrow { justify-content: center; }
+.detail__resume { justify-content: center; }
+.detail__resume .progress { flex: 0 1 112px; }
+/* 92 pt from one to the next (88 on 375, so four fit), each a little wider than
+   that: "Mark as watched" is 98 in SF and stays on one line (a large Text Size
+   wraps it) */
+.actions { justify-content: center; gap: 0; }
+.action { flex: 0 0 102px; margin: 0 calc((min(92px, 25vw - 6px) - 102px) / 2); }
+
+/* A title that isn't in the library: its poster, standing in its own light */
+.detail__stand { display: grid; justify-items: center; padding: calc(var(--safe-top) + 58px) 0 20px; }
+.detail__poster {
+  position: relative; width: min(54vw, 216px); aspect-ratio: var(--ratio-poster); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.detail__poster::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22); pointer-events: none; }
+.detail__poster > .art { position: absolute; inset: 0; }
+.detail__poster > .art + .art { background: none; }
+.detail__poster > .art + .art--empty { display: none; }
+.detail__stand + .detail__body { margin-top: 0; }
+/* how much of it is here: the poster fills up from the bottom */
+.detail__fill { position: absolute; inset: 0; pointer-events: none; }
+.detail__fill::before {
+  content: ''; position: absolute; inset: 0; background: rgba(6, 6, 8, 0.66); transform-origin: 50% 0; transform: scaleY(calc(1 - var(--p)));
+  transition: transform 0.9s var(--ease-standard);
+}
+
+/* On a lit page a control is a pane of light, not a dark chip */
+.detail__body .action__icon { background: var(--fill); }
+.detail__body .action--on .action__icon { background: var(--fill); }
+.detail__body .action.pressing .action__icon { background: var(--fill-press); }
+.detail__body .btn--surface { background: var(--fill); }
+/* how the download goes is a line of text: the poster above fills up with it */
+.detail__body .btn--status { background: none; padding: 0; color: var(--text); font: 600 calc(15 * var(--tu))/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+.detail__body .btn--status .btn__fill { display: none; }
+.detail__body .tech { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.detail__body .tech--strong { background: var(--fill); box-shadow: none; }
+.detail__body, .homehero { --text-faint: rgba(243, 239, 230, 0.68); --text-dim: rgba(243, 239, 230, 0.8); }
+
+/* "more" at the end of the third line: the line itself ends for it (it used to
+   fade into the page's black, a dark patch on a lit page) */
+.overview__more--inline { background: none; }
+.overview-wrap:has(> .overview__more--inline) > .overview {
+  --m: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 1lh) no-repeat, linear-gradient(90deg, #000 calc(100% - 92px), transparent calc(100% - 52px)) 0 100% / 100% 1lh no-repeat;
+  -webkit-mask: var(--m); mask: var(--m);
+}
+
+/* ------------------------------------------------- The zoom onto a page */
+/* the page's light is there from the first frame, around the poster that grows */
+.route.zoom-card { background: linear-gradient(180deg, var(--tint) 90px, var(--bg) 710px); }
+.route.zoom-card .detail__light { visibility: hidden; }
+.route.zoom-card:has(.detail__hero--tall) { background: linear-gradient(180deg, var(--tint) var(--art-h), var(--bg) calc(var(--art-h) + 460px)); }
+.route.zoom-hide .detail__poster { visibility: hidden; }
+
+/* ------------------------------------------------------------------ Bars */
+/* What scrolls up fades out under the bar, without an edge, in the page's own
+   colour: the system's blur above it has none either */
+.topbar::before, .navbar::before {
+  inset: 0 0 -20px; box-shadow: none;
+  background: linear-gradient(180deg, var(--tint) calc(100% - 48px), transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* the seasons, pinned under the title: the same colour goes on behind them, up
+   to where the bar is solid, and ends below them the same way */
+.detail__pills::before {
+  inset: -52px 0 -18px; box-shadow: none;
+  background: linear-gradient(180deg, var(--tint) calc(100% - 40px), transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.route:has(.pills--sticky) .navbar::before { bottom: 0; } /* not over the pills */
+/* the bell and you, on one pane of glass */
+.topbar__actions { gap: 0; padding-right: 2px; border-radius: var(--r-pill); background: rgba(24, 24, 29, 0.42); box-shadow: var(--edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.topbar__actions .iconbtn { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar__actions .iconbtn.pressing { background: var(--fill); }
+.topbar__actions .iconbtn__badge { top: 4px; right: 2px; min-width: 17px; height: 17px; box-shadow: none; }
+.iconbtn { box-shadow: var(--edge); }
+/* you: your colour as metal, not a gold disc beside the gold button */
+.avatar {
+  color: #fff7e4; box-shadow: var(--edge);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--av, var(--gold)) 64%, #0a0a0c), color-mix(in srgb, var(--av, var(--gold)) 30%, #0a0a0c));
+}
+.topbar .avatar { width: 34px; height: 34px; }
+
+/* the island: where you are in gold, on a pane of white */
+.tabbar { box-shadow: var(--edge), var(--glass-shadow); background: rgba(24, 24, 29, 0.72); }
+.tabbar__lens { background: rgba(255, 255, 255, 0.11); }
+.tabbar__item { color: rgba(243, 239, 230, 0.7); }
+.tabbar__item--active { color: var(--gold); }
+.tabbar__item--active .i { fill: none; fill-opacity: 1; } /* a filled icon of its own (TabBar.svelte) */
+.tabbar-fade { background: linear-gradient(0deg, rgba(10, 10, 12, 0.86) 10%, rgba(10, 10, 12, 0.5) 55%, rgba(10, 10, 12, 0)); height: calc(var(--safe-bottom) + var(--tabbar-h) + var(--s-12)); }
+
+/* ------------------------------------------------- Headings, rails, tiles */
+.rail__title, .section__title { font: var(--t-section); letter-spacing: var(--t-section-ls); }
+.rail__title-sub { font: var(--t-section); font-weight: 500; letter-spacing: var(--t-section-ls); color: var(--text-faint); }
+.rail { gap: 14px; }
+.group__label { font: 600 calc(14 * var(--tu))/1.3 var(--font-ui); letter-spacing: -0.005em; text-transform: none; color: var(--text-dim); }
+
+/* A title on its way: its poster fills up from the bottom, the veil above it
+   what is still missing */
+.tile--downloading .tile__frame > .art, .tile--queued .tile__frame > .art { opacity: 1; filter: none; }
+.tile--downloading .tile__title, .tile--queued .tile__title { color: var(--text); }
+.tile__fill { position: absolute; inset: 0; pointer-events: none; background: rgba(6, 6, 8, 0.7); transform-origin: 50% 0; transform: scaleY(calc(1 - var(--p))); transition: transform 0.9s var(--ease-standard); }
+.ring--glass .ring__svg { display: none; }
+.ring--glass { width: auto; height: 26px; padding: 0 9px; }
+.ring--glass .ring__label { font: 700 calc(12 * var(--tu))/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+
+/* Trending is a ranking: its first ten say so */
+.home__cell:has(> .home__num) { align-items: flex-start; }
+.home__num {
+  flex: none; margin-right: -7px; height: calc(var(--poster-w-rail) * 1.5); display: flex; align-items: flex-end;
+  font: 400 158px/0.745 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: lining-nums;
+  color: transparent; background: linear-gradient(180deg, rgba(243, 239, 230, 0.95) 24%, rgba(243, 239, 230, 0.22)); -webkit-background-clip: text; background-clip: text;
+}
+
+/* ---------------------------------------------------------------- Search */
+.search__field { height: 48px; border-radius: var(--r-pill); padding-left: var(--s-4); }
+.srch .group { padding-top: var(--section-gap); }
+.srch .search + .group { padding-top: var(--s-5); }
+.srch .group__label { padding: 0 var(--gutter) 14px; font: var(--t-section); letter-spacing: var(--t-section-ls); color: var(--text); }
+.catcard { box-shadow: none; }
+.catcard__title { font-weight: 700; }
+
+/* A list: the picture of its card heads the page, the name on the empty side of it */
+.chart__art {
+  position: absolute; inset: 0 0 auto; z-index: -1; height: calc(var(--safe-top) + 218px); pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent);
+}
+.chart__art > img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.chart--art > .spacer-navbar { height: calc(var(--safe-top) + 128px); }
+.chart .pagehead { gap: 6px; padding-bottom: var(--s-5); }
+.pagehead__eyebrow { color: var(--text-dim); font: var(--t-callout); letter-spacing: 0; text-transform: none; }
+.pagehead__title { max-width: 74%; text-wrap: balance; }
+.pagehead__title, .chart .pagehead__eyebrow, .chart .pagehead__sub { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.45); }
+.chart .pagehead__sub { color: var(--text-dim); }
+.chart__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 0 var(--gutter) var(--s-4); }
+.chart__bar > .pills { padding: 0; overflow: visible; }
+.chart__filter { height: var(--btn-h-sm); margin-left: auto; color: var(--text); }
+.chart__bar > .chart__filter:only-child { margin-left: 0; }
+
+/* chips and pills: picked is white, as the season is; gold stays with Play */
+.chip { height: 36px; padding: 0 14px; }
+.chip--on { background: var(--text); color: var(--text-on-light); box-shadow: none; }
+
+/* ---------------------------------------------------------------- Person */
+.person__head { padding-top: calc(var(--safe-top) + 58px); gap: 10px; }
+.person__photo { width: 152px; height: 152px; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 18px 50px rgba(0, 0, 0, 0.45); }
+.person__facts { color: var(--text-dim); max-width: 300px; text-wrap: balance; }
+
+/* ---------------------------------------------------------------- Lists */
+:root { --surface-1: #161619; --surface-2: #1f1f24; --surface-3: #2b2b32; }
+.detail__kvsec .kv, .detail__kvsec .kv > * { font: 400 calc(14 * var(--tu))/1.4 var(--font-ui); }
+.detail__kvsec .kv {
+  grid-template-columns: max-content minmax(0, 1fr); gap: 0; margin: 0 var(--gutter); padding: 6px var(--s-4); border-radius: var(--r-card); background: var(--surface-1);
+}
+.detail__kvsec .kv > * { padding: 9px 0; }
+.detail__kvsec .kv > dt { padding-right: var(--s-4); color: var(--text-dim); }
+.detail__kvsec .kv > dd { color: var(--text); }
+.detail__kvsec .kv > :not(:nth-last-child(-n + 2)) { border-bottom: 1px solid var(--line); }
+
+/* ---------------------------------------------------------------- Sheets */
+/* one that holds only what it needs floats, as the system's do, in the screen's own curve */
+/* (the gap under it is a clear border: its travel in and out is its own height, App.svelte, player/pickers.js) */
+.sheet:not(.sheet--large) {
+  left: 8px; right: 8px; max-width: 480px; margin: 0 auto; border-bottom: 8px solid transparent; background-clip: padding-box; border-radius: 38px / 38px 38px 46px 46px; overflow: hidden;
+  padding-bottom: max(calc(var(--safe-bottom) - 14px), 12px); box-shadow: var(--edge), var(--shadow-sheet);
+}
+.sheet__grabber { width: 38px; }
+.actsheet__group { border-radius: 26px; }
+.actsheet__box { gap: 8px; }
+.ctx__menu { border-radius: 22px; box-shadow: var(--edge), var(--shadow-float); }
+
+/* ------------------------------------------------------------- Signing in */
+/* the TV app's film strip, held to the light behind the name */
+.login { position: relative; isolation: isolate; }
+.login::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--safe-top) + 74vw); pointer-events: none;
+  background: linear-gradient(to bottom, rgba(10, 10, 12, 0.1) 0, rgba(10, 10, 12, 0.24) 30%, rgba(10, 10, 12, 0.74) 56%, rgba(10, 10, 12, 0.88) 74%, var(--bg) 100%), url("../../../public/bg-reel.webp") 82% 50% / cover no-repeat;
+}
+@media (orientation: portrait) {
+  .login { padding-top: calc(var(--safe-top) + 34vw); }
+  .login:has(.divider) { padding-top: calc(var(--safe-top) + var(--s-10)); } /* the accounts on this iPhone come first */
+}
+
+/* ------------------------------------------- The player, held upright */
+.vr-player--portrait { background: linear-gradient(180deg, var(--tint) calc(var(--safe-top) + 58vw), var(--bg) 100%); --text-faint: rgba(243, 239, 230, 0.68); --text-dim: rgba(243, 239, 230, 0.8); }
+.vr-player--portrait .vr-stage { box-shadow: 0 calc(-1 * var(--safe-top)) 0 0 #000; }
+.pport__info { align-items: center; text-align: center; padding-top: var(--s-6); }
+.pport__title { width: 100%; --logo-side: calc(112 * var(--tu)); --logo-w: 260px; --logo-h: calc(84 * var(--tu)); }
+.pport__title .titleart__box { margin-inline: auto; }
+.pport__info .player__show { font: var(--t-callout); letter-spacing: 0; text-transform: none; color: var(--text-dim); }
+.pport__meta { margin-top: 0; text-wrap: balance; }
+.pport__meta + .vr-quality-line { margin-top: -6px; }
+.pport__chips { justify-content: center; margin: 4px 0; }
+.pport__chips .pchip { background: var(--fill); }
+.pport__chips .pchip.pressing { background: var(--fill-press); }
+.vr-pport-overview { width: 100%; }
+.rotatehint { justify-content: center; gap: var(--s-3); margin-top: var(--s-6); padding: 0; background: none; box-shadow: none; }
+.rotatehint__icon { width: 36px; height: 36px; background: var(--fill); color: var(--text); }
+.rotatehint__icon .i { width: 20px; height: 20px; }
+.rotatehint__text { font: var(--t-caption); color: var(--text-faint); max-width: 260px; }
+.rotatehint__text strong { font: 600 calc(14 * var(--tu))/1.3 var(--font-ui); color: var(--text-dim); }
+
+/* -------------------------------------------------------------- Sideways */
+/* a wide picture has its subject beside the words, not above them */
+@media (orientation: landscape) and (max-height: 500px) {
+  .homehero__body, .detail__head { align-items: flex-start; text-align: left; }
+  .homehero .titleart__box, .detail__head .titleart__box { margin-inline: 0; }
+  .homehero .hero__actions, .homehero .hero__progress, .homehero .hero__dots { justify-content: flex-start; }
+  .detail__head .meta, .detail__resume, .detail__eyebrow, .actions { justify-content: flex-start; }
+  .detail__series { align-self: flex-start; }
+  .homehero .hero__scrim { background: var(--head), linear-gradient(90deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.4) 34%, transparent 62%); }
+  .detail__scrim, .zoom-art__scrim { background: var(--head), var(--foot), linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent 60%); }
+  .detail__light { --from: 66dvh; }
+  .detail__stand { padding-top: 20px; }
+  .detail__poster { width: 150px; }
+  .chart__art { height: 200px; }
+}

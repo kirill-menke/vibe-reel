@@ -5,7 +5,7 @@
    * re-queries in place), counting with the Unwatched chip as it stands.
    * Swiping the sheet down, the scrim or Close apply nothing.
    * params: { tab: 'movies'|'shows' }. */
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Sheet from '../components/Sheet.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { api, cached, revalidate } from '$lib/api.js';
@@ -78,26 +78,6 @@
     closeSheet();
   }
 
-  let genreEl = $state(/** @type {HTMLDivElement | null} */ (null));
-  if (__PHONE__ && __WEB__) {
-    // the desktop dialog takes keyboard focus: the Genre chip lands on the
-    // picked genre (else All), not on the dialog a Tab away from it (past
-    // Close) — once the chips are in (the skeleton pills come first on a cold list)
-    tick().then(() => {
-      let tries = 60;
-      const land = () => {
-        if (dead || !genreEl?.isConnected) return;
-        const chip = /** @type {HTMLElement | null} */ (genreEl.querySelector('.chip.chip--on') || genreEl.querySelector('button.chip'));
-        const a = document.activeElement;
-        // (unless a key already moved focus inside the dialog meanwhile)
-        if (chip) {
-          if (!a || a === document.body || a.matches('[role="dialog"]') || !a.closest('[role="dialog"]')) chip.focus();
-        } else if (--tries > 0) requestAnimationFrame(land);
-      };
-      land();
-    });
-  }
-
   onDestroy(() => {
     dead = true;
     clearTimeout(timer);
@@ -105,7 +85,7 @@
 </script>
 
 <Sheet title="Genres">
-  <div class="group" bind:this={genreEl}>
+  <div class="group">
     {#if allGenres === null}
       <div class="chips chips--wrap" aria-hidden="true">
         {#each [64, 80, 56, 72, 90, 60] as w, i (i)}<Skeleton kind="pill" w="{w}px" />{/each}

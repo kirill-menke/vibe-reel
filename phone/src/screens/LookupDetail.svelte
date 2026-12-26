@@ -262,7 +262,7 @@
 </script>
 
 <main class="screen" use:scrollPast={{ y: solidAt, onchange: (s) => (solid = s) }}>
-  <DetailHero src={bg} pending={!metaDone} bind:height={heroH} />
+  <DetailHero src={bg} pending={!metaDone} poster={item.poster || meta?.poster || null} {title} p={group ? group.progress || 0 : null} bind:height={heroH} />
   <div class="detail__body">
     <div class="detail__head">
       <!-- a polite live region: VoiceOver hears the state *changes* (DET-10) -->

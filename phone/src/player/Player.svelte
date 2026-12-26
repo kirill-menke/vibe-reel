@@ -27,7 +27,11 @@
   import { onMount, tick, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import Icon from '$p/components/Icon.svelte';
+  import TitleArt from '$p/components/TitleArt.svelte';
   import { DUR, EASE, easeOut, springEase, spring, reducedMotion } from '$p/lib/safe.js';
+  import { artId, keyArt } from '$p/lib/keyart.svelte.js';
+  import { lightOf, lightOfHash } from '$p/lib/artlight.js';
+  import { blurFor } from '$p/lib/blurhash.js';
   import Scrubber from './Scrubber.svelte';
   import TrackPanel from './TrackPanel.svelte';
   import ChapterPanel from './ChapterPanel.svelte';
@@ -365,6 +369,17 @@
     if (!it || !it.Id) return null;
     return imgUrl(it, 'Backdrop', { w: 1280 }) || imgUrl(it, 'Thumb', { w: 1280 }) || (isEp ? imgUrl(it, 'Primary', { w: 1280 }) : null);
   });
+  /* the light on the page under an upright video: the title's key art's, as on
+   * the page it was started from, else its backdrop's */
+  let artLight = $state(/** @type {string | null} */ (null));
+  const known = $derived(keyArt(artId(item))?.tint || lightOfHash(blurFor(item, loadImg)));
+  $effect(() => {
+    if (known || !item._art) return;
+    let live = true;
+    lightOf(item._art).then((c) => live && (artLight = c));
+    return () => ((live = false), (artLight = null));
+  });
+  const light = $derived(known || artLight);
   const loadSub = $derived(
     [P.trailer ? '' : epCode, P.loadingFrom > 30 ? 'resuming at ' + fmtTime(P.loadingFrom) : ''].filter(Boolean).join(' · ')
   );
@@ -1024,6 +1039,7 @@
   role="application"
   aria-label="Video player"
   style:--sub-scale={(SET.subSize || 100) / 100}
+  style:--tint={light}
   data-component="Player"
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1237,9 +1253,10 @@
         <p class="player__show">Trailer</p>
         <h1 class="pport__title">{item.Name || ''}</h1>
       {:else}
-        <p class="player__show">{[isEp ? item.SeriesName : item.ProductionYear, epCode].filter(Boolean).join(' · ')}</p>
-        <h1 class="pport__title">{item.Name || ''}</h1>
-        <p class="pport__meta">{[item.RunTimeTicks ? fmtRuntime(item.RunTimeTicks) : '', tracks.audio.find((a) => a.index === P.audioIndex)?.label || ''].filter(Boolean).join(' · ')}</p>
+        {#if isEp}<p class="player__show">{[item.SeriesName, epCode].filter(Boolean).join(' · ')}</p>{/if}
+        <!-- as on the title pages: a film's logo, an episode's name -->
+        <TitleArt class="pport__title" item={isEp ? null : item} text={item.Name || ''} />
+        <p class="pport__meta">{[isEp ? '' : item.ProductionYear, item.RunTimeTicks ? fmtRuntime(item.RunTimeTicks) : '', tracks.audio.find((a) => a.index === P.audioIndex)?.label || ''].filter(Boolean).join(' · ')}</p>
         {#if quality}<p class="pport__meta vr-quality-line" class:vr-quality-line--on={quality.reduced}>{quality.label}</p>{/if}
       {/if}
       <div class="pport__chips">

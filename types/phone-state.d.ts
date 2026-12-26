@@ -324,6 +324,8 @@ declare namespace VR {
     el: Element;
     src: string;
     cast: boolean;
+    /** Opened from Home's hero, which shows the page's own picture: the page dissolves in. */
+    hero?: boolean;
   }
 
   /** The stage box (the routes' parent), viewport px. */
@@ -476,12 +478,25 @@ declare namespace VR {
   /** The blurhash canvas of a slide; `__drawn` once a hash is painted. */
   type HeroHashCanvas = HTMLCanvasElement & { __drawn?: boolean };
 
-  /** `use:heroArt` argument: the backdrop URL, its small rendition for the blurred copies, the
-   * blurhash. */
+  /** `use:heroArt` argument: the picture's URL, its small rendition for the blurred copies, the
+   * blurhash; `tall` = key art (an upright picture); `onfail` = the picture didn't load. */
   interface HeroArt {
     url?: string | null;
     blur?: string | null;
     hash?: string | null;
+    tall?: boolean;
+    onfail?: () => unknown;
+  }
+
+  /** What keyart.svelte.js knows of a title: TMDB's /original/ address of its picture (null: it has
+   * none), the colour of the picture's lower part, the day it was found (0: not for good). `was`:
+   * what stays written down meanwhile; `due`: it came after the page had settled, for the next one. */
+  interface KeyArt {
+    url: string | null;
+    tint: string | null;
+    day: number;
+    was?: KeyArt;
+    due?: boolean;
   }
 
   /** A queued blurred-copy job (carousel.js `jobs`): the small rendition's URL, the decoded

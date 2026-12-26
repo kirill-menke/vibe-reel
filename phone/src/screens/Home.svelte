@@ -56,6 +56,8 @@
   import { avgColor, blurFor } from '../lib/blurhash.js';
   import { seedHome, saveHome, homeSnap } from '../lib/homesnap.svelte.js';
   import { HeroCarousel, heroArt } from '../lib/carousel.js';
+  import { artId, keyArt, askKeyArt, noKeyArt, heroSize, blurSize, upright } from '../lib/keyart.svelte.js';
+  import { lightOfHash } from '../lib/artlight.js';
   import { conn } from '../lib/conn.svelte.js';
   import { entryOf, playOffline } from '../lib/offline.svelte.js';
   import { cfg } from '$lib/config.js';
@@ -632,7 +634,7 @@
   }
   /* Backdrops are held for the settled slide and its two neighbours only —
    * the slides a swipe can reach next, decoded ahead (no flash). The rest
-   * give theirs back (url null): a decoded 1920 backdrop is ~8 MB, and every
+   * give theirs back (url null): decoded each is 8–9 MB, and every
    * slide ever shown used to stay (~41 MB for five). */
   const near = $derived.by(() => {
     const n = slides.length, k = new Set();
@@ -642,6 +644,30 @@
   const heroBg = (/** @type {Jf.BaseItemDto} */ it) => imgUrl(it, 'Backdrop', { w: __WEB__ ? pickSize(innerWidth, [1920, 2880, 3840]) : 1920 }) || imgUrl(it, 'Primary', { h: 1080 });
   // the source of the slide's blurred copies (lib/carousel.js): 480 wide
   const heroBlur = (/** @type {Jf.BaseItemDto} */ it) => imgUrl(it, 'Backdrop', { w: 480 }) || imgUrl(it, 'Primary', { w: 480 });
+  /* What a slide shows. The phone, held upright: the title's key art
+   * (lib/keyart.svelte.js), and the colours of its poster until somebody knows
+   * which that is. Else the backdrop. `tint`: the light it throws on the page. */
+  /** @param {Jf.BaseItemDto} it @returns {VR.HeroArt & { tint?: string | null }} */
+  function slideArt(it) {
+    const id = artId(it);
+    if (!__WEB__ && id && upright()) {
+      const art = keyArt(id);
+      const posters = it.ImageBlurHashes?.Primary || {};
+      const hash = posters[(it.SeriesId ? it.SeriesPrimaryImageTag : it.ImageTags?.Primary) || ''] || null;
+      if (!art) return { url: null, hash, tall: true, tint: lightOfHash(hash) };
+      if (art.url) return { url: heroSize(art.url), blur: blurSize(art.url), hash, tall: true, tint: art.tint, onfail: () => noKeyArt(id) };
+    }
+    const bg = heroBg(it);
+    const hash = blurFor(it, bg);
+    return { url: bg, blur: heroBlur(it), hash, tint: __WEB__ ? null : lightOfHash(hash) };
+  }
+  const arts = $derived(slides.map((s) => slideArt(s.it)));
+  if (!__WEB__) {
+    $effect(() => {
+      const ids = active && upright() ? slides.map((s) => artId(s.it)) : [];
+      untrack(() => ids.forEach(askKeyArt));
+    });
+  }
 
   /* The carousel follows the finger (lib/carousel.js): p moves continuously,
    * the backdrops blur/crossfade and the text crossfades as a function of it.
@@ -746,6 +772,13 @@
   function details(it) {
     if (isEp(it) && it.SeriesId) openItem(it.SeriesId, 'Series');
     else openItem(it.Id, it.Type);
+  }
+  /* phone: a tap on the picture is Details as well (a swipe's own click never
+   * gets here: lib/carousel.js) */
+  /** @param {MouseEvent} e */
+  function heroTap(e) {
+    const s = slides[dom];
+    if (s && !(/** @type {Element} */ (e.target).closest('button'))) details(s.it);
   }
 
   /* ----------------------------------------------------- page chrome ---- */
@@ -1029,6 +1062,13 @@
     </LoadError>
   {:else}
     {#if slides.length}
+      {#if !__WEB__}
+        <!-- each slide's light on the page: under the hero's foot and the first rails (lib/carousel.js) -->
+        <div class="home__lights" aria-hidden="true">
+          {#each slides as s, i (s.it.Id)}<i data-i={i} style:--tint={arts[i].tint}></i>{/each}
+        </div>
+      {/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Details is a button too) -->
       <section
         class="hero homehero"
         aria-roledescription="carousel"
@@ -1036,23 +1076,19 @@
         bind:clientHeight={heroH}
         use:car.attach
         use:pullStretch={STRETCH}
+        onclick={__WEB__ ? undefined : heroTap}
       >
-        <!-- backdrops: the blurhash, then pre-blurred copies under the sharp
+        <!-- pictures: the blurhash, then pre-blurred copies under the sharp
              image, all driven by lib/carousel.js (opacity/transform only). The
              hash is there for every slide at once (it costs nothing); the
              image is held for the current slide and its neighbours. -->
         {#each slides as s, i (s.it.Id)}
-          {@const bg = heroBg(s.it)}
-          <div
-            class="homehero__media"
-            data-i={i}
-            aria-hidden="true"
-            use:heroArt={{ url: near.has(s.it.Id) ? bg : null, blur: heroBlur(s.it), hash: blurFor(s.it, bg) }}
-          >
+          <div class="homehero__media" data-i={i} aria-hidden="true" use:heroArt={near.has(s.it.Id) ? arts[i] : { ...arts[i], url: null }}>
             <canvas class="homehero__hash"></canvas>
             <canvas class="homehero__blur"></canvas>
             <canvas class="homehero__blur"></canvas>
             <img class="homehero__sharp" alt="" />
+            {#if !__WEB__}<i class="homehero__foot" style:--tint={arts[i].tint}></i>{/if}
           </div>
         {/each}
         <div class="hero__scrim"></div>
@@ -1062,6 +1098,7 @@
           <div
             class="hero__body homehero__body"
             data-i={i}
+            data-kind={s.kind}
             aria-hidden={!on}
             inert={!on || undefined}
             use:heroPress={{ onlongpress: (d) => openMenu('cw', it, d, true), disabled: s.kind === 'new' }}
@@ -1085,7 +1122,7 @@
                 busy={heroWait === it.Id}
                 onclick={() => heroPlay(s)}>{s.kind === 'cw' ? 'Resume' : 'Play'}</Button
               >
-              <Button variant="glass" onclick={() => details(it)}>Details</Button>
+              <Button variant="glass" icon={__WEB__ ? '' : 'info'} class={__WEB__ ? '' : 'hero__info'} onclick={() => details(it)}>Details</Button>
               {#if !__WEB__ && s.kind !== 'new'}
                 <button type="button" class="iconbtn hero__more" aria-label={'More actions for ' + titleOf(it)} onclick={(e) => heroMore(e, it)}
                   ><Icon name="more" /></button
@@ -1254,13 +1291,14 @@
 
 {#snippet trending(/** @type {string} */ kind, /** @type {Reel.TrendingItem[]} */ items)}
   <Rail title="Trending" sub={kind}>
-    {#each items as it (it.type + it.id)}
+    {#each items as it, i (it.type + it.id)}
       {@const own = inLibrary(it)}
       {@const st = addState(it)}
       {@const g = lookupGroup(it)}
       <!-- the year, never library status: the "+" alone marks what can be
            added, and answers a tap with a spinner, then a gold ✓ (LIB-02) -->
       <div class="home__cell" animate:flip={{ duration: rm(DUR.push), easing: easeSheet }} in:grow out:shrink>
+        {#if !__WEB__ && i < 10}<span class="home__num" aria-hidden="true">{i + 1}</span>{/if}
         <Tile
           title={it.title}
           sub={it.year ? String(it.year) : ''}

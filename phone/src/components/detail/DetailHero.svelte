@@ -1,65 +1,93 @@
 <script module>
-  /* Web build only (heroScroll's `__PHONE__ && __WEB__` branch; dropped from the
-   * phone bundle): sharpen a lookup page's TMDB backdrop on a wide or HiDPI
-   * window (E-02). fanartUrl() asks TMDB for w1280 — TMDB has nothing between
-   * that and `original` (often 3840 px, ~6× the bytes) — which reads soft on a
-   * hero more than 1440 device px wide. Called for every src the hero's <img>
-   * gets: a w1280 src starts a detached load + decode of the original and swaps
-   * it in once decoded (the w1280 stays up meanwhile); the swap itself answers
-   * true, so the hero doesn't fade it in like a late image. */
-  /** @type {WeakMap<HTMLImageElement, string> | undefined} */
-  let sharpened;
-  /** @param {HTMLImageElement} img @returns {boolean} true: this src is our own swap */
-  export function sharpenHero(img) {
-    sharpened ||= new WeakMap();
-    const src = img.getAttribute('src') || '';
-    if (sharpened.get(img) === src) return true;
-    const m = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w1280(\/.+)$/.exec(src);
-    if (!m || innerWidth * (devicePixelRatio || 1) <= 1440) return false;
-    const big = m[1] + 'original' + m[2];
-    const pre = new Image();
-    pre.src = big;
-    pre.decode().then(
-      () => {
-        if (!img.isConnected || img.getAttribute('src') !== src) return;
-        /** @type {WeakMap<HTMLImageElement, string>} */ (sharpened).set(img, big);
-        img.src = big;
-      },
-      () => {} // the w1280 stays
-    );
-    return false;
-  }
+  /* pictures shown before in this session: drawn again without the detour over a
+   * detached decode, so a page that replaces its skeleton doesn't blink */
+  /** @type {Set<string>} */
+  const seen = new Set();
 </script>
 
 <script>
-  /* DetailHero — `.detail__hero`: the 440-high backdrop (decoded off the main
-   * thread before it is shown) under the hero scrim.
-   *   src       backdrop URL (null → tonal placeholder)
+  /* DetailHero — the top of a title page, one of three:
+   *
+   *   .detail__hero--tall   the title's key art (lib/keyart.svelte.js), 2:3 across
+   *                         the whole width: the shape of the poster that was
+   *                         tapped, so the zoom (lib/zoom.js) grows one into the
+   *                         other. Until somebody knows which picture that is, the
+   *                         same space in the poster's colours
+   *   .detail__hero         a wide picture (`src`): an episode's still, a title
+   *                         without key art, every title on a phone held sideways
+   *   .detail__poster       a title that isn't in the library has no picture of its
+   *                         own there: its poster, as a card
+   *
+   *   src       the wide picture's URL (null → tonal placeholder)
+   *   item      whose key art to show (null: an episode has its still)
+   *   id        the same before the item is there (DetailSkeleton)
+   *   poster    the poster's URL → the card; `title` letters it when it is missing
+   *   p         0–1: how much of the title is here. The poster fills up with it,
+   *             from the bottom; null: nothing is on its way
    *   skeleton  loading state (static block instead of the image)
-   *   pending   the URL isn't known yet (metadata in flight): keep the full
-   *             height and the tonal placeholder instead of collapsing to the
-   *             short no-artwork band (DET-02)
    *   late      the page itself replaced a skeleton that was up a while: its
-   *             backdrop dissolves in even when it lands at once
-   *   height    bindable: the header's rendered height (NavBar solidify point)
+   *             picture dissolves in even when it lands at once
+   *   height    bindable: the block's rendered height (NavBar solidify point)
+   *
+   * All of them light the page under them in the picture's colour (use:lit).
    *
    * Scroll (DET-01): pulling the page down past its top (iOS rubber band)
-   * stretches the backdrop and scrim upward from their bottom edge, so no
-   * black band opens above the photo; scrolling up drifts the backdrop at 0.3×
+   * stretches the picture and scrim upward from their bottom edge, so no
+   * black band opens above it; scrolling up drifts the picture at 0.3×
    * (parallax — not under Reduce Motion, and not while the tile → page zoom's
    * overlay stands in for the hero). One transform write per scroll event,
    * no layout reads besides scrollTop.
    *
-   * Late image (DET-03): a backdrop that arrives more than 150 ms after the
+   * Late image (DET-03): a picture that arrives more than 150 ms after the
    * hero went up dissolves in (opacity on the <img>; the transform stays on
    * the .art) — never under `.zoom-hide`, where the zoom swaps its overlay out
-   * expecting the real hero fully opaque. */
+   * expecting the real hero fully opaque.
+   *
+   * The web has its own (web/src/components/DetailHero.svelte). */
+  import { untrack } from 'svelte';
   import Art from '../Art.svelte';
   import Skeleton from '../Skeleton.svelte';
   import { DUR } from '../../lib/safe.js';
-  /** @type {{ src?: string | null, skeleton?: boolean, pending?: boolean, late?: boolean, height?: number }} */
-  let { src = null, skeleton = false, pending = false, late = false, height = $bindable(0) } = $props();
+  import { artId, keyArt, askKeyArt, noKeyArt, heroSize, upright } from '../../lib/keyart.svelte.js';
+  import { lit, lightOf, lightOfHash } from '../../lib/artlight.js';
+  import { posterThumb } from '$lib/medialib.js';
+  /** @type {{ src?: string | null, item?: Jf.BaseItemDto | null, id?: string | null, poster?: string | null, title?: string, p?: number | null, skeleton?: boolean, pending?: boolean, late?: boolean, height?: number }} */
+  let { src = null, item = null, id = null, poster = undefined, title = '', p = null, skeleton = false, pending = false, late = false, height = $bindable(0) } = $props();
 
+  const card = $derived(poster !== undefined);
+  const whose = $derived(card ? null : id || artId(item));
+  untrack(() => whose && askKeyArt(whose));
+  /* null: key art isn't what this page shows; undefined: nobody knows yet */
+  const key = $derived(whose && upright() ? keyArt(whose) : null);
+  /* a title that had none when the page opened keeps the backdrop while it is
+   * up, whatever a second question finds */
+  const none = untrack(() => key?.url === null);
+  const tall = $derived(!none && key !== null && key?.url !== null);
+  $effect(() => {
+    const w = whose;
+    if (w && upright()) untrack(() => askKeyArt(w)); // turned upright, or the item came
+  });
+
+  const pic = $derived(tall ? (key?.url ? heroSize(key.url) : null) : src);
+  $effect(() => {
+    if (pic) return () => void seen.add(pic);
+  });
+
+  /* ------------------------------------------------------------ light ---- */
+  const hash = $derived(item?.ImageBlurHashes?.Primary?.[item.ImageTags?.Primary || ''] || null);
+  let read = $state(/** @type {string | null} */ (null));
+  const small = $derived(card ? posterThumb(poster) : null);
+  $effect(() => {
+    let live = true;
+    lightOf(small).then((c) => live && (read = c));
+    return () => (live = false);
+  });
+  const light = $derived(card ? read : key?.tint || lightOfHash(hash));
+
+  /* the poster in full, over the tile's own rendition, which is here already */
+  const big = $derived(poster ? poster.replace(/(\/t\/p\/)[^/]+\//, '$1w780/').replace(/_UX\d+_/, '_UX780_') : null);
+
+  /* ----------------------------------------------------------- scroll ---- */
   const PARALLAX = 0.3;
 
   /** @param {HTMLElement} node @param {boolean} lateOn */
@@ -108,14 +136,13 @@
     });
     ro.observe(node);
 
-    /* DET-03: fade a backdrop in that lands late. A MutationObserver runs
+    /* DET-03: fade a picture in that lands late. A MutationObserver runs
      * before the frame that would paint the new src, so the image never
      * flashes at full opacity first. */
     const mo = new MutationObserver((recs) => {
       for (const r of recs) {
         const img = r.target;
         if (!(img instanceof HTMLImageElement) || !img.getAttribute('src')) continue;
-        if (__PHONE__ && __WEB__ && sharpenHero(img)) continue;
         if ((!lateOn && performance.now() - born < 150) || route?.classList.contains('zoom-hide')) continue;
         img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.img, easing: 'linear' });
       }
@@ -131,7 +158,24 @@
   }
 </script>
 
-<header class="detail__hero {!src && !skeleton && !pending ? 'detail__hero--empty' : ''}" bind:clientHeight={height} use:heroScroll={late}>
-  {#if skeleton}<Skeleton kind="hero" />{:else}<Art {src} decode />{/if}
-  <div class="detail__scrim"></div>
-</header>
+<div class="detail__light" class:detail__light--card={card} class:detail__light--tall={tall && !card} aria-hidden="true" use:lit={light}></div>
+{#if card}
+  <!-- + 128: solidPoint() takes off what a picture's text overlaps, and nothing overlaps the card -->
+  <header class="detail__stand" bind:clientHeight={null, (h) => (height = (h ?? 0) + 128)}>
+    <div class="detail__poster">
+      <Art src={small} eager label={title} />
+      {#if big && big !== small}<Art src={big} fill />{/if}
+      {#if p != null}<span class="detail__fill" style="--p: {p}" aria-hidden="true"></span>{/if}
+    </div>
+  </header>
+{:else}
+  <header
+    class="detail__hero {tall ? 'detail__hero--tall' : ''} {!src && !tall && !skeleton && !pending ? 'detail__hero--empty' : ''}"
+    bind:clientHeight={height}
+    onerrorcapture={() => tall && whose && setTimeout(noKeyArt, 0, whose) /* once Art has noted which src failed */}
+    use:heroScroll={late}
+  >
+    {#if skeleton && !pic}<Skeleton kind="hero" />{:else}<Art src={pic} eager decode={!pic || !seen.has(pic)} />{/if}
+    <div class="detail__scrim"></div>
+  </header>
+{/if}

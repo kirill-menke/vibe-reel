@@ -4,8 +4,10 @@ This is the coordination contract for everyone building the phone app. Read it f
 touching code. If you must change a contract here, edit this file in the same change and say so
 in your report.
 
-Design source of truth: `docs/ios/vibereel-iphone/` (`SPEC.md`, `tokens.css`, `components.css`,
-`screens/*.html`, `icons/*.svg`). Open the screen HTML for anything you build and match it.
+Design source: `docs/ios/vibereel-iphone/` (`SPEC.md`, `tokens.css`, `components.css`,
+`screens/*.html`, `icons/*.svg`) for structure, wording and behaviour. How it looks was redrawn on
+2026-12-26 and lies on top of it in one file: read "The look" below before touching a colour, a hero
+or a bar.
 Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, the player engine).
 
 ## Decisions already made (don't reopen)
@@ -222,6 +224,7 @@ phone/
       app.css           shell-level additions (foundation)
       home.css library.css detail.css player.css   one per workstream — add yours there
       player-phone.css  player rules the web build must not ship (imported by phone/src/main.js only)
+      look.css          the look (see "The look"): imported last, by phone/src/main.js only
     lib/
       nav.svelte.js     REPLACES src/lib/nav.svelte.js for the phone build (see "Module redirects")
       focus-shim.js     REPLACES src/lib/focus.js (no-ops)
@@ -234,6 +237,8 @@ phone/
       homesnap.svelte.js  Home's last-session snapshot (seeds api.js's store via its __PHONE__-only
                         seedStore/storeEntries) — Home paints before its first frame, online or off
       blurhash.js       Jellyfin ImageBlurHashes → average colour / 32×18 canvas (hero, tile tints)
+      keyart.svelte.js  the upright picture Home's slides and the title pages open on ("The look")
+      artlight.js       the colour a picture lights its page in (`--tint`)
       safe.js           safeInsets(), reducedMotion(), EASE curves, bezier()/easeSheet
       devlogin.js       dev only: /?devlogin signs in from the dev server's /__devcreds
       swupdate.js       SW registration + update policy (apply only while hidden / idle at a tab root)
@@ -407,6 +412,63 @@ semantics:
   go through Player's `dismiss()`, not `exitPlayer()` directly, or it cuts.
 - Every placeholder screen/sheet file says which workstream overwrites it.
 
+## The look
+
+Redrawn on 2026-12-26. It is `phone/src/styles/look.css`, imported last and only by the phone; the
+other stylesheets are shared with the web build, which has a look of its own. A rule that is about
+how the iPhone app looks goes there, never into `components.css` & co. Three ideas carry it:
+
+- **Pictures are upright.** Jellyfin keeps one backdrop per title, 16:9; full width on an upright
+  phone that is its middle third, blown up. TMDB also has posters without lettering, and Jellyfin
+  lists them to every signed-in user (`/Items/{id}/RemoteImages?type=Primary&providerName=TheMovieDb`,
+  1–6 KB; the pictures come from image.tmdb.org, as the posters of titles to add already do). One of
+  them, 2:3 across the whole width, is what Home's slides and a title's page open on, under the
+  title's own logo (`lib/keyart.svelte.js`: `keyArt(id)`, `askKeyArt(id)`; on Home an episode wears
+  its show's, its own page keeps its still). Which one: the first eight that are upright, ≥ 780 px
+  wide and have no language are weighed on a 24×36 thumb — what TMDB's voters liked, less glare
+  behind the clock, the title and Play. The choice and its colour are kept on the iPhone (`reel.keyart`, 400
+  titles), so a second visit asks nothing and has both before its first frame; a title without
+  one is asked again after 14 days. A page waits 2.5 s, then shows the backdrop and keeps it: an
+  answer that comes later is for the next visit, so no picture changes while somebody looks at it.
+  Held sideways, without such a poster, offline without the picture, or when it doesn't load: the
+  backdrop, as before.
+- **A picture lights the page it is on.** Its colour runs from its foot down behind what follows
+  (`--tint` on the `.route`, set by `use:lit`; `lib/artlight.js`). `shade()` caps the light's
+  luminance at 0.045 in linear light, so on every hue a lit page's `--text-dim` keeps 6.2:1 and
+  its `--text-faint` 4.6:1. Home's lights cross over with the slides, on the same number.
+- **Gold is for the way ahead**: the one button to press, how far you are, where you are. A picked
+  chip, season or kind is white; every other control is white on glass.
+
+What follows from them:
+
+- A title page has one of three heads (`components/detail/DetailHero.svelte`): `.detail__hero--tall`
+  (key art), `.detail__hero` (the wide picture) and `.detail__poster`, for a title that isn't in the
+  library: its poster as a card in its own light. Title, facts and buttons stand on one axis under
+  it; what is read keeps the left edge.
+- **A download fills its poster from the bottom** (`.tile__fill`, `.detail__fill`: a veil over the
+  part still missing, `--p`), with the percent as a chip; it replaced the ring. The page's status is a
+  line of text.
+- Trending is a ranking, so its first ten carry their number (`.home__num`).
+- Signing in stands on the TV app's film strip (`public/bg-reel.webp`, not precached: signing in
+  needs the server anyway).
+- A chart's page opens on the picture of its card (`.chart__art`), its filter is one chip with a menu
+  ("All titles / Not in library / In library"); the web keeps its Segmented.
+- Bars have no edge and no blur: what scrolls up fades out under them in the page's own colour (a
+  show's pinned seasons go on with it: `.detail__pills::before`). The bell and the avatar share one
+  pane of glass. Sheets that hold only what they need float 8 pt off the screen's edges (the gap at
+  the bottom is a clear border, so a sheet's travel is still its height).
+- ⚠️ **iOS blurs the strip under the status bar of a Home Screen app**, ~28 pt into the page (seen
+  on 27.2 in the simulator; 26 unchecked). The bell's count and the avatar's top stood in it. In
+  standalone, upright, `--safe-top` is therefore the inset + 16 pt.
+- ⚠️ **TMDB sends its CORS header only to a request with an `Origin`, and no `Vary`**: a size an
+  `<img>` has already cached can't be read on a canvas. The sizes read for a colour (w92, w185) must
+  never be the `src` of an `<img>`.
+
+Tests: `test/phone/keyart.test.js`, `e2e/scenarios/5s-phone-key-art.test.mjs`. To look at it:
+`tools/render/README.md` (local) shoots every screen on the demo library and runs the build in the
+iOS simulator, which is where type, the status bar's blur and the safe areas can be judged; headless
+Chrome has neither SF nor the blur.
+
 ## UI rules
 
 - Use the design classes exactly (`.tile`, `.tile--poster`, `.rail`, `.btn--primary`, …). Don't
@@ -434,13 +496,12 @@ semantics:
   Home.svelte's `rail` is Continue Watching without it (no rail when it was the only one). With
   nothing in progress the first slide is the first Next Up episode instead (kind `next`: "Next
   episode", Play, no bar); `paint` takes it out of Next Up and its show is no new arrival's
-  slide. That title's tile menu, without "Go to show / movie" (Details is the button beside
-  it), opens from the glass ⋯ after Details (`.hero__more`, "More actions for <title>", a
-  `!__WEB__` block of the markup; `heroMore` lifts the preview out of the hero's text) and
-  with a hold on that text (`heroPress` = `longpress`; `.holding` dims the text, home.css);
-  a new arrival's slide has neither. With the ⋯ the action row is 331 of a 375-pt iPhone's
-  335 pt, so home.css takes the pills' padding down as Text Size grows (24 → 12 pt at
-  +24 %). The hero goes back to its first slide when the Home tab is shown again,
+  slide. Resume, Details (a round glass ⓘ, `.hero__info`: a tap on the picture opens the page
+  too) and, for that title, the glass ⋯ stand in one row. The ⋯ (`.hero__more`, "More actions
+  for <title>", a `!__WEB__` block of the markup; `heroMore` lifts the preview out of the hero's
+  text) opens the title's tile menu without "Go to show / movie", and so does a hold on the text
+  (`heroPress` = `longpress`; `.holding` dims the text, home.css); a new arrival's slide has
+  neither. The hero goes back to its first slide when the Home tab is shown again,
   the app returns to the foreground or the player closes, and a hero resting there stays on
   the first slide whatever a refetch puts in it; a page pushed from Home keeps the slide.
   A requested title Jellyfin does not have yet leads the Recently Added rail of its kind (the
@@ -448,8 +509,9 @@ semantics:
   activity groups no tile of the rail claims (`unclaimedGroups`), each looked up once with
   `findJellyfin` (the rail is only the 16 newest; a failed lookup is repeated with the next
   feed) and drawn when the library has no such title. Computed while Home is shown; a hidden
-  Home keeps its tiles. The tile is dimmed with the ring or Queued and captioned with its
-  status without the percent ("Downloading": the ring holds it). The web captions this tile
+  Home keeps its tiles. The tile's poster fills up with the download (or says Queued) and is
+  captioned with its status without the percent ("Downloading": the chip on the poster holds
+  it). The web captions this tile
   as its grid tile instead (`downloadOf`'s sub, a problem with its reason; see
   docs/web/ARCHITECTURE.md). A movie that is downloading is captioned with the time left
   instead, in the compact form of Home's other captions ("1h 11m left", from `etaText` of
@@ -467,7 +529,8 @@ semantics:
   `aria-pressed=true`); the words of the long-press menus and of the web's pill. The design
   source (SPEC.md ActionBar, screens/04 and 05) captions it "Watched" in both states, which
   read as a status on an unwatched title. The caption is one line beside up to three other
-  actions and wraps to two, centred under its circle ("Mark as / watched"), when the text is
+  actions (the actions stand 92 pt apart, 88 on 375, and each box is 102 wide: the words measure
+  98 in SF) and wraps to two, centred under its circle ("Mark as / watched"), when the text is
   large (`.action` `text-align: center`, which changes nothing on the web's one-line pills).
   `e2e/scenarios/5g-phone-watched.test.mjs`.
 - A Movies / Shows grid tile's caption says what the grid is sorted by (`lib/sortsub.js`
@@ -641,8 +704,8 @@ scroll ~1 % dropped frames, no leaks over repeated tab/detail cycles. Rules that
   the activity merge rebuilds its id/name lookups only when `items` changes and a hidden grid
   catches up when shown. `restore.svelte.js` reads `scrollTop` 150 ms after scrolling rests (or on
   a save), never inside the scroll event — that forced a second layout in frames that mounted tiles.
-- **Home hero** — blur copies come from a 480 px Jellyfin variant (`heroBlur`), one canvas per
-  idle task, not in the first 3 s, never during a touch or glide (Chrome re-decoded the 1920
+- **Home hero** — blur copies come from a small rendition (`heroBlur`: 480 px of the backdrop, w185
+  of key art), one canvas per idle task, not in the first 3 s, never during a touch or glide (Chrome re-decoded the 1920
   `<img>` for canvas despite `decode()`: ~120 ms/slide at 4×; `createImageBitmap` was worse in
   WebKit). The hero never advances by itself (it holds Resume; only a swipe moves it), so an
   idle Home sits at ~0.1 % CPU. Only cur ±1 slides hold a backdrop. Rails

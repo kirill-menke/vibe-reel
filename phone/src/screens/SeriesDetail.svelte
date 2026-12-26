@@ -678,7 +678,7 @@
 </script>
 
 <main class="screen" use:lateIn={late} use:scrollPast={{ y: solidAt, onchange: (s) => (solid = s) }}>
-  <DetailHero src={bg} {late} bind:height={heroH} />
+  <DetailHero src={bg} item={series} {late} bind:height={heroH} />
   <div class="detail__body">
     <div class="detail__head">
       <!-- a running show the viewer has watched to the end holds the line from

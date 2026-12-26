@@ -1,4 +1,4 @@
-/* The fake server: one process, six loopback origins sharing one world.
+/* The fake server: one process, seven loopback origins sharing one world.
  *
  *   jf     Jellyfin 12.1           (TV: VITE_JELLYFIN_URL)
  *   ml     reel-api                (TV: VITE_MEDIALIB_URL)
@@ -8,6 +8,8 @@
  *          SPA fallback) plus the NAS's /net.json ({"via":"lan"})
  *   pic    the TV's picture-mode companion service; the harness maps the
  *          app's hard-coded http://127.0.0.1:8791 onto it (lib/chrome.mjs)
+ *   tmdb   TMDB's pictures, /t/p/<size>/<file>: what an item's RemoteImages
+ *          (set by a test) point at. CORS only for who asks, as there
  *
  * startFakeServer({ ports, tvDir, phoneDir, webDir, seed }) → srv. Tests use srv
  * in-process: srv.world (mutable state), srv.fault(), srv.log, srv.violations,
@@ -23,6 +25,7 @@ import { createReelApi, reelGuard, reelUser } from './reelapi.mjs';
 import { loadSpec } from './spec.mjs';
 import { loadReelSpec } from './reelspec.mjs';
 import { ensureMedia } from './media.mjs';
+import { png } from './png.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_DIR = path.resolve(here, '..');
@@ -345,6 +348,20 @@ export async function startFakeServer(opts = {}) {
     return false;
   }
 
+  /* ---------------- TMDB's pictures ---------------- */
+  async function handleTmdb(req, res, pathname) {
+    const entry = { t: Date.now(), origin: 'tmdb', host: req.headers.host, method: req.method, path: pathname, search: '', status: 0, violations: [] };
+    srv.log.push(entry);
+    res.on('finish', () => (entry.status = res.statusCode));
+    if (!req.headers.origin) res.removeHeader('Access-Control-Allow-Origin');
+    const fx = applyFault('tmdb', req, res, pathname);
+    if (fx && (await effect(fx, res, entry))) return;
+    const m = /^\/t\/p\/(?:w(\d+)|original)\/([\w-]+)\.jpg$/.exec(pathname);
+    if (!m) return send(res, 404, '');
+    const w = Math.min(200, Number(m[1]) || 200);
+    return send(res, 200, png(w, w * 1.5, m[2]), { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31919000' });
+  }
+
   /* ---------------- picture-mode service ---------------- */
   /* state lives in the world (srv.world.pic), so srv.reset() restores it between tests */
   async function handlePic(req, res, pathname) {
@@ -389,6 +406,7 @@ export async function startFakeServer(opts = {}) {
     jf: (req, res, p) => handleJellyfin(req, res, p),
     ml: (req, res, p) => handleReelApi(req, res, p),
     pic: (req, res, p) => handlePic(req, res, p),
+    tmdb: (req, res, p) => handleTmdb(req, res, p),
     tv: (req, res, p) => p === '/__e2e_blank' ? send(res, 200, BLANK, { 'Content-Type': 'text/html; charset=utf-8' }) : (tvDir && existsSync(tvDir) ? serveStatic(req, res, tvDir, p) : send(res, 503, 'TV build missing')),
     phone: (req, res, p) => sameOrigin(req, res, p) ?? (phoneDir && existsSync(phoneDir) ? serveStatic(req, res, phoneDir, p, { fallback: 'index.html' }) : send(res, 503, 'phone build missing')),
     /* the NAS (vibereel-web.nix) answers /net.json {"via":"lan"} at home: web/src/lib/net.js

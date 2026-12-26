@@ -27,9 +27,11 @@ this is the overview.
   tap on a `.tile` / `.cast` (same route, < 3 s — a capture-phase click listener remembers it; no
   wiring in tiles or screens) grows the page out of the tile (`R.anim.dir = 'zoom'`), and its pop /
   edge swipe shrinks it back into the tile (`'unzoom'`; re-measured, found again by image, fade +
-  scale-down when it is off screen). Other pushes slide; reduced motion fades. The page's hero must
-  stay `.detail__hero` (or `.person__photo`) with its image in `.art > img` — the overlay stands in
-  for it while `.route.zoom-hide` hides it.
+  scale-down when it is off screen). Other pushes slide; reduced motion fades. The page's head must
+  stay `.detail__hero`, `.detail__poster` or `.person__photo` with its image in `.art > img` — the
+  overlay stands in for it while `.route.zoom-hide` hides it. A push from Home's hero (its picture,
+  its text, Details) dissolves instead (a `hero` origin, `dissolve()`): the page opens on the same
+  picture in the same place.
 
 ## Nav shim — `phone/src/lib/nav.svelte.js`
 Exports every TV name. `openItem/openPerson/openLookup/openPending` push (while the player is up:
@@ -106,9 +108,19 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   (the offline banner's "Showing what was loaded last."). Snapshots of accounts no longer in
   `reel.accounts` are pruned at boot. A snapshot item has no `MediaSources`: never stream from it
   (without the server Home plays a title's saved copy instead: `playOffline(id, { last: item })`).
-- `carousel.js` (Home hero): `HeroCarousel` + `use:heroArt={{url, hash}}`; each
-  `.homehero__media` is `canvas.homehero__hash` + 2 × `canvas.homehero__blur` + `img` (bottom → top).
-  A touch that catches the hero moving only stops it (the click is swallowed).
+- `carousel.js` (Home hero): `HeroCarousel` + `use:heroArt={{url, blur, hash, tall, onfail}}`; each
+  `.homehero__media` is `canvas.homehero__hash` + 2 × `canvas.homehero__blur` + `img` + the foot that
+  fades it into the page's light (bottom → top), faded as one group; `.home__lights > [data-i]` are
+  the lights, crossed over with it. A touch that catches the hero moving only stops it (the click is
+  swallowed).
+- `keyart.svelte.js` (ARCHITECTURE → "The look"): `artId(item)`, `keyArt(id)` → `{url, tint}` (`url`
+  null: there is none) or `undefined` while unknown, `askKeyArt(id)` (once; without an answer
+  in 2.5 s there is none for now, a later one is for the next page that asks), `noKeyArt(id)` (its
+  picture didn't load), `heroSize(url)` / `blurSize(url)`, `upright()`. Reactive,
+  lazy: nothing runs until the first call, so the web build drops it.
+- `artlight.js`: `use:lit={colour}` on a page's head sets `--tint` on its `.route` (null: the plain
+  page); `lightOf(url)` (async, from a small rendition no `<img>` uses: `thumbOf()`),
+  `lightOfHash(blurhash)` (at once), `shade(rgb)` (dark enough to read on).
 
 ## Components — `phone/src/components/`
 - **Icon** `name, size (''|sm|xs|lg), fill, gold, class, label`
@@ -124,7 +136,7 @@ Login-when-adding / close sheet / pop. Focus-memory helpers return null.
   CollectionRail all do; LookupDetail's Add button speaks the same language: + → spinner → ✓
   "Added" → status), tint (`avgColor()` of the
   image's blurhash → tinted loading placeholder), download ({status: 'downloading'|'queued', p,
-  sub}), onclick, onlongpress(detail), disabled (no tap, `aria-disabled`, faded to 0.4; the long
+  sub}: the poster fills up from the bottom, `.tile__fill`, the percent as a chip on it), onclick, onlongpress(detail), disabled (no tap, `aria-disabled`, faded to 0.4; the long
   press still works), label, class, children`. No play glyph and no library-status
   badge/caption: the quick-add "+" (`onadd`) is the only mark of an addable title (round 3).
 - **TitleArt** `item, text, class` — a page's `<h1>` (Home's hero, movie and show pages): the title's
@@ -230,10 +242,13 @@ Dev server: open `http://127.0.0.1:<port>/?devlogin` — seeds the session from 
 `/__devcreds` route (serve mode only), then reloads.
 
 ## Title-page components — `phone/src/components/detail/` (lane D)
-- **DetailHero** `src, skeleton, pending (URL not known yet: full-height placeholder, not the short
-  no-art band), late (dissolve the backdrop in even if it lands at once), bind:height` — stretches on
-  rubber-band pull-down, parallax 0.3× on scroll (not under Reduce Motion / `.zoom-hide`), fades a
-  backdrop in that lands > 150 ms after mount. The hero stays `.detail__hero > .art > img` (zoom.js).
+- **DetailHero** `src (the wide picture), item (whose key art to show; null for an episode), id (the
+  same before the item is there: DetailSkeleton), poster + title (→ the poster card of a title that
+  isn't in the library), p (0–1: the poster fills up with it; null: nothing on its way), skeleton,
+  pending (URL not known yet: full-height placeholder, not the short no-art band), late (dissolve the
+  picture in even if it lands at once), bind:height (what `solidPoint()` reads)` — key art, wide
+  picture or card, and the light under it; stretches on rubber-band pull-down, parallax 0.3× on scroll
+  (not under Reduce Motion / `.zoom-hide`), fades a picture in that lands > 150 ms after mount.
 - **ActionBar** `actions [{id, icon, label, on, onclick, busy, p}]` — keyed by `id` (give every action
   one: a changing label no longer recreates the button); `p` 0–1 draws a download ring; `on` turning
   true after mount pops the circle once.

@@ -252,7 +252,7 @@
   <NavBar />
 {:else}
   <main class="screen" use:scrollPast={{ y: solidAt, onchange: (s) => (solid = s) }}>
-    <DetailHero src={bg} pending={!metaDone} bind:height={heroH} />
+    <DetailHero src={bg} pending={!metaDone} poster={g.poster || meta?.poster || null} title={g.title} p={done || g.status === 'importing' ? 1 : g.progress || 0} bind:height={heroH} />
     <div class="detail__body">
       <div class="detail__head">
         <!-- a polite live region: VoiceOver hears the state *changes* (DET-10) -->

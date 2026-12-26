@@ -20,6 +20,7 @@
   import { openItem } from '$lib/nav.svelte.js';
   import { scrollPast } from '../lib/gestures.js';
   import { fadeIn } from '../lib/safe.js';
+  import { lit, lightOf } from '../lib/artlight.js';
 
   let { params = {}, active = false } = $props();
   const id = untrack(() => params.id);
@@ -45,6 +46,14 @@
   /* the photo fills a 168-px circle (web; cover-cropped from a 2:3 image, so
    * 252 px tall): h560 on a HiDPI screen, else the cast strip's cached h280 */
   const photo = $derived(person ? imgUrl(person, 'Primary', { h: __WEB__ ? pickSize(Math.max(225, innerWidth * 0.234), [280, 560]) : 280 }) : null);
+
+  /* phone: the photo lights the page, as a title's picture does its own */
+  let light = $state(/** @type {string | null} */ (null));
+  if (!__WEB__) {
+    $effect(() => {
+      lightOf(photo).then((c) => (light = c));
+    });
+  }
 
   const facts = $derived.by(() => {
     const out = [];
@@ -147,6 +156,7 @@
 </script>
 
 <main class="screen" use:scrollPast={{ y: 200, onchange: (s) => (solid = s) }}>
+  {#if !__WEB__}<div class="detail__light detail__light--card" aria-hidden="true" use:lit={light}></div>{/if}
   <div class="person__head">
     <div class="person__photo"><span class="cast__initials">{initials(name)}</span><Art src={photo} eager /></div>
     <h1 class="person__name">{name}</h1>

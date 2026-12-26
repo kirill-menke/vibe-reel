@@ -21,12 +21,17 @@
  * re-measured then (the list may have scrolled or re-rendered; found again by
  * its image), or, when it is off screen, a quick fade + scale-down.
  *
+ * On the phone a tap on Home's hero opens the page of the title it shows, which
+ * has the same picture in the same place: nothing grows, the page dissolves in
+ * around it, and out again (`hero` origins, dissolve()).
+ *
  * Geometry is sampled: N keyframes of the eased progress, linear in between,
  * because the cover-fit scale of the art isn't linear in the rect. */
 import { easeSheet as ease, EASE, DUR, spring } from './safe.js'; // ease = --ease-sheet
 
 const ROUTES = new Set(['detail', 'lookup', 'pending', 'person']);
-const TARGET = '.detail__hero, .person__photo';
+// the phone's page of a title that isn't in the library has its poster as a card (DetailHero)
+const TARGET = __WEB__ ? '.detail__hero, .person__photo' : '.detail__hero, .person__photo, .detail__poster';
 const OPEN_MS = DUR.zoom; // 460
 const CLOSE_MS = DUR.zoomOut; // 420
 const N = 24;
@@ -44,7 +49,7 @@ const px = (v) => Math.round(v * 100) / 100 + 'px';
 
 /* ------------------------------------------------------------ the tap ---- */
 
-/** @type {{ el: Element, t: number, routeKey: string | undefined } | null} */
+/** @type {{ el: Element, t: number, routeKey: string | undefined, hero?: boolean } | null} */
 let tap = null; // { el, t, routeKey }
 
 if (typeof document !== 'undefined') {
@@ -55,6 +60,8 @@ if (typeof document !== 'undefined') {
       const el = t?.closest('.tile, .cast');
       const route = /** @type {HTMLElement | null | undefined} */ (el?.closest('.route'));
       tap = el && route && !/** @type {Element} */ (t).closest('.tile__add') && frameOf(el) ? { el, t: performance.now(), routeKey: route.dataset.key } : null;
+      const hero = !__WEB__ && !el && /** @type {HTMLElement | null | undefined} */ (t?.closest('.homehero'));
+      if (hero) tap = { el: hero, t: performance.now(), routeKey: /** @type {HTMLElement | null} */ (hero.closest('.route'))?.dataset.key, hero: true };
     },
     true
   );
@@ -86,6 +93,7 @@ export function takeOrigin(name, fromKey) {
   const t = tap;
   tap = null;
   if (!t || !ROUTES.has(name) || t.routeKey !== fromKey || performance.now() - t.t > 3000 || !t.el.isConnected) return null;
+  if (!__WEB__ && t.hero) return name === 'detail' ? { el: t.el, src: '', cast: false, hero: true } : null;
   const frame = frameOf(t.el);
   const r = frame?.getBoundingClientRect();
   if (!r || r.width < 8 || r.height < 8) return null;
@@ -194,7 +202,7 @@ function targetOf(route, box) {
 /** @param {HTMLElement} route @returns {HTMLImageElement | null} the page's decoded backdrop */
 function targetImg(route) {
   /** @type {HTMLImageElement | null} */
-  const i = route.querySelector('.detail__hero > .art > img, .person__photo > .art > img');
+  const i = route.querySelector(__WEB__ ? '.detail__hero > .art > img, .person__photo > .art > img' : '.detail__hero > .art > img, .person__photo > .art > img, .detail__poster > .art > img');
   return i && i.getAttribute('src') && i.complete && i.naturalWidth > 0 ? i : null;
 }
 
@@ -311,6 +319,7 @@ function addScrim(o, tg) {
   if (!tg?.hero) return null;
   const s = document.createElement('div');
   s.className = 'zoom-art__scrim';
+  if (!__WEB__) s.style.backgroundImage = getComputedStyle(/** @type {Element} */ (tg.el.querySelector('.detail__scrim'))).backgroundImage; // the page's own, in its light
   s.style.width = px(tg.w);
   s.style.height = px(tg.h);
   o.clip.append(s);
@@ -398,6 +407,22 @@ function hideFrame(el) {
   return () => f && (f.style.visibility = '');
 }
 
+/* The page of the title Home's hero shows: from wherever it is to `to`. */
+/** @type {WeakMap<Element, Animation>} */
+const fades = new WeakMap();
+/** @param {HTMLElement} route @param {0 | 1} to @param {(() => unknown) | undefined} done @returns {true} */
+function dissolve(route, to, done) {
+  const from = fades.has(route) ? Number(getComputedStyle(route).opacity) : 1 - to; // Back while it is still coming in
+  const a = route.animate([{ opacity: from }, { opacity: to }], { duration: Math.max(1, DUR.base * Math.abs(to - from)), easing: EASE.standard, fill: to ? 'none' : 'forwards' });
+  fades.get(route)?.cancel();
+  fades.set(route, a);
+  a.onfinish = a.oncancel = () => {
+    if (fades.get(route) === a) fades.delete(route);
+    done?.();
+  };
+  return true;
+}
+
 /* ------------------------------------------------------------ zoom in ---- */
 
 /* Push: grow the new route `route` out of the origin tile over `under`.
@@ -408,6 +433,7 @@ function hideFrame(el) {
 export function zoomIn({ route, under, key, done }) {
   const o0 = origins.get(key);
   if (!o0 || !route || !route.isConnected) return false;
+  if (!__WEB__ && o0.hero) return dissolve(route, 1, done);
   const box = boxOf(route);
   const T = o0.el.isConnected ? frameRect(o0.el, box) : null;
   if (!T) return false;
@@ -419,7 +445,8 @@ export function zoomIn({ route, under, key, done }) {
   const chan = (t) => ({
     content: ease(cl((t - 0.38) / 0.5)),
     nav: cl((t - 0.72) / 0.28),
-    scrim: cl((t - 0.2) / 0.6),
+    // phone: the foot goes over into the light under it, which shows from the start
+    scrim: __WEB__ ? cl((t - 0.2) / 0.6) : cl(t / 0.3),
     po: lerp(po0, 1, cl(t / 0.3))
   });
   const fr = sample(a, b, chan, box);
@@ -569,6 +596,7 @@ export function zoomOut({ route, under, key, start = null, dur = CLOSE_MS, easin
     const o0 = origins.get(key);
     origins.delete(key);
     if (!route || !route.isConnected || !under) return resolve();
+    if (!__WEB__ && o0?.hero) return void dissolve(route, 0, resolve);
     const box = boxOf(route);
     /** @type {ReturnType<VR.ZoomRun['now']> | null} */
     let cur = null;
@@ -615,7 +643,7 @@ export function zoomOut({ route, under, key, start = null, dur = CLOSE_MS, easin
     const chan = (t) => ({
       content: c0.content * (1 - cl(t / 0.3)),
       nav: c0.nav * (1 - cl(t / 0.15)),
-      scrim: c0.scrim * (1 - cl((t - 0.1) / 0.4)),
+      scrim: c0.scrim * (1 - (__WEB__ ? cl((t - 0.1) / 0.4) : cl((t - 0.35) / 0.5))),
       bd: bd ? /** @type {number} */ (c0.bd) * (1 - cl((t - 0.12) / 0.4)) : null,
       po: bd || !cur ? poEnd : lerp(c0.po * poEnd, poEnd, cl(t / 0.3))
     });
@@ -648,6 +676,7 @@ function clearAnims(el) {
 /** @param {VR.ZoomArgs} args @returns {VR.SwipeDragController | null} */
 export function zoomDrag({ route, under, key }) {
   if (!origins.has(key) || !route || !under) return null;
+  if (!__WEB__ && origins.get(key)?.hero) return null; // it slides: there is no tile to shrink into
   const run = running.get(key);
   if (run) run.stop('cut');
   const box = boxOf(route);

@@ -85,6 +85,23 @@ declare namespace Jf {
     Profile?: Record<string, string>;
   }
 
+  /** `GET /Items/{itemId}/RemoteImages`: what the metadata providers offer for an item (the phone's
+   * key art: keyart.svelte.js). A picture without lettering has no `Language`. */
+  interface RemoteImageInfo {
+    ProviderName?: string | null;
+    Url?: string | null;
+    Width?: number | null;
+    Height?: number | null;
+    CommunityRating?: number | null;
+    VoteCount?: number | null;
+    Language?: string | null;
+  }
+  interface RemoteImageResult {
+    Images?: RemoteImageInfo[] | null;
+    TotalRecordCount?: number;
+    Providers?: string[] | null;
+  }
+
   /** `People[]` (Fields=People; MovieDetail/SeriesDetail cast, phone Person roles). */
   interface BaseItemPerson {
     Id: string;

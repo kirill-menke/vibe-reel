@@ -26,6 +26,9 @@ const heading = (page) => page.eval(() => {
   };
 });
 
+/* the same place, give or take the rounding of a line's height */
+const samePlace = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 0.2);
+
 async function open(page, name) {
   await tapIn(page, '.lib__grid .tile[role="button"]', new RegExp('^' + name));
   await topHas(page, '.detail__body > .btn--primary');
@@ -57,9 +60,9 @@ test('phone title logo: a movie page shows it in place of the name; a slow or mi
   await page.waitFor(() => [...document.querySelectorAll('.route')].at(-1).querySelector('h1 img')?.naturalWidth, { what: 'the logo', timeout: 8000 });
   const after = await heading(page);
   assert.deepEqual([after.text, after.nameShown], [slow.Name, false], 'the logo stands in for the name, which stays in the heading');
-  assert(after.logo.w > 30 && after.logo.h > 30 && after.logo.h <= 84, 'the logo is shown inside its box: ' + JSON.stringify(after.logo));
-  assert.deepEqual([after.meta, after.play], [before.meta, before.play], 'nothing under the heading moved');
-  assert.deepEqual([after.meta, after.play], [p.meta, p.play], 'and it stands where a page without a logo has it');
+  assert(after.logo.w > 30 && after.logo.h > 30 && after.logo.h <= 100, 'the logo is shown inside its box: ' + JSON.stringify(after.logo));
+  assert(samePlace([after.meta, after.play], [before.meta, before.play]), 'nothing under the heading moved: ' + JSON.stringify([before, after]));
+  assert(samePlace([after.meta, after.play], [p.meta, p.play]), 'and it stands where a page without a logo has it: ' + JSON.stringify([p, after]));
   late.remove();
   await back(page);
 
@@ -67,7 +70,8 @@ test('phone title logo: a movie page shows it in place of the name; a slow or mi
   await open(page, none.Name);
   await page.waitFor(() => { const s = [...document.querySelectorAll('.route')].at(-1).querySelector('h1 > .titleart__text'); return s && getComputedStyle(s).visibility === 'visible'; }, { what: 'the name' });
   const n = await heading(page);
-  assert.deepEqual([n.text, n.logo, n.nameShown, n.meta], [none.Name, null, true, p.meta]);
+  assert.deepEqual([n.text, n.logo, n.nameShown], [none.Name, null, true]);
+  assert(samePlace([n.meta], [p.meta]));
 });
 
 test('phone title logo: Home’s hero wears the logo of the title it resumes, an episode its show’s', { app: 'phone', timeout: 60000 }, async (t) => {

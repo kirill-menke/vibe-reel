@@ -81,7 +81,7 @@
   <main class="screen"><LoadError {error} retry={load} /></main>
   <NavBar />
 {:else if !item}
-  <DetailSkeleton />
+  <DetailSkeleton id={params.type === 'Episode' ? null : params.id} />
   <NavBar />
 {:else if item.Type === 'Series'}
   <SeriesDetail series={item} {refresh} {active} {late} />

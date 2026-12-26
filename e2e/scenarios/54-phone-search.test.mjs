@@ -244,7 +244,13 @@ test('phone search: chart cards open the Chart screen with ranks, its movies or 
   let l = await list();
   assert.deepEqual([l.tabs, l.sub], [['Movies', '✓ Shows'], `Shows · ${here(shows).length} in your library`]);
   assert.deepEqual(l.tiles, shows.map((x) => x.rank + ' ' + x.title), 'its shows alone, by their own ranks');
-  await tapIn(page, '[role="radio"]', /^In library$/);
+  await tapIn(page, '.chart__filter', /^All titles$/);
+  const choices = await page.waitFor(() => {
+    const m = document.querySelector('.ctx__menu');
+    return m && m.getAnimations().every((a) => a.playState !== 'running') && [...m.querySelectorAll('[role="menuitemradio"]')].map((e) => (e.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + e.textContent.trim());
+  }, { what: 'the filter’s menu', timeout: 5000 });
+  assert.deepEqual(choices, ['✓ All titles', 'Not in library', 'In library']);
+  await page.tapSel('.ctx__menu [role="menuitemradio"]:last-of-type');
   await page.waitFor((n) => [...document.querySelectorAll('.route')].filter((e) => e.checkVisibility()).at(-1).querySelectorAll('.chart__grid .tile[role="button"]').length === n, { what: 'the shows in the library', timeout: 5000 }, here(shows).length);
   assert.deepEqual((await list()).tiles, here(shows).map((x) => x.rank + ' ' + x.title));
   await tapIn(page, '[role="tab"]', /^Movies$/);
