@@ -38,6 +38,9 @@
   --panel: #17171b;
   --glass: rgba(255, 255, 255, 0.12);     /* a control on artwork, at rest */
   --selected: rgba(255, 255, 255, 0.2);   /* the picked one of a set */
+  /* the bars' glass: dense enough to read on where the blur isn't drawn
+     (Firefox's WebRender on some GPUs), posters passing under the words */
+  --glass-bg-strong: rgba(18, 18, 22, 0.88);
 
   --gutter: clamp(24px, 3.2vw, 64px);
   --rail-gap: clamp(12px, 0.9vw, 18px);
