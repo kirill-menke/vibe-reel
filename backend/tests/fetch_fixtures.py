@@ -2,7 +2,7 @@
 repo is MIT; these are GPL specs, wiki pages and IMDb data), so a fresh clone
 runs this once; afterwards the tests are offline.
 
-    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] [specs] [jellyfin] [imdb] [letterboxd]
+    cd backend && uv run --frozen --group dev python tests/fetch_fixtures.py [--refresh] [specs] [jellyfin] [imdb] [letterboxd] [metacritic]
 
 specs     Sonarr v4 / Radarr v5 OpenAPI + the qBittorrent WebUI API pages
           -> tests/.spec-cache/ (tests/specs/fetch_specs.py). Tests marked
@@ -18,8 +18,10 @@ imdb      Today's IMDb GraphQL answers to the product's own requests
 letterboxd  Today's Letterboxd pages charts.py reads (list pages, a film
           page) -> tests/recorded/letterboxd/ (record_upstreams.py). Without
           them the Letterboxd replay tests FAIL.
+metacritic  The same for Metacritic (a list page, a film's and a show's page)
+          -> tests/recorded/metacritic/.
 
-No names = all four. Anything already in place is kept unless --refresh is
+No names = all of them. Anything already in place is kept unless --refresh is
 given (the specs are re-checked against their manifest sha256 regardless).
 Read-only GETs/POSTs to public endpoints; no credentials are ever sent.
 """
@@ -39,6 +41,8 @@ from tests.specs import fetch_specs, record_upstreams, vendor_jellyfin  # noqa: 
 from tests.support.imdb_recorded import NAMES, REC  # noqa: E402
 from tests.support.letterboxd import NAMES as LB_NAMES  # noqa: E402
 from tests.support.letterboxd import REC as LB_REC  # noqa: E402
+from tests.support.metacritic import NAMES as MC_NAMES  # noqa: E402
+from tests.support.metacritic import REC as MC_REC  # noqa: E402
 
 E2E_CACHE = BACKEND.parent / "e2e" / ".cache" / "jellyfin-openapi-12.1.json"  # e2e/scripts/fetch-spec.mjs
 
@@ -82,10 +86,17 @@ def letterboxd(refresh: bool) -> None:
     asyncio.run(record_upstreams.record_letterboxd(LB_REC))
 
 
+def metacritic(refresh: bool) -> None:
+    if not refresh and all((MC_REC / n).is_file() for n in MC_NAMES):
+        print(f"ok      {MC_REC.relative_to(BACKEND)}/ ({len(MC_NAMES)} files; --refresh re-records)")
+        return
+    asyncio.run(record_upstreams.record_metacritic(MC_REC))
+
+
 def main(argv: list[str]) -> int:
     refresh = "--refresh" in argv
-    what = [a for a in argv if not a.startswith("-")] or ["specs", "jellyfin", "imdb", "letterboxd"]
-    unknown = set(what) - {"specs", "jellyfin", "imdb", "letterboxd"}
+    what = [a for a in argv if not a.startswith("-")] or ["specs", "jellyfin", "imdb", "letterboxd", "metacritic"]
+    unknown = set(what) - {"specs", "jellyfin", "imdb", "letterboxd", "metacritic"}
     if unknown:
         sys.exit(__doc__)
     if "specs" in what:
@@ -96,6 +107,8 @@ def main(argv: list[str]) -> int:
         imdb(refresh)
     if "letterboxd" in what:
         letterboxd(refresh)
+    if "metacritic" in what:
+        metacritic(refresh)
     return 0
 
 

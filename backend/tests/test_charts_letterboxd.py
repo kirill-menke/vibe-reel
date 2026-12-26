@@ -22,12 +22,14 @@ from tests.support.fetched import require
 from tests.support.imdb import ImdbSim
 from tests.support.letterboxd import REC as RECORDED_LETTERBOXD
 from tests.support.letterboxd import LbFilm, LetterboxdSim
+from tests.support.metacritic import MetacriticSim
 from tests.test_charts import get_chart, get_index, movie, show, thumb
 
 TOP = "official/list/letterboxds-top-500-films"
 MINI = "official/list/top-250-miniseries"
 SIGHT = "sightsoundmag/list/sight-and-sounds-greatest-films-of-all-time"
 AFI = "afi/list/afis-100-years100-movies-10th-anniversary"
+SITE = charts_mod._Letterboxd
 
 
 @pytest.fixture
@@ -37,6 +39,7 @@ def imdb(upstream):
 
 @pytest.fixture
 def letterboxd(upstream):
+    MetacriticSim(upstream)  # no lists: the index leaves its card out
     return LetterboxdSim(upstream)
 
 
@@ -118,7 +121,7 @@ async def test_a_film_without_an_imdb_link_is_left_out_and_asked_again(api, imdb
     letterboxd.add_list(AFI, [a, odd, b])
     # the list keeps Letterboxd's numbers: the gap stays
     assert results(await get_chart(api, "afi-100")) == [(a.imdb, 1), (b.imdb, 3)]
-    assert "charts: letterboxd film no-imdb has no IMDb link" in caplog.text
+    assert "charts: letterboxd title no-imdb has no IMDb id" in caplog.text
     clock.t += charts_mod.LIST_TTL
     await get_chart(api, "afi-100")
     assert sorted(letterboxd.film_requests()) == ["/film/film-1/", "/film/film-2/", "/film/no-imdb/",
@@ -132,7 +135,7 @@ async def test_a_failing_film_page_costs_that_film_until_the_next_refresh(api, i
     letterboxd.add_list(AFI, [a, b])
     letterboxd.fail("/film/film-2/", status=403)
     assert results(await get_chart(api, "afi-100")) == [(a.imdb, 1)]
-    assert "charts: letterboxd film film-2: letterboxd HTTP 403" in caplog.text
+    assert "charts: letterboxd title film-2: letterboxd HTTP 403" in caplog.text
     clock.t += charts_mod.LIST_TTL
     assert results(await get_chart(api, "afi-100")) == [(a.imdb, 1), (b.imdb, 2)]
 
@@ -145,7 +148,7 @@ async def test_film_ids_and_the_list_survive_a_restart(make_api, imdb, radarr, l
     letterboxd.add_list(AFI, fs)
     async with make_api() as api:
         first = await get_chart(api, "afi-100")
-    saved = json.loads((statefile.state_dir() / charts_mod.LB_STATE).read_text())
+    saved = json.loads((statefile.state_dir() / SITE.state).read_text())
     assert saved == {"films": {f.slug: f.imdb for f in fs}, "lists": {AFI: [f.slug for f in fs]}}
     # a new process: the film pages are known; Letterboxd refusing the list
     # (Cloudflare) serves the saved copy
@@ -157,12 +160,12 @@ async def test_film_ids_and_the_list_survive_a_restart(make_api, imdb, radarr, l
 
 
 async def test_an_unreadable_state_file_starts_empty(api, imdb, radarr, letterboxd, caplog):
-    (statefile.state_dir() / charts_mod.LB_STATE).write_text("{not json")
+    (statefile.state_dir() / SITE.state).write_text("{not json")
     fs = films(imdb, radarr, 1)
     letterboxd.add_list(AFI, fs)
     assert results(await get_chart(api, "afi-100")) == [(fs[0].imdb, 1)]
-    assert f"charts: {charts_mod.LB_STATE} unreadable, starting empty" in caplog.text
-    assert json.loads((statefile.state_dir() / charts_mod.LB_STATE).read_text())["films"] == {"film-1": fs[0].imdb}
+    assert f"charts: {SITE.state} unreadable, starting empty" in caplog.text
+    assert json.loads((statefile.state_dir() / SITE.state).read_text())["films"] == {"film-1": fs[0].imdb}
 
 
 # ---------------------------------------------------------------- failures
@@ -182,8 +185,8 @@ async def test_a_list_page_without_films_is_an_error_not_an_empty_list(api, imdb
     real = letterboxd._list_page
     letterboxd._list_page = lambda path, page: re.sub(r'data-item-slug="[^"]*"', "", real(path, page))
     await get_chart(api, "afi-100", status=503)
-    assert "letterboxd list page without films (markup changed?)" in caplog.text
-    assert not (statefile.state_dir() / charts_mod.LB_STATE).exists()
+    assert "letterboxd list page without titles (markup changed?)" in caplog.text
+    assert not (statefile.state_dir() / SITE.state).exists()
 
 
 # ---------------------------------------------------------------- real pages (recorded) vs the fake
@@ -230,7 +233,7 @@ def test_a_real_list_page_reads_like_a_browser_reads_it(name, pages):
     page = recorded(name)
     o = oracle(page)
     assert len(o.slugs) == 100 and len(set(o.slugs)) == 100
-    assert charts_mod._lb_slugs(page) == o.slugs
+    assert SITE().slugs(page) == o.slugs
     path = json.loads(recorded("meta.json"))[name]["path"]
     linked = {int(n) for n in re.findall(rf'href="/{re.escape(path)}/page/(\d+)/"', page)}
     assert linked == o.pages and bool(linked) == pages
@@ -240,7 +243,7 @@ def test_a_real_film_page_links_its_imdb_id():
     page = recorded("film.html")
     [href] = oracle(page).imdb
     want = re.search(r"/title/(tt\d+)/", href).group(1)
-    assert charts_mod._LB_IMDB.search(page).group(1) == want == json.loads(recorded("meta.json"))["film.html"]["imdb"]
+    assert SITE.imdb.search(page).group(1) == want == json.loads(recorded("meta.json"))["film.html"]["imdb"]
 
 
 def test_the_fake_pages_read_like_the_real_ones(upstream):
@@ -251,8 +254,8 @@ def test_the_fake_pages_read_like_the_real_ones(upstream):
     for page in (1, 2, 3):
         html = sim._list_page("u/list/x", page)
         o = oracle(html)
-        assert charts_mod._lb_slugs(html) == o.slugs == [f.slug for f in fs[(page - 1) * 100:page * 100]]
+        assert SITE().slugs(html) == o.slugs == [f.slug for f in fs[(page - 1) * 100:page * 100]]
         assert max(o.pages | {page}) == 3  # the last page links no page after itself
     film = sim._film_page(fs[0])
     assert oracle(film).imdb == ["http://www.imdb.com/title/tt1000/maindetails"]
-    assert charts_mod._LB_IMDB.search(film).group(1) == "tt1000"
+    assert SITE.imdb.search(film).group(1) == "tt1000"

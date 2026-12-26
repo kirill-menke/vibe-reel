@@ -290,9 +290,9 @@ class MeResponse(BaseModel):
 
 
 class ChartCategory(BaseModel):
-    key: str  # "imdb-top" | "letterboxd-top" | "genre-<Genre>" | "sight-and-sound" | … (charts.py)
+    key: str  # "imdb-top" | "letterboxd-top" | "metacritic-top" | "genre-<Genre>" | "sight-and-sound" | … (charts.py)
     title: str
-    source: str  # who publishes the list: "IMDb" | "Letterboxd" | "Sight and Sound" | "AFI" | "Oscars"
+    source: str  # who publishes the list: "IMDb" | "Letterboxd" | "Metacritic" | "Sight and Sound" | "AFI" | "Oscars"
     group: str  # the browse row: "top" | "genre" | "canon", in that order
     types: list[str]  # the kinds its titles come in ("movie", "tv")
     count: int

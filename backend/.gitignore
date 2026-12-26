@@ -8,3 +8,4 @@ fixtures/
 tests/specs/jellyfin-12.1-subset.json
 tests/recorded/imdb/
 tests/recorded/letterboxd/
+tests/recorded/metacritic/

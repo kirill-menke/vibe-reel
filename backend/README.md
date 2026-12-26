@@ -564,13 +564,14 @@ browse row:
 |---|---|---|
 | `top` | `imdb-top` | Top 250 · IMDb: its Top 250 movies and its Top 250 shows |
 | `top` | `letterboxd-top` | Top 250 · Letterboxd: the first 250 of its Top 500 films, and its Top 250 Miniseries (Letterboxd has no returning series, so it ranks none) |
+| `top` | `metacritic-top` | Top 250 · Metacritic: the first 250 of its best movies and of its best TV shows of all time, by Metascore (the critics' average; the shows' list has a good many documentaries and specials) |
 | `genre` | `genre-<Genre>` | the 100 best-rated movies and 100 best-rated shows of a genre (IMDb, rated 6.0 or more, vote floor 25k / 50k). Every genre has 100 such movies but Documentary (87); ten have fewer shows — Animation 89, Romance 80, Horror 71, Family 36, History 28, Documentary 17, Sport 16, War 16, Western 9, Music 8 (Dec 2026) |
 | `canon` | `sight-and-sound` | Greatest Films of All Time · Sight and Sound (2022 critics' poll, 264) |
 | `canon` | `afi-100` | 100 Greatest American Films · AFI (100 Years…100 Movies, 2007) |
 | `canon` | `oscars-best-picture` | Best Picture Winners · Oscars (newest first, `rank` null) |
 
 `posters` are IMDb thumbnails for the category card. A category whose list failed, or is
-still loading after 8 s (a cold Letterboxd list), is left out of that answer.
+still loading after 8 s (a cold Letterboxd or Metacritic list), is left out of that answer.
 
 `GET /api/charts/{key}` → `{ key, title, source, group, sections: [{ type, title, results[] }] }`,
 results being `/api/lookup` results plus `imdb_id`, `rating`, `rating_votes`,
@@ -578,12 +579,14 @@ results being `/api/lookup` results plus `imdb_id`, `rating`, `rating_votes`,
 category with movies and shows has a section for each, ranked on its own (its `title` is
 the switch's label: "Movies", "Shows", "Miniseries"); one whose list is unavailable is left
 out while the other answers. The
-Letterboxd lists come from their list pages (`letterboxd.com/<owner>/list/<name>/`); each
-film's IMDb id from its film page, once — kept in the state dir (`letterboxd.json`, with
-the last good copy of each list, served when Letterboxd refuses after a restart); rating
-and poster are IMDb's (`titles(ids:)`). IMDb only knows award categories for the Oscars,
-so there is no Emmy or Palme d'Or list. Lists are cached 24 h, IMDb→tvdb/tmdb resolutions
-7 days; `added` is re-derived from the arr library each request. Unknown key →
+Letterboxd and Metacritic lists come from their list pages
+(`letterboxd.com/<owner>/list/<name>/`, `metacritic.com/browse/movie/` and `…/tv/`); each
+title's IMDb id from its own page there, once — kept in the state dir (`letterboxd.json`,
+`metacritic.json`, with the last good copy of each list, served when the site refuses after
+a restart). The first start reads 500 Metacritic pages, four at a time (about 3 min).
+Rating and poster are IMDb's (`titles(ids:)`), also in Metacritic's list. IMDb only
+knows award categories for the Oscars, so there is no Emmy or Palme d'Or list. Lists are
+cached 24 h, IMDb→tvdb/tmdb resolutions 7 days; `added` is re-derived from the arr library each request. Unknown key →
 404 `no_such_chart`; source down with nothing cached → 503. IMDb ids that resolve
 to the same tvdb/tmdb title appear once, at the first (best) rank; the same holds
 for `/api/trending`. Source: `src/reel_api/charts.py` (warms every category at

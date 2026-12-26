@@ -420,7 +420,7 @@ def radarr(upstream):
 # mechanics. Every response with status >= 400 that any test gets from the app
 # (through make_api / api) is recorded and checked after the test.
 UPSTREAM_WORDS = re.compile(
-    r"sonarr|radarr|prowlarr|qbittorrent|aria2|flaresolverr|imdb|introdb|letterboxd|\.test\b|httpx",
+    r"sonarr|radarr|prowlarr|qbittorrent|aria2|flaresolverr|imdb|introdb|letterboxd|metacritic|\.test\b|httpx",
     re.IGNORECASE)
 
 # Exact (status, body) pairs that do leak, per run/findings.md entry. A pair is

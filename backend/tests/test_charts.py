@@ -1,14 +1,15 @@
 """GET /api/charts and /api/charts/{key} (charts.py): IMDb chartTitles /
-advancedTitleSearch / titles(ids:) and Letterboxd lists -> Sonarr/Radarr
-`imdb:` resolution -> dedupe, with `added` re-derived from the arr library on
-every request.
+advancedTitleSearch / titles(ids:), Letterboxd's and Metacritic's lists ->
+Sonarr/Radarr `imdb:` resolution -> dedupe, with `added` re-derived from the arr
+library on every request.
 
 IMDb is ImdbSim (tests/support/imdb.py): the genre query's own variables
 (types, genre, vote floor, n) decide what it answers, so a wrong variable
-shows up as a wrong result. Letterboxd is LetterboxdSim
-(tests/support/letterboxd.py), empty unless a test adds a list: its
-categories then fail like an unreachable source (test_charts_letterboxd.py
-covers them). Caches run on a FakeClock installed on charts.py.
+shows up as a wrong result. The other two are LetterboxdSim and MetacriticSim
+(tests/support/), empty unless a test adds a list: their categories then fail
+like an unreachable source (test_charts_letterboxd.py and
+test_charts_metacritic.py cover them). Caches run on a FakeClock installed on
+charts.py.
 """
 
 from __future__ import annotations
@@ -24,13 +25,15 @@ from reel_api.models import Chart, ChartIndex
 from tests.support.arr import movie_obj, series_obj
 from tests.support.imdb import IMG, ImdbSim, ImdbTitle
 from tests.support.letterboxd import LbFilm, LetterboxdSim
+from tests.support.metacritic import McTitle, MetacriticSim
 
 CATS = charts_mod.categories()
 # (category, kind) lists — also the IMDb requests of a full index: one each, a
-# Letterboxd list's being its titles(ids:) call
+# Letterboxd or Metacritic list's being its titles(ids:) call
 PAIRS = sum(len(c["kinds"]) for c in CATS)
-LB_LISTS = {(c["key"], k): path for c in CATS for k, path in c.get("letterboxd", {}).items()}
-IMDB_PAIRS = PAIRS - len(LB_LISTS)  # … the IMDb requests when every Letterboxd list fails
+SITE_LISTS = {(site, c["key"], k): path for site in ("letterboxd", "metacritic")
+              for c in CATS for k, path in c.get(site, {}).items()}
+IMDB_PAIRS = PAIRS - len(SITE_LISTS)  # … the IMDb requests when both sites' lists fail
 
 
 @pytest.fixture
@@ -41,6 +44,11 @@ def imdb(upstream):
 @pytest.fixture(autouse=True)
 def letterboxd(upstream):
     return LetterboxdSim(upstream)
+
+
+@pytest.fixture(autouse=True)
+def metacritic(upstream):
+    return MetacriticSim(upstream)
 
 
 @pytest.fixture(autouse=True)
@@ -110,12 +118,12 @@ def fail_when(imdb, pred, status=500):
 
 def test_categories_keys_groups_and_sources():
     # one card per ranker, then the genres, then the critics: the display order
-    assert [c["key"] for c in CATS] == ["imdb-top", "letterboxd-top",
+    assert [c["key"] for c in CATS] == ["imdb-top", "letterboxd-top", "metacritic-top",
                                         *("genre-" + g for g in charts_mod.GENRES),
                                         "sight-and-sound", "afi-100", "oscars-best-picture"]
     by = {c["key"]: c for c in CATS}
     assert {c["key"]: c["group"] for c in CATS if c["group"] != "genre"} == {
-        "imdb-top": "top", "letterboxd-top": "top",
+        "imdb-top": "top", "letterboxd-top": "top", "metacritic-top": "top",
         "sight-and-sound": "canon", "afi-100": "canon", "oscars-best-picture": "canon"}
     assert by["imdb-top"] == {"key": "imdb-top", "title": "Top 250", "source": "IMDb", "group": "top",
                               "kinds": ["movie", "tv"],
@@ -125,6 +133,9 @@ def test_categories_keys_groups_and_sources():
                                     "letterboxd": {"movie": "official/list/letterboxds-top-500-films",
                                                    "tv": "official/list/top-250-miniseries"},
                                     "limit": 250, "kind_titles": {"tv": "Miniseries"}}
+    assert by["metacritic-top"] == {"key": "metacritic-top", "title": "Top 250", "source": "Metacritic",
+                                    "group": "top", "kinds": ["movie", "tv"],
+                                    "metacritic": {"movie": "browse/movie", "tv": "browse/tv"}, "limit": 250}
     assert {k: by[k]["source"] for k in ("sight-and-sound", "afi-100", "oscars-best-picture")} == {
         "sight-and-sound": "Sight and Sound", "afi-100": "AFI", "oscars-best-picture": "Oscars"}
     assert by["oscars-best-picture"]["award"] == {"event": "ev0000003", "category": "bestPicture"}
@@ -154,16 +165,19 @@ def test_thumb_width():
 # ---------------------------------------------------------------- index
 
 
-async def test_index_lists_every_category_with_preview_posters(api, imdb, sonarr, radarr, letterboxd):
+async def test_index_lists_every_category_with_preview_posters(api, imdb, sonarr, radarr, letterboxd, metacritic):
     films = [movie(imdb, radarr, n, rating=9 - n / 10, genres=("Crime",)) for n in range(1, 6)]
     shows = [show(imdb, sonarr, n, rating=9 - n / 10, genres=("Crime",)) for n in range(1, 3)]
     imdb.set_chart("TOP_RATED_MOVIES", films)
     imdb.set_chart("TOP_RATED_TV_SHOWS", shows)
-    lb = {}
-    for i, ((key, kind), path) in enumerate(LB_LISTS.items()):
+    read = {}
+    for i, ((site, key, kind), path) in enumerate(SITE_LISTS.items()):
         tid = movie(imdb, radarr, 10 + i) if kind == "movie" else show(imdb, sonarr, 10 + i)
-        letterboxd.add_list(path, [LbFilm(f"{key}-{kind}", "X", imdb=tid)])
-        lb.setdefault(key, []).append(tid)
+        if site == "letterboxd":
+            letterboxd.add_list(path, [LbFilm(f"{key}-{kind}", "X", imdb=tid)])
+        else:
+            metacritic.add_list(path, [McTitle(f"{kind}/x", "X", imdb=tid)])
+        read.setdefault(key, []).append(tid)
     oscar = movie(imdb, radarr, 20, year=1999, awards=[("ev0000003", "bestPicture", True)])
     idx = await get_index(api)
     # every category, in display order, with its source and group
@@ -173,8 +187,8 @@ async def test_index_lists_every_category_with_preview_posters(api, imdb, sonarr
     assert idx["imdb-top"] == {"key": "imdb-top", "title": "Top 250", "source": "IMDb", "group": "top",
                                "types": ["movie", "tv"], "count": 7,
                                "posters": [thumb(films[0]), thumb(shows[0]), thumb(films[1])]}
-    # a Letterboxd list's posters are IMDb's, like every other card's
-    assert all(idx[k]["count"] == len(t) and idx[k]["posters"] == [thumb(x) for x in t] for k, t in lb.items())
+    # the posters of a list read off a site are IMDb's, like every other card's
+    assert all(idx[k]["count"] == len(t) and idx[k]["posters"] == [thumb(x) for x in t] for k, t in read.items())
     assert idx["oscars-best-picture"]["posters"] == [thumb(oscar)]
     crime = idx["genre-Crime"]
     assert crime["types"] == ["movie", "tv"] and crime["count"] == 7
@@ -526,7 +540,7 @@ async def test_warm_builds_every_category_gently(api, imdb, sonarr, radarr, cloc
     imdb.set_chart("TOP_RATED_TV_SHOWS", [s])
     ch = api.app_module.charts
     await ch.warm(pause=0.25)
-    # one pause per (category, kind), after each — the failing Letterboxd lists' too
+    # one pause per (category, kind), after each — the sites' failing lists' too
     assert clock.sleeps == [0.25] * PAIRS
     # the index filled every IMDb list once; the per-category pass reused them
     assert len(imdb.requests) == IMDB_PAIRS

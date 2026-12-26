@@ -24,9 +24,13 @@ imdb   Calls IMDb's GraphQL through reel-api's own clients (`Trending._imdb`,
        Best Picture search and a titles(ids:) call (`Charts._titles`).
 
 letterboxd  Fetches page 1 of a paged and of a one-page list and one film
-       page through charts.py's own client (`Charts._lb_get`), unchanged
+       page through charts.py's own reader (`_Site.get`), unchanged
        (tests/recorded/letterboxd/*.html + meta.json); test_charts_letterboxd.py
        checks they parse like the fake's pages.
+
+metacritic  Fetches page 1 of the shows' list, a film's page and a show's page
+       the same way (tests/recorded/metacritic/*.html + meta.json) for
+       test_charts_metacritic.py.
 
 ytdlp  Runs the real `yt-dlp -j` with trailers.py's own argv and format spec
        (no download) for a few trailers, keeps each format's selection-relevant
@@ -84,6 +88,7 @@ INFO_KEYS = ("id", "title", "duration", "language", "_format_sort_fields", "extr
 TITLES_IDS = ("tt0033467", "tt0056058", "tt0073198")
 # the recorded Letterboxd film page and its IMDb id (checked by hand, Dec 2026)
 LETTERBOXD_FILM = ("citizen-kane", "tt0033467")
+METACRITIC_TITLES = {"movie.html": ("movie/parasite", "tt6751668"), "tv.html": ("tv/the-sopranos", "tt0141842")}
 
 
 # ---------------------------------------------------------------- IMDb
@@ -207,21 +212,43 @@ async def record_letterboxd(dest: Path | None = None) -> None:
     meta.json names their paths and the film's IMDb id (pinned here)."""
     from reel_api import charts
 
-    c = charts.Charts({})
+    site = charts._Letterboxd()
     d = dest or ROOT / "letterboxd"
     d.mkdir(parents=True, exist_ok=True)
     meta = {"recorded": dt.date.today().isoformat()}
     for name, key in (("list-paged.html", "letterboxd-top"), ("list-single.html", "afi-100")):
         path = charts._BY_KEY[key]["letterboxd"]["movie"]
-        (d / name).write_text(await c._lb_get(f"{charts.LETTERBOXD}/{path}/"), encoding="utf-8")
+        (d / name).write_text(await site.get(site.list_url(path, 1)), encoding="utf-8")
         meta[name] = {"path": path}
     slug, imdb = LETTERBOXD_FILM
-    (d / "film.html").write_text(await c._lb_get(f"{charts.LETTERBOXD}/film/{slug}/"), encoding="utf-8")
+    (d / "film.html").write_text(await site.get(site.title_url(slug)), encoding="utf-8")
     meta["film.html"] = {"slug": slug, "imdb": imdb}
     (d / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
-    await c._lb_client.aclose()
-    await c._client.aclose()
+    await site.client.aclose()
     print("letterboxd:", ", ".join(sorted(p.name for p in d.iterdir())))
+
+
+# ---------------------------------------------------------------- Metacritic
+
+
+async def record_metacritic(dest: Path | None = None) -> None:
+    """Page 1 of the shows' list, a film's page and a show's page, through
+    charts.py's own reader and URLs; meta.json names their slugs and the two
+    titles' IMDb ids (pinned here)."""
+    from reel_api import charts
+
+    site = charts._Metacritic()
+    d = dest or ROOT / "metacritic"
+    d.mkdir(parents=True, exist_ok=True)
+    path = charts._BY_KEY["metacritic-top"]["metacritic"]["tv"]
+    (d / "list.html").write_text(await site.get(site.list_url(path, 1)), encoding="utf-8")
+    meta = {"recorded": dt.date.today().isoformat(), "list.html": {"path": path}}
+    for name, (slug, imdb) in METACRITIC_TITLES.items():
+        (d / name).write_text(await site.get(site.title_url(slug)), encoding="utf-8")
+        meta[name] = {"slug": slug, "imdb": imdb}
+    (d / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
+    await site.client.aclose()
+    print("metacritic:", ", ".join(sorted(p.name for p in d.iterdir())))
 
 
 # ---------------------------------------------------------------- yt-dlp
@@ -363,6 +390,8 @@ if __name__ == "__main__":
         asyncio.run(record_imdb())
     elif what == "letterboxd":
         asyncio.run(record_letterboxd())
+    elif what == "metacritic":
+        asyncio.run(record_metacritic())
     elif what == "ytdlp-repick":
         repick_ytdlp()
     elif what == "ytdlp":

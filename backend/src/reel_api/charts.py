@@ -6,7 +6,7 @@
 Every category says who publishes it (`source`, the card's kicker) and which
 row of the browse page it belongs to (`group`: "top", "genre", "canon", in
 that order). A category that ranks movies and shows has one list per kind,
-which the clients show one at a time. Its titles come from one of four places:
+which the clients show one at a time. Its titles come from one of five places:
 
   * an IMDb chart (`chartTitles`, exactly what imdb.com/chart/... shows): the
     Top 250 movies and the Top 250 shows, one category;
@@ -18,12 +18,16 @@ which the clients show one at a time. Its titles come from one of four places:
   * a Letterboxd list: Letterboxd's own Top 500 films (its first 250) and Top
     250 Miniseries (it ranks no returning series: they aren't on Letterboxd,
     Dec 2026), the Sight and Sound 2022 critics' poll and AFI's 100 Years...100
-    Movies (2007) as their publishers keep them there. The list pages give the
-    films' slugs
-    in order; each slug's IMDb id comes from its film page once and is kept in
-    the state dir (`letterboxd.json`, with the last good copy of each list,
-    served when Letterboxd fails after a restart). The titles' data — rating,
-    poster — is then IMDb's (`titles(ids:)`), like every other category;
+    Movies (2007) as their publishers keep them there;
+  * a Metacritic list: the first 250 of its best movies and of its best TV shows
+    of all time, both by Metascore, the critics' average (the shows' list has a
+    good many documentaries and specials).
+    These two are read off the site's pages (_Site): the list pages name the
+    titles in order, each title's own page has its IMDb id, asked for once and
+    kept in the state dir (`letterboxd.json`, `metacritic.json`, with the last
+    good copy of each list, served when the site fails after a restart). The
+    titles' data — rating, poster — is then IMDb's (`titles(ids:)`), like every
+    other category;
   * `genre-<Genre>` — the TOP_N best-rated movies and shows in a genre
     (`advancedTitleSearch` sorted by rating), with a vote floor so a title
     rated 9.6 by 800 people doesn't lead the list. Movies use IMDb's own 25k
@@ -63,14 +67,12 @@ RESOLVE_TTL = 7 * 24 * 3600
 LIBRARY_TTL = 60
 PREVIEW = 3  # poster thumbnails per category on the index
 # The index waits this long for a category's list, then leaves it out of that
-# answer (the fetch carries on and is cached): a cold Letterboxd list resolves
-# hundreds of film pages, and one slow source must not hold up every card.
+# answer (the fetch carries on and is cached): a cold Letterboxd or Metacritic
+# list reads hundreds of title pages, and one slow source must not hold up every card.
 INDEX_WAIT = 8
 IMDB_IDS_MAX = 250  # titles(ids:) answers "Too many ids. Maximum: 250" above it
 
-LETTERBOXD = "https://letterboxd.com"
-LB_STATE = "letterboxd.json"
-LB_CONCURRENCY = 4  # film pages in flight (a cold cache fetches ~700 of them once)
+SITE_CONCURRENCY = 4  # pages in flight per site (a cold cache reads ~900 Letterboxd and 500 Metacritic ones once)
 
 _TITLE_TYPES = {"tv": ["tvSeries", "tvMiniSeries"], "movie": ["movie"]}
 _MIN_VOTES = {"movie": 25_000, "tv": 50_000}
@@ -139,14 +141,7 @@ query Titles($ids: [ID!]!) {
 }
 """ % _FIELDS
 
-# A list page's films, in list order: one `<li class="posteritem …">` each,
-# its slug in `data-item-slug` (markup of Dec 2026).
-_LB_ITEM = '<li class="posteritem'
-_LB_SLUG = re.compile(r'data-item-slug="([^"]+)"')
-_LB_IMDB = re.compile(r"imdb\.com/title/(tt\d+)")
-
-
-# In display order. `chart` and `letterboxd` name a kind's own list;
+# In display order. `chart`, `letterboxd` and `metacritic` name a kind's own list;
 # `kind_titles` overrides _KIND_TITLE where a list holds less than its kind.
 _CATEGORIES = [
     {"key": "imdb-top", "title": "Top 250", "source": "IMDb", "group": "top", "kinds": ["movie", "tv"],
@@ -154,6 +149,8 @@ _CATEGORIES = [
     {"key": "letterboxd-top", "title": "Top 250", "source": "Letterboxd", "group": "top", "kinds": ["movie", "tv"],
      "letterboxd": {"movie": "official/list/letterboxds-top-500-films", "tv": "official/list/top-250-miniseries"},
      "limit": 250, "kind_titles": {"tv": "Miniseries"}},
+    {"key": "metacritic-top", "title": "Top 250", "source": "Metacritic", "group": "top", "kinds": ["movie", "tv"],
+     "metacritic": {"movie": "browse/movie", "tv": "browse/tv"}, "limit": 250},
 ] + [
     {"key": "genre-" + g, "title": g, "source": "IMDb", "group": "genre", "genre": g, "kinds": ["movie", "tv"]}
     for g in GENRES
@@ -169,7 +166,7 @@ _CATEGORIES = [
 
 
 class ChartsError(Exception):
-    """IMDb (or Letterboxd) unreachable or answered with an error, and nothing cached."""
+    """A source unreachable or answering with an error, and nothing cached."""
 
 
 class NoSuchChart(Exception):
@@ -197,16 +194,6 @@ def _hit(t: dict, rank: int | None) -> dict:
     }
 
 
-def _lb_slugs(html: str) -> list[str]:
-    """The film slugs of one Letterboxd list page, in list order."""
-    out = []
-    for item in html.split(_LB_ITEM)[1:]:
-        m = _LB_SLUG.search(item)
-        if m:
-            out.append(m.group(1))
-    return out
-
-
 def categories() -> list[dict]:
     """Every category in display order: key, title, source, group, the kinds
     its titles come in, and where its list comes from."""
@@ -216,15 +203,172 @@ def categories() -> list[dict]:
 _BY_KEY = {c["key"]: c for c in categories()}
 
 
+class _Site:
+    """A website whose ranked lists are read off its pages: a list's pages name
+    its titles in order, by the site's own slugs, and each title's own page has
+    its IMDb id. Both are kept in the state dir, `{"films": {slug: imdb id},
+    "lists": {path: [slug, …]}}`: a title's page is read once, and a list the
+    site refuses is served from its last good copy, also after a restart.
+
+    A site says where its pages are (`list_url`, `title_url`) and what they look
+    like (markup of Dec 2026): `slugs` reads one list page's titles, `pages` how
+    many pages the list has, off its first one."""
+
+    name: str  # as log lines and errors say it
+    url: str
+    state: str  # its file in the state dir
+    headers: dict[str, str] = {}
+    imdb: re.Pattern[str]  # group 1: the IMDb id on a title's page
+
+    def __init__(self):
+        self.client = httpx.AsyncClient(timeout=20, headers=self.headers)
+        self._sem = asyncio.Semaphore(SITE_CONCURRENCY)
+        self._saved: dict | None = None  # the state file, read on first use
+
+    def _state(self) -> dict:
+        if self._saved is None:
+            self._saved = {"films": {}, "lists": {}}
+            try:
+                saved = json.loads((statefile.state_dir() / self.state).read_text())
+                self._saved["films"].update(saved.get("films") or {})
+                self._saved["lists"].update(saved.get("lists") or {})
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, AttributeError) as e:
+                log.warning("charts: %s unreadable, starting empty: %s", self.state, e)
+        return self._saved
+
+    def _save(self) -> None:
+        try:
+            statefile.write_json_atomic(statefile.state_dir() / self.state, self._state())
+        except OSError as e:
+            log.warning("charts: could not save %s: %s", self.state, e)
+
+    async def get(self, url: str) -> str:
+        try:
+            r = await self.client.get(url)
+        except httpx.HTTPError as e:
+            raise ChartsError(f"{self.name} unreachable: {e}") from e
+        if r.status_code != 200:
+            raise ChartsError(f"{self.name} HTTP {r.status_code}")
+        return r.text
+
+    async def _list(self, path: str, limit: int | None) -> list[str]:
+        """The list's slugs in order (its first `limit`)."""
+        first = await self.get(self.list_url(path, 1))
+        slugs = self.slugs(first)
+        if not slugs:
+            raise ChartsError(f"{self.name} list page without titles (markup changed?)")
+        last = self.pages(path, first)
+        if limit is not None:
+            last = min(last, -(-limit // len(slugs)))
+        for page in await asyncio.gather(*(self.get(self.list_url(path, n)) for n in range(2, last + 1))):
+            slugs += self.slugs(page)
+        return slugs[:limit]
+
+    async def _imdb_ids(self, slugs: list[str]) -> dict[str, str]:
+        """slug -> IMDb id. Known slugs are never fetched again; a page that
+        fails (or has no IMDb id) leaves its title out until the next refresh."""
+        films = self._state()["films"]
+        todo = [s for s in dict.fromkeys(slugs) if s not in films]
+
+        async def one(slug: str) -> None:
+            async with self._sem:
+                try:
+                    page = await self.get(self.title_url(slug))
+                except ChartsError as e:
+                    log.warning("charts: %s title %s: %s", self.name, slug, e)
+                    return
+            m = self.imdb.search(page)
+            if m:
+                films[slug] = m.group(1)
+            else:
+                log.warning("charts: %s title %s has no IMDb id", self.name, slug)
+
+        await asyncio.gather(*(one(s) for s in todo))
+        if todo:
+            self._save()
+        return films
+
+    async def ranked(self, path: str, limit: int | None) -> list[tuple[int, str]]:
+        """The list as (position, IMDb id), a gap where a title has no id."""
+        lists = self._state()["lists"]
+        try:
+            slugs = await self._list(path, limit)
+        except ChartsError as e:
+            if not lists.get(path):
+                raise
+            log.warning("charts: %s %s failed, serving the saved copy: %s", self.name, path, e)
+            slugs = lists[path]
+        else:
+            if lists.get(path) != slugs:
+                lists[path] = slugs
+                self._save()
+        films = await self._imdb_ids(slugs)
+        return [(rank, films[s]) for rank, s in enumerate(slugs, 1) if s in films]
+
+
+class _Letterboxd(_Site):
+    """Lists by 100 films; a film page links its IMDb page ("More at IMDb")."""
+
+    name = "letterboxd"
+    url = "https://letterboxd.com"
+    state = "letterboxd.json"
+    imdb = re.compile(r"imdb\.com/title/(tt\d+)")
+    # one `<li class="posteritem …">` a film, its slug in `data-item-slug`
+    _item = '<li class="posteritem'
+    _slug = re.compile(r'data-item-slug="([^"]+)"')
+
+    def list_url(self, path, page):
+        return f"{self.url}/{path}/" + (f"page/{page}/" if page > 1 else "")
+
+    def title_url(self, slug):
+        return f"{self.url}/film/{slug}/"
+
+    def slugs(self, page):
+        return [m.group(1) for item in page.split(self._item)[1:] if (m := self._slug.search(item))]
+
+    def pages(self, path, first):
+        return max((int(n) for n in re.findall(rf'href="/{re.escape(path)}/page/(\d+)/"', first)), default=1)
+
+
+class _Metacritic(_Site):
+    """Lists by 50 titles, their slug "movie/<name>" or "tv/<name>". A title's
+    page has its IMDb id as a string of its own in the page's data (only a
+    show's also links the IMDb page; other films' ids there are parts of picture
+    names). httpx's own User-Agent gets a 403."""
+
+    name = "metacritic"
+    url = "https://www.metacritic.com"
+    state = "metacritic.json"
+    headers = {"User-Agent": "reel-api (VibeReel)"}
+    imdb = re.compile(r'"(tt\d{7,})"')
+    # one card a title: `<div … data-testid="filter-results"> <a … href="/tv/<name>/">`
+    _slug = re.compile(r'data-testid="filter-results"[^>]*>(?:<!--.*?-->)*<a\b[^>]*href="/((?:movie|tv)/[^"/]+)/"')
+    _page = re.compile(r"<span[^>]*>(\d+)</span>")
+
+    def list_url(self, path, page):
+        return f"{self.url}/{path}/" + (f"?page={page}" if page > 1 else "")
+
+    def title_url(self, slug):
+        return f"{self.url}/{slug}/"
+
+    def slugs(self, page):
+        return self._slug.findall(page)
+
+    def pages(self, path, first):
+        nav = first.partition('data-testid="navigation-pagination"')[2].partition("</nav>")[0]
+        return max((int(n) for n in self._page.findall(nav)), default=1)
+
+
 class Charts:
     def __init__(self, arr_clients: dict):
         self.arr = arr_clients
         self._client = httpx.AsyncClient(
             timeout=20, headers={"x-imdb-client-name": "imdb-web-next"}
         )
-        self._lb_client = httpx.AsyncClient(timeout=20)
         self._imdb_sem = asyncio.Semaphore(6)
-        self._lb_sem = asyncio.Semaphore(LB_CONCURRENCY)
+        self.sites: dict[str, _Site] = {s.name: s for s in (_Letterboxd(), _Metacritic())}
         # (key, kind) -> (fetched_at, hits); a failed refresh keeps the old list
         self._lists: dict[tuple[str, str], tuple[float, list[dict]]] = {}
         self._list_locks: dict[tuple[str, str], asyncio.Lock] = {}
@@ -232,8 +376,6 @@ class Charts:
         self._resolved: dict[tuple[str, str], tuple[float, dict | None]] = {}
         # kind -> (fetched_at, set of tvdb/tmdb ids in the library)
         self._library: dict[str, tuple[float, set[str]]] = {}
-        # letterboxd.json: {"films": {slug: imdb id}, "lists": {path: [slug, …]}}, read on first use
-        self._lb: dict | None = None
 
     # ---- IMDb --------------------------------------------------------------
 
@@ -273,8 +415,11 @@ class Charts:
                 "types": _TITLE_TYPES[kind], **cat["award"], "n": 250,
             })
             return [_hit(e["node"]["title"], None) for e in data["advancedTitleSearch"]["edges"]]
-        if "letterboxd" in cat:
-            return await self._letterboxd_hits(cat["letterboxd"][kind], cat.get("limit"))
+        for name, site in self.sites.items():
+            if name in cat:
+                ranked = await site.ranked(cat[name][kind], cat.get("limit"))
+                data = await self._titles(list(dict.fromkeys(i for _, i in ranked)))
+                return [_hit(data.get(i) or {"id": i}, rank) for rank, i in ranked]
         data = await self._gql(_GENRE_QUERY, {
             "types": _TITLE_TYPES[kind],
             "genre": cat["genre"],
@@ -300,94 +445,6 @@ class Charts:
                 raise
             self._lists[k] = (time.monotonic(), hits)
             return hits
-
-    # ---- Letterboxd ----------------------------------------------------------
-
-    def _lb_state(self) -> dict:
-        if self._lb is None:
-            self._lb = {"films": {}, "lists": {}}
-            try:
-                saved = json.loads((statefile.state_dir() / LB_STATE).read_text())
-                self._lb["films"].update(saved.get("films") or {})
-                self._lb["lists"].update(saved.get("lists") or {})
-            except FileNotFoundError:
-                pass
-            except (OSError, ValueError, AttributeError) as e:
-                log.warning("charts: %s unreadable, starting empty: %s", LB_STATE, e)
-        return self._lb
-
-    def _lb_save(self) -> None:
-        try:
-            statefile.write_json_atomic(statefile.state_dir() / LB_STATE, self._lb_state())
-        except OSError as e:
-            log.warning("charts: could not save %s: %s", LB_STATE, e)
-
-    async def _lb_get(self, url: str) -> str:
-        try:
-            r = await self._lb_client.get(url)
-        except httpx.HTTPError as e:
-            raise ChartsError(f"letterboxd unreachable: {e}") from e
-        if r.status_code != 200:
-            raise ChartsError(f"letterboxd HTTP {r.status_code}")
-        return r.text
-
-    async def _lb_list(self, path: str, limit: int | None) -> list[str]:
-        """The list's film slugs in order (its first `limit`). Letterboxd pages
-        a list by 100; page 1 links the others."""
-        first = await self._lb_get(f"{LETTERBOXD}/{path}/")
-        slugs = _lb_slugs(first)
-        if not slugs:
-            raise ChartsError("letterboxd list page without films (markup changed?)")
-        last = max((int(n) for n in re.findall(rf'href="/{re.escape(path)}/page/(\d+)/"', first)), default=1)
-        if limit is not None:
-            last = min(last, -(-limit // len(slugs)))
-        rest = await asyncio.gather(*(self._lb_get(f"{LETTERBOXD}/{path}/page/{n}/") for n in range(2, last + 1)))
-        for page in rest:
-            slugs += _lb_slugs(page)
-        return slugs[:limit] if limit is not None else slugs
-
-    async def _lb_imdb(self, slugs: list[str]) -> dict[str, str]:
-        """slug -> IMDb id, from each film page's IMDb link. Known slugs are
-        never fetched again; a page that fails (or has no IMDb link) leaves its
-        film out until the next refresh."""
-        films = self._lb_state()["films"]
-        todo = [s for s in dict.fromkeys(slugs) if s not in films]
-
-        async def one(slug: str) -> None:
-            async with self._lb_sem:
-                try:
-                    page = await self._lb_get(f"{LETTERBOXD}/film/{slug}/")
-                except ChartsError as e:
-                    log.warning("charts: letterboxd film %s: %s", slug, e)
-                    return
-            m = _LB_IMDB.search(page)
-            if m:
-                films[slug] = m.group(1)
-            else:
-                log.warning("charts: letterboxd film %s has no IMDb link", slug)
-
-        await asyncio.gather(*(one(s) for s in todo))
-        if todo:
-            self._lb_save()
-        return films
-
-    async def _letterboxd_hits(self, path: str, limit: int | None) -> list[dict]:
-        lists = self._lb_state()["lists"]
-        try:
-            slugs = await self._lb_list(path, limit)
-        except ChartsError as e:
-            if not lists.get(path):
-                raise
-            log.warning("charts: letterboxd %s failed, serving the saved copy: %s", path, e)
-            slugs = lists[path]
-        else:
-            if lists.get(path) != slugs:
-                lists[path] = slugs
-                self._lb_save()
-        films = await self._lb_imdb(slugs)
-        ranked = [(rank, films[s]) for rank, s in enumerate(slugs, 1) if s in films]
-        data = await self._titles(list(dict.fromkeys(i for _, i in ranked)))
-        return [_hit(data.get(i) or {"id": i}, rank) for rank, i in ranked]
 
     # ---- Sonarr/Radarr -------------------------------------------------------
 
@@ -486,7 +543,7 @@ class Charts:
         Run at startup and then periodically (app.py): `margin` makes the
         refresh happen *before* expiry — anything that would go stale within
         `margin` seconds is refetched now, so a request never lands on an
-        expired entry. Deliberately gentle on IMDb, Letterboxd and the arrs:
+        expired entry. Deliberately gentle on IMDb, the list sites and the arrs:
         one category at a time, two lookups in flight, a pause in between.
         Failures are only logged — the request path still fetches on demand."""
         list_ttl = max(LIST_TTL - margin, 0)
