@@ -663,8 +663,9 @@
   /* ------------------------------------------------------- row helpers */
   /** @param {Jf.BaseItemDto} e */
   function epImg(e) {
-    /* web: a still is up to ~270 CSS px wide — 640 on a HiDPI screen (E-09) */
-    return imgUrl(e, 'Primary', { w: __WEB__ ? pickSize(270, [320, 640]) : 320 }) || imgUrl(e, 'Thumb', { w: __WEB__ ? pickSize(270, [320, 640]) : 320 });
+    /* web: a card is up to 18.5 % of the window wide (pages.css), on a phone's
+     * browser its still ~150 px — 640 on a HiDPI screen (E-09) */
+    return imgUrl(e, 'Primary', { w: __WEB__ ? pickSize(Math.max(150, innerWidth * 0.185), [320, 640]) : 320 }) || imgUrl(e, 'Thumb', { w: __WEB__ ? pickSize(Math.max(150, innerWidth * 0.185), [320, 640]) : 320 });
   }
   /** @param {Jf.BaseItemDto} e */
   function epNum(e, withSeason = false) {

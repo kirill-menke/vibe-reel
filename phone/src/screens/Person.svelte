@@ -44,7 +44,7 @@
   const name = $derived(person?.Name || untrack(() => params.name) || '');
   /* the photo fills a 168-px circle (web; cover-cropped from a 2:3 image, so
    * 252 px tall): h560 on a HiDPI screen, else the cast strip's cached h280 */
-  const photo = $derived(person ? imgUrl(person, 'Primary', { h: __WEB__ ? pickSize(252, [280, 560]) : 280 }) : null);
+  const photo = $derived(person ? imgUrl(person, 'Primary', { h: __WEB__ ? pickSize(Math.max(225, innerWidth * 0.234), [280, 560]) : 280 }) : null);
 
   const facts = $derived.by(() => {
     const out = [];

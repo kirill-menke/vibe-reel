@@ -853,6 +853,10 @@
       p.addEventListener('vr-heromenu', open);
       return () => p.removeEventListener('vr-heromenu', open);
     });
+    /* …and its text says more about that title (web/src/lib/herofacts.js) */
+    $effect(() => {
+      page?.dispatchEvent(new CustomEvent('vr-hero', { bubbles: true, detail: hasHero ? slides[0].it : null }));
+    });
   }
 
   /* web: Play on a Recently Added poster under the pointer, as in the Movies
