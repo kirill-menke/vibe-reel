@@ -22,8 +22,8 @@ from reel_api import statefile
 from tests.support.fetched import require
 from tests.support.imdb import ImdbSim
 from tests.support.letterboxd import LetterboxdSim
+from tests.support.metacritic import LISTS, McTitle, MetacriticSim
 from tests.support.metacritic import REC as RECORDED_METACRITIC
-from tests.support.metacritic import McTitle, MetacriticSim
 from tests.test_charts import get_chart, get_index, movie, show
 
 FILMS, SHOWS = "browse/movie", "browse/tv"
@@ -80,6 +80,14 @@ async def test_only_a_titles_own_id_counts_and_one_without_is_left_out(api, imdb
     metacritic.add_list(FILMS, [a, redux, b])
     assert ranks(await get_chart(api, "metacritic-top"), "movie") == [(a.imdb, 1), (b.imdb, 3)]
     assert "charts: metacritic title movie/apocalypse-now-redux has no IMDb id" in caplog.text
+
+
+async def test_a_film_in_cinemas_now_keeps_its_place(api, imdb, radarr, metacritic):
+    """Its card starts with a ribbon, not with the link."""
+    a, b, c = films(imdb, radarr, 3)
+    b.in_theaters = True
+    metacritic.add_list(FILMS, [a, b, c])
+    assert ranks(await get_chart(api, "metacritic-top"), "movie") == [(a.imdb, 1), (b.imdb, 2), (c.imdb, 3)]
 
 
 async def test_a_title_of_the_other_kind_comes_from_the_arr_that_knows_it(api, imdb, radarr, sonarr, metacritic):
@@ -187,12 +195,13 @@ def recorded(name: str) -> str:
     return require(RECORDED_METACRITIC / name).read_text(encoding="utf-8")
 
 
-def test_a_real_list_page_reads_like_a_browser_reads_it():
-    page, site = recorded("list.html"), SITE()
-    o = oracle(page)
-    assert len(o.slugs) == len(set(o.slugs)) == 50 and all(re.fullmatch(r"tv/[^/]+", s) for s in o.slugs)
+@pytest.mark.parametrize("name", LISTS)
+def test_a_real_list_page_reads_like_a_browser_reads_it(name):
+    page, site, path = recorded(name), SITE(), json.loads(recorded("meta.json"))[name]["path"]
+    o, kind = oracle(page), path.removeprefix("browse/")
+    assert len(o.slugs) == len(set(o.slugs)) == 50 and all(re.fullmatch(kind + r"/[^/]+", s) for s in o.slugs)
     assert site.slugs(page) == o.slugs
-    assert site.pages(SHOWS, page) == max(o.numbers) >= 5  # the first 250 are there
+    assert site.pages(path, page) == max(o.numbers) >= 5  # the first 250 are there
 
 
 @pytest.mark.parametrize("name", ["movie.html", "tv.html"])
@@ -203,7 +212,7 @@ def test_a_real_title_page_has_one_id_its_own(name):
 
 def test_the_fake_pages_read_like_the_real_ones(upstream):
     sim, site = MetacriticSim(upstream), SITE()
-    ts = [McTitle(f"tv/s-{i}", f"S {i} & Co", imdb=f"tt{1_000_000 + i}") for i in range(230)]
+    ts = [McTitle(f"tv/s-{i}", f"S {i} & Co", imdb=f"tt{1_000_000 + i}", in_theaters=i % 7 == 0) for i in range(230)]
     sim.add_list(SHOWS, ts)
     for page in (1, 3, 5):
         text = sim._list_page(SHOWS, page)

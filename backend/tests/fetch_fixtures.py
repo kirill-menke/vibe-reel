@@ -18,7 +18,7 @@ imdb      Today's IMDb GraphQL answers to the product's own requests
 letterboxd  Today's Letterboxd pages charts.py reads (list pages, a film
           page) -> tests/recorded/letterboxd/ (record_upstreams.py). Without
           them the Letterboxd replay tests FAIL.
-metacritic  The same for Metacritic (a list page, a film's and a show's page)
+metacritic  The same for Metacritic (two list pages, a film's and a show's page)
           -> tests/recorded/metacritic/.
 
 No names = all of them. Anything already in place is kept unless --refresh is

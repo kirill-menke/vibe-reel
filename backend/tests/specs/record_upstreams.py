@@ -28,9 +28,9 @@ letterboxd  Fetches page 1 of a paged and of a one-page list and one film
        (tests/recorded/letterboxd/*.html + meta.json); test_charts_letterboxd.py
        checks they parse like the fake's pages.
 
-metacritic  Fetches page 1 of the shows' list, a film's page and a show's page
-       the same way (tests/recorded/metacritic/*.html + meta.json) for
-       test_charts_metacritic.py.
+metacritic  Fetches page 1 of the shows' list and page 2 of the films' (where
+       one in cinemas is likelier), a film's page and a show's page the same way
+       (tests/recorded/metacritic/*.html + meta.json) for test_charts_metacritic.py.
 
 ytdlp  Runs the real `yt-dlp -j` with trailers.py's own argv and format spec
        (no download) for a few trailers, keeps each format's selection-relevant
@@ -232,17 +232,19 @@ async def record_letterboxd(dest: Path | None = None) -> None:
 
 
 async def record_metacritic(dest: Path | None = None) -> None:
-    """Page 1 of the shows' list, a film's page and a show's page, through
-    charts.py's own reader and URLs; meta.json names their slugs and the two
-    titles' IMDb ids (pinned here)."""
+    """A page of each kind's list, a film's page and a show's page, through
+    charts.py's own reader and URLs; meta.json names the lists, the two titles'
+    slugs and their IMDb ids (pinned here)."""
     from reel_api import charts
 
     site = charts._Metacritic()
     d = dest or ROOT / "metacritic"
     d.mkdir(parents=True, exist_ok=True)
-    path = charts._BY_KEY["metacritic-top"]["metacritic"]["tv"]
-    (d / "list.html").write_text(await site.get(site.list_url(path, 1)), encoding="utf-8")
-    meta = {"recorded": dt.date.today().isoformat(), "list.html": {"path": path}}
+    meta = {"recorded": dt.date.today().isoformat()}
+    paths = charts._BY_KEY["metacritic-top"]["metacritic"]
+    for name, path, page in (("films.html", paths["movie"], 2), ("shows.html", paths["tv"], 1)):
+        (d / name).write_text(await site.get(site.list_url(path, page)), encoding="utf-8")
+        meta[name] = {"path": path, "page": page}
     for name, (slug, imdb) in METACRITIC_TITLES.items():
         (d / name).write_text(await site.get(site.title_url(slug)), encoding="utf-8")
         meta[name] = {"slug": slug, "imdb": imdb}

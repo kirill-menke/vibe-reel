@@ -214,13 +214,16 @@ class _Site:
     site refuses is served from its last good copy, also after a restart.
 
     A site says where its pages are (`list_url`, `title_url`) and what they look
-    like (markup of Dec 2026): `slugs` reads one list page's titles, `pages` how
-    many pages the list has, off its first one."""
+    like (markup of Dec 2026): `item` opens each title on a list page, `slug` is
+    searched from there, and `pages` reads how many pages the list has off its
+    first one."""
 
     name: str  # as log lines and errors say it
     url: str
     state: str  # its file in the state dir
     headers: dict[str, str] = {}
+    item: str
+    slug: re.Pattern[str]  # group 1: the slug
     imdb: re.Pattern[str]  # group 1: the IMDb id on a title's page
 
     def __init__(self):
@@ -255,6 +258,10 @@ class _Site:
         if r.status_code != 200:
             raise ChartsError(f"{self.name} HTTP {r.status_code}")
         return r.text
+
+    def slugs(self, page: str) -> list[str]:
+        """One list page's titles, in order."""
+        return [m.group(1) for card in page.split(self.item)[1:] if (m := self.slug.search(card))]
 
     async def _list(self, path: str, limit: int | None) -> list[str]:
         """The list's slugs in order (its first `limit`)."""
@@ -318,18 +325,14 @@ class _Letterboxd(_Site):
     url = "https://letterboxd.com"
     state = "letterboxd.json"
     imdb = re.compile(r"imdb\.com/title/(tt\d+)")
-    # one `<li class="posteritem …">` a film, its slug in `data-item-slug`
-    _item = '<li class="posteritem'
-    _slug = re.compile(r'data-item-slug="([^"]+)"')
+    item = '<li class="posteritem'
+    slug = re.compile(r'data-item-slug="([^"]+)"')
 
     def list_url(self, path, page):
         return f"{self.url}/{path}/" + (f"page/{page}/" if page > 1 else "")
 
     def title_url(self, slug):
         return f"{self.url}/film/{slug}/"
-
-    def slugs(self, page):
-        return [m.group(1) for item in page.split(self._item)[1:] if (m := self._slug.search(item))]
 
     def pages(self, path, first):
         return max((int(n) for n in re.findall(rf'href="/{re.escape(path)}/page/(\d+)/"', first)), default=1)
@@ -346,8 +349,9 @@ class _Metacritic(_Site):
     state = "metacritic.json"
     headers = {"User-Agent": "reel-api (VibeReel)"}
     imdb = re.compile(r'"(tt\d{7,})"')
-    # one card a title: `<div … data-testid="filter-results"> <a … href="/tv/<name>/">`
-    _slug = re.compile(r'data-testid="filter-results"[^>]*>(?:<!--.*?-->)*<a\b[^>]*href="/((?:movie|tv)/[^"/]+)/"')
+    # a card is one link, behind an "In Theaters" ribbon on a film in cinemas now
+    item = 'data-testid="filter-results"'
+    slug = re.compile(r'<a\b[^>]*href="/((?:movie|tv)/[^"/]+)/"')
     _page = re.compile(r"<span[^>]*>(\d+)</span>")
 
     def list_url(self, path, page):
@@ -355,9 +359,6 @@ class _Metacritic(_Site):
 
     def title_url(self, slug):
         return f"{self.url}/{slug}/"
-
-    def slugs(self, page):
-        return self._slug.findall(page)
 
     def pages(self, path, first):
         nav = first.partition('data-testid="navigation-pagination"')[2].partition("</nav>")[0]

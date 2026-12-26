@@ -5,9 +5,10 @@ tests/fetch_fixtures.py, parse like it):
 
   * a list page, `/browse/movie/`, `/browse/tv/` and `…?page=<n>`: 50 titles a
     page, each a `<div data-testid="filter-results">` around the title's link and
-    its number (tied titles share one: the first eleven films are all "1.");
-    under them the numbers of the pages. A page past the last has no titles
-    (200, measured);
+    its number (tied titles share one, in an order that changes from one hour to
+    the next: the first eleven films are all "1."). A film in cinemas has an "In
+    Theaters" ribbon in front of the link. Under the titles the numbers of the
+    pages. A page past the last has no titles (200, measured);
   * a title's page, `/movie/<name>/` or `/tv/<name>/`: the page's data in
     `<script id="__NUXT_DATA__">`, a flat JSON array whose objects name their
     values by index, with the title's `imdbId` — and pictures of other films
@@ -32,20 +33,22 @@ import httpx
 
 URL = "https://www.metacritic.com"
 PER_PAGE = 50
-# real pages, recorded by tests/fetch_fixtures.py (git-ignored): the shows'
-# list, a film's page, a show's page, and meta.json (their slugs and IMDb ids)
+# real pages, recorded by tests/fetch_fixtures.py (git-ignored): a page of the
+# films' and of the shows' list, a film's page, a show's page, and meta.json (what they are)
 REC = Path(__file__).resolve().parent.parent / "recorded" / "metacritic"
-NAMES = ("list.html", "movie.html", "tv.html", "meta.json")
+LISTS = ("films.html", "shows.html")
+NAMES = (*LISTS, "movie.html", "tv.html", "meta.json")
 
 NOT_FOUND = "<!DOCTYPE html><html><head><title>Page Not Found</title></head><body></body></html>"
 
 _CARD = (
-    '<div class="relative overflow-hidden p-4 rounded-lg" data-testid="filter-results"><!---->'
+    '<div class="relative overflow-hidden p-4 rounded-lg" data-testid="filter-results">{ribbon}'
     '<a class="grid grid-cols-[5.5rem_auto] text-gray-800" href="/{slug}/" rel="follow" target="_self"><!--[-->'
     '<div class="shrink-0" data-testid="product-image"></div><div class="relative" data-title="{title}">'
     '<h3 data-testid="product-title" class="m-0 text-base font-bold"><span>{n}. </span><span>{title}</span></h3></div>'
     "<!--]--></a></div>\n"
 )
+_RIBBON = '<span data-testid="in-theaters-ribbon" class="absolute top-3 -right-8 uppercase">In Theaters</span>'
 
 
 @dataclass
@@ -53,6 +56,7 @@ class McTitle:
     slug: str  # "movie/<name>" | "tv/<name>"
     title: str
     imdb: str | None = None  # None: a page without an IMDb id
+    in_theaters: bool = False
 
 
 class MetacriticSim:
@@ -99,7 +103,8 @@ class MetacriticSim:
         titles = self.lists[path]
         last = max(1, -(-len(titles) // PER_PAGE))
         start = (page - 1) * PER_PAGE
-        cards = "".join(_CARD.format(slug=t.slug, title=html.escape(t.title), n=1 if start + i < 3 else start + i + 1)
+        cards = "".join(_CARD.format(slug=t.slug, title=html.escape(t.title), n=1 if start + i < 3 else start + i + 1,
+                                     ribbon=_RIBBON if t.in_theaters else "<!---->")
                         for i, t in enumerate(titles[start:start + PER_PAGE]))
         # the header links titles of its own, which the list does not hold
         return ('<!DOCTYPE html><html><head><title>Best of All Time - Metacritic</title></head><body>'
