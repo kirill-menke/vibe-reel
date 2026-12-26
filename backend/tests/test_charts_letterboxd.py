@@ -99,6 +99,16 @@ async def test_a_list_of_264_reads_every_page_and_asks_imdb_250_ids_at_a_time(ap
     assert imdb.errors == []
 
 
+async def test_sonarr_down_costs_a_film_list_its_series_only(api, imdb, radarr, sonarr, letterboxd, caplog):
+    [f] = films(imdb, radarr, 1)
+    series = LbFilm("series", "Series 1", 1998, imdb=show(imdb, sonarr, 1, kind="tvMiniSeries"))
+    letterboxd.add_list(SIGHT, [series, f])
+    sonarr.fail("/api/v3/series", status=500)
+    assert results(await get_chart(api, "sight-and-sound")) == [(f.imdb, 2)]
+    assert "charts: sight-and-sound/movie without its tv titles: " in caplog.text
+    assert results(await get_chart(api, "sight-and-sound")) == [(series.imdb, 1), (f.imdb, 2)]
+
+
 async def test_the_index_card_of_a_list(api, imdb, radarr, letterboxd):
     fs = films(imdb, radarr, 4)
     letterboxd.add_list(AFI, fs)

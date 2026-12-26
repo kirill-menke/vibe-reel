@@ -82,6 +82,21 @@ async def test_only_a_titles_own_id_counts_and_one_without_is_left_out(api, imdb
     assert "charts: metacritic title movie/apocalypse-now-redux has no IMDb id" in caplog.text
 
 
+async def test_a_title_of_the_other_kind_comes_from_the_arr_that_knows_it(api, imdb, radarr, sonarr, metacritic):
+    """Metacritic's best movie is Dekalog, a miniseries, and its shows include TV films (Dec 2026)."""
+    [f], [s] = films(imdb, radarr, 1), shows(imdb, sonarr, 1)
+    dekalog = McTitle("movie/dekalog-1988", "Dekalog", imdb=show(imdb, sonarr, 2, kind="tvMiniSeries", library=True))
+    tv_film = McTitle("tv/the-normal-heart", "The Normal Heart", imdb=movie(imdb, radarr, 2))
+    metacritic.add_list(FILMS, [dekalog, f])
+    metacritic.add_list(SHOWS, [tv_film, s])
+    body = await get_chart(api, "metacritic-top")
+    # each a result of its own kind, `added` read off that arr's library
+    assert {sec["type"]: [(r["type"], r["id"], r["rank"], r["added"]) for r in sec["results"]]
+            for sec in body["sections"]} == {
+        "movie": [("tv", "8002", 1, True), ("movie", "6001", 2, False)],
+        "tv": [("movie", "6002", 1, False), ("tv", "8001", 2, False)]}
+
+
 async def test_ids_and_lists_survive_a_restart_in_a_file_of_their_own(make_api, imdb, radarr, sonarr, metacritic,
                                                                       caplog):
     [f], [s] = films(imdb, radarr, 1), shows(imdb, sonarr, 1)

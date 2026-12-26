@@ -578,7 +578,9 @@ results being `/api/lookup` results plus `imdb_id`, `rating`, `rating_votes`,
 `rank` (1-based position in the list; `null` in a chronological list), in list order. A
 category with movies and shows has a section for each, ranked on its own (its `title` is
 the switch's label: "Movies", "Shows", "Miniseries"); one whose list is unavailable is left
-out while the other answers. The
+out while the other answers. A result's own `type` can be the other kind: each title is
+asked for at the arr of its section, then at the other one (Metacritic's best movie is
+Dekalog, a miniseries; its shows include TV films). The
 Letterboxd and Metacritic lists come from their list pages
 (`letterboxd.com/<owner>/list/<name>/`, `metacritic.com/browse/movie/` and `…/tv/`); each
 title's IMDb id from its own page there, once — kept in the state dir (`letterboxd.json`,

@@ -311,7 +311,7 @@ class ChartResult(LookupResult):
 
 
 class ChartSection(BaseModel):
-    type: str
+    type: str  # the list's kind; a result can be of the other one (its own `type`)
     title: str
     results: list[ChartResult]
 

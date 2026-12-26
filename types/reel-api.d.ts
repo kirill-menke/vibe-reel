@@ -352,7 +352,8 @@ declare namespace Reel {
   }
 
   /** models.py `ChartSection` — one per kind; `title` is the switch's label ('Movies', 'Shows',
-   * Letterboxd's 'Miniseries'). A kind whose list is down is left out. */
+   * Letterboxd's 'Miniseries'). A kind whose list is down is left out. A result's own `type` can be
+   * the other kind: Metacritic has a miniseries among its movies and TV films among its shows. */
   interface ChartSection {
     type: MediaType;
     title: string;

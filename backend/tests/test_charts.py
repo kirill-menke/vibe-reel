@@ -487,12 +487,12 @@ async def test_resolve_ttl(api, imdb, radarr, clock, monkeypatch):
     assert res[0]["title"] == "Film 1 (Renamed)" and radarr.count("/api/v3/movie/lookup") == 2
 
 
-async def test_a_title_the_arr_does_not_know_is_cached_as_unknown(api, imdb, radarr):
+async def test_a_title_neither_arr_knows_is_cached_as_unknown(api, imdb, radarr, sonarr):
     a = movie(imdb, radarr, 1, resolve=False)
     imdb.set_chart("TOP_RATED_MOVIES", [a])
     assert (await get_chart(api, "imdb-top"))["sections"][0]["results"] == []
     assert (await get_chart(api, "imdb-top"))["sections"][0]["results"] == []
-    assert radarr.count("/api/v3/movie/lookup") == 1
+    assert radarr.count("/api/v3/movie/lookup") == sonarr.count("/api/v3/series/lookup") == 1
 
 
 @pytest.mark.parametrize("fault", [

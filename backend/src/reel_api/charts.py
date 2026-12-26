@@ -42,8 +42,10 @@ trending — so they carry the tvdb/tmdb id, poster and overview the client's
 lookup/add flow expects — and each resolution is cached for RESOLVE_TTL, since
 an IMDb id's tvdb/tmdb match doesn't change. Only `added` goes stale that way,
 so it is re-derived on every request from the arr's library (ids cached
-LIBRARY_TTL). A title the arr's metadata source doesn't know is left out, as on
-the trending rail.
+LIBRARY_TTL). A title is asked for at the arr of its list first, then at the
+other one: Metacritic's best movie is Dekalog, a series to IMDb and TVDB, and
+its shows include TV films, which only Radarr knows. One neither knows is left
+out, as on the trending rail.
 """
 
 import asyncio
@@ -56,6 +58,7 @@ from itertools import zip_longest
 import httpx
 
 from . import statefile
+from .arr import ArrError
 from .trending import IMDB_GRAPHQL, dedupe
 
 log = logging.getLogger("reel_api")
@@ -458,28 +461,30 @@ class Charts:
 
     async def _resolve(self, kind: str, hits: list[dict], ttl: float = RESOLVE_TTL,
                        concurrency: int = 8) -> list[dict]:
-        client = self.arr[kind]
+        """The hits as the arrs' lookup results: `kind`'s arr, else the other one
+        (whose `type` the result then has)."""
+        kinds = sorted(self.arr, key=lambda k: k != kind)
         sem = asyncio.Semaphore(concurrency)
         now = time.monotonic()
 
         async def one(hit):
-            k = (kind, hit["imdb_id"])
-            cached = self._resolved.get(k)
-            if cached and now - cached[0] < ttl:
-                found = cached[1]
-            else:
-                async with sem:
-                    try:
-                        found = await client.by_imdb(hit["imdb_id"])
-                    except Exception as e:  # one bad lookup costs one tile, not the list
-                        log.warning("charts: %s lookup %s failed: %s", kind, hit["imdb_id"], e)
-                        return None  # not cached: retried on the next request
-                self._resolved[k] = (time.monotonic(), found)
-            if not found:
-                return None
-            out = {**found, **{f: hit[f] for f in ("imdb_id", "rating", "rating_votes", "rank")}}
-            out.pop("digital_release", None)
-            return out
+            for k in kinds:
+                cached = self._resolved.get((k, hit["imdb_id"]))
+                if cached and now - cached[0] < ttl:
+                    found = cached[1]
+                else:
+                    async with sem:
+                        try:
+                            found = await self.arr[k].by_imdb(hit["imdb_id"])
+                        except Exception as e:  # one bad lookup costs one tile, not the list
+                            log.warning("charts: %s lookup %s failed: %s", k, hit["imdb_id"], e)
+                            return None  # not cached: retried on the next request
+                    self._resolved[(k, hit["imdb_id"])] = (time.monotonic(), found)
+                if found:
+                    out = {**found, **{f: hit[f] for f in ("imdb_id", "rating", "rating_votes", "rank")}}
+                    out.pop("digital_release", None)
+                    return out
+            return None
 
         resolved = await asyncio.gather(*(one(h) for h in hits))
         return dedupe(r for r in resolved if r)
@@ -563,7 +568,8 @@ class Charts:
 
     async def get(self, key: str) -> dict:
         """One category, a section per kind. A kind whose list is unavailable is
-        left out while another one answers; an arr failing fails the whole."""
+        left out while another one answers; its arr failing fails the whole, the
+        other arr failing costs a section only the titles it has from there."""
         cat = _BY_KEY.get(key)
         if not cat or not self._kinds(cat):
             raise NoSuchChart(key)
@@ -572,8 +578,15 @@ class Charts:
         async def section(kind):
             hits, library = await asyncio.gather(self._list(cat, kind), self._library_ids(kind))
             results = await self._resolve(kind, hits)
+            libraries = {kind: library}
+            for other in {r["type"] for r in results} - {kind}:
+                try:
+                    libraries[other] = await self._library_ids(other)
+                except ArrError as e:
+                    log.warning("charts: %s/%s without its %s titles: %s", key, kind, other, e)
+            results = [r for r in results if r["type"] in libraries]
             for r in results:
-                r["added"] = r["id"] in library
+                r["added"] = r["id"] in libraries[r["type"]]
             return {"type": kind, "title": titles[kind], "results": results}
 
         kinds = self._kinds(cat)
