@@ -263,7 +263,9 @@ Dev: `npx vite --config phone/vite.config.js --port <yours>` (see ports below).
   `html,body{background:#0a0a0c}` so the first frame is dark before any stylesheet. The splash
   images are hashed into the SW version but not precached. Nor are the pictures of Search's
   lists (`src/charts/<chart key>.webp`, `lib/chartart.js`; a list without one shows its
-  leading posters): the worker keeps each one once Search has shown it.
+  leading posters): the worker keeps each one once Search has shown it. A list that isn't a genre
+  shows its publisher's logo in the right half, so a Top 250's card says only "Top 250" (its
+  ranker's name is there for VoiceOver).
 - **`sw.js` stamping**: the `sw-precache` plugin stamps the sw.js of the build's *resolved*
   `outDir` (`--outDir /tmp/x` stamps `/tmp/x/sw.js`, never `phone/dist`).
 - **Updates never reload under the user** (`lib/swupdate.js`): `reg.update()` on every return to the

@@ -6,8 +6,8 @@
 
 <script>
   /* Search tab (design 07-search--*.html). With nothing typed: the browse
-   * categories in reel-api's rows — Charts (the Top 250s of IMDb and
-   * Letterboxd), best rated per genre, Critics & awards — as picture cards,
+   * categories in reel-api's rows — Charts (the Top 250s of IMDb, Letterboxd
+   * and Metacritic), best rated per genre, Critics & awards — as picture cards,
    * each pushing a Chart page. Typing runs the TV's Sonarr/Radarr lookup (both
    * kinds + known aliases, ranked by searchrank.js), matched against the
    * Jellyfin library so titles you have show their real poster, progress and
@@ -572,8 +572,8 @@
     {:else}
       <div class="group" aria-busy="true">
         <p class="group__label">Charts</p>
-        <div class="catgrid catgrid--lists" style="--n: 2">
-          {#each Array(2) as _, i (i)}<div class="skel catcard catcard--art srch__skelcard"></div>{/each}
+        <div class="catgrid catgrid--lists" style="--n: 3">
+          {#each Array(3) as _, i (i)}<div class="skel catcard catcard--art srch__skelcard"></div>{/each}
         </div>
       </div>
     {/if}
@@ -592,7 +592,8 @@
         {/each}
       </div>
     {/if}
-    <p class="catcard__title">{chartTitle(c)}</p>
+    <!-- a Top 250's picture shows its ranker's logo: the name is there for a screen reader -->
+    <p class="catcard__title">{#if art && c.group === 'top'}<span class="sr-only">{c.source + ' '}</span>{c.title}{:else}{chartTitle(c)}{/if}</p>
     <p class="catcard__sub">{catSub(c)}</p>
   </button>
 {/snippet}

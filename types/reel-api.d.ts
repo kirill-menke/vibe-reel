@@ -310,8 +310,8 @@ declare namespace Reel {
   }
 
   /** The browse row a chart category sits in — models.py ChartCategory `group` (charts.py lists
-   * the rows in this order): 'top' the ranked Top 250s (IMDb's, Letterboxd's: movies and shows
-   * each), 'genre' the best rated per genre, 'canon' critics' polls and awards (Sight and Sound,
+   * the rows in this order): 'top' the ranked Top 250s (IMDb's, Letterboxd's, Metacritic's: movies
+   * and shows each), 'genre' the best rated per genre, 'canon' critics' polls and awards (Sight and Sound,
    * AFI, the Best Picture winners). A client leaves out a row it doesn't know. */
   type ChartGroup = 'top' | 'genre' | 'canon';
 
@@ -320,12 +320,12 @@ declare namespace Reel {
    * only): the clients fill them in from the key with `chartMeta()` — Browse.svelte's (TV) and
    * phone Chart.svelte's (phone + web). */
   interface ChartCategory {
-    /** 'imdb-top' | 'letterboxd-top' | 'genre-<Genre>' | 'sight-and-sound' | 'afi-100' |
-     * 'oscars-best-picture'. */
+    /** 'imdb-top' | 'letterboxd-top' | 'metacritic-top' | 'genre-<Genre>' | 'sight-and-sound' |
+     * 'afi-100' | 'oscars-best-picture'. */
     key: string;
     title: string;
-    /** Who publishes the list, a card's kicker: 'IMDb' | 'Letterboxd' | 'Sight and Sound' |
-     * 'AFI' | 'Oscars'. */
+    /** Who publishes the list, a card's kicker: 'IMDb' | 'Letterboxd' | 'Metacritic' |
+     * 'Sight and Sound' | 'AFI' | 'Oscars'. */
     source: string;
     /** The browse row it belongs to. */
     group: ChartGroup;

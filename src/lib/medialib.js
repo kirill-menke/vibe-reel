@@ -166,8 +166,8 @@ function uniqResults(list) {
 /* GET /api/charts — { categories[] }: the browse categories under the Search
  * bar, in display order. Each is { key, title, source, group, types, count,
  * posters[] }: `source` is who publishes the list (a card's kicker: IMDb,
- * Letterboxd, Sight and Sound, AFI, Oscars), `group` its browse row — 'top'
- * (`imdb-top`, `letterboxd-top`: a Top 250 of each kind), 'genre'
+ * Letterboxd, Metacritic, Sight and Sound, AFI, Oscars), `group` its browse row —
+ * 'top' (`imdb-top`, `letterboxd-top`, `metacritic-top`: a Top 250 of each kind), 'genre'
  * (`genre-<Genre>`, the 100 best-rated movies and shows of a genre) and 'canon'
  * (`sight-and-sound`, `afi-100`, `oscars-best-picture`); `posters` are a few
  * IMDb thumbnail URLs for a card the app has no picture for. An older reel-api

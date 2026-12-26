@@ -20,7 +20,7 @@
 <script>
   /* What the Search overlay shows under its bar before anything is typed:
    * category cards in reel-api's rows (/api/charts, `group`): a lead row of
-   * Top 250s (IMDb's, Letterboxd's), then the 100 best-rated movies and shows
+   * Top 250s (IMDb's, Letterboxd's, Metacritic's), then the 100 best-rated movies and shows
    * of each genre, then Critics & awards (Sight and Sound's poll, AFI's 100,
    * the Best Picture winners). Every card is a picture of its own; a list also
    * says who publishes it. OK on a card opens that category in place
@@ -75,7 +75,7 @@
   /* The lists with a picture (public/charts/<key>.webp, made for this app); one
    * the server adds later gets its leading posters until it has its own. */
   const PICTURED = new Set([
-    'imdb-top', 'letterboxd-top', 'sight-and-sound', 'afi-100', 'oscars-best-picture',
+    'imdb-top', 'letterboxd-top', 'metacritic-top', 'sight-and-sound', 'afi-100', 'oscars-best-picture',
     ...'Action Adventure Animation Comedy Crime Documentary Drama Family Fantasy History Horror Music Mystery Romance Sci-Fi Sport Thriller War Western'
       .split(' ').map((g) => 'genre-' + g)
   ]);
@@ -367,7 +367,7 @@
 {#if cats}
   <div class="browse" class:dim={opening} hidden={!!chart}>
     {#if rows.top.length}
-      <div class="cats lead">
+      <div class="cats lead" style:--n={rows.top.length}>
         {#each rows.top as c (c.key)}{@render card(c, c.source)}{/each}
       </div>
     {/if}

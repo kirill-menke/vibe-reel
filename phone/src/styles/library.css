@@ -101,4 +101,5 @@
   .srch .catgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .srch .catgrid--lists { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
   .srch .catgrid--lists .catcard--art { aspect-ratio: auto; height: 116px; }
+  .srch .catgrid--lists .catcard__title { font-size: calc(15 * var(--tu)); }
 }

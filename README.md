@@ -38,7 +38,7 @@
 </details>
 
 > [!NOTE]
-> A personal project, built for and tested on one setup: an LG C4 (webOS 10.3.1), a Jellyfin 12.1 server on a NixOS NAS, and an iPhone. It will probably need adjusting for anything else. Not affiliated with Jellyfin or LG.
+> A personal project, built for and tested on one setup: an LG C4 (webOS 10.3.1), a Jellyfin 12.1 server on a NixOS NAS, and an iPhone. It will probably need adjusting for anything else. Not affiliated with Jellyfin or LG, nor with the publishers whose lists it shows (`THIRD_PARTY_NOTICES.md`).
 
 ## What's inside
 
@@ -74,7 +74,7 @@ The TV plays through its own media pipeline via `<video>`, so HDR passes straigh
 - **Home:** hero, Continue Watching, Next Up, Recently Added, and Trending shows and movies (popular on IMDb right now, rated ★ 7.5+), which can be added straight from the rail. The hero and the detail pages say when a title would end ("1h 54m left · ends 22:41").
 - **Hold <kbd>OK</kbd>** on a library title for its menu: resume or start over, go to the show, mark it watched, play the trailer, remove it from Home.
 - **Movies / Shows:** paged grids, sortable and filterable by genre and unwatched. Detail pages have cast, tech badges, similar titles, a franchise collection rail, and a Trailer button that plays the YouTube trailer in the app's own player (the backend fetches it).
-- **Search** (the magnifier, or <kbd>▲</kbd> from the tab bar): Sonarr/Radarr lookup with its own on-screen keyboard, plus browse lists: IMDb's Top 250 (movies and shows), Letterboxd's (films and miniseries), the best-rated movies and shows of each genre, Sight and Sound's Greatest Films of All Time, AFI's 100 and every Best Picture winner. A title already in Jellyfin opens there; one that isn't can be added.
+- **Search** (the magnifier, or <kbd>▲</kbd> from the tab bar): Sonarr/Radarr lookup with its own on-screen keyboard, plus browse lists: IMDb's Top 250 (movies and shows), Letterboxd's (films and miniseries), Metacritic's (movies and shows), the best-rated movies and shows of each genre, Sight and Sound's Greatest Films of All Time, AFI's 100 and every Best Picture winner. A title already in Jellyfin opens there; one that isn't can be added.
 - **Downloads are merged in**, not kept in a separate tab. Queued titles appear in the grids and as dimmed episode rows with live progress, and a downloading file can be watched while it downloads (sequential download, streamed from the growing file).
 - **A bell** lists new seasons of shows you have (with a Get button) and titles that just became ready to watch. The avatar switches between accounts.
 

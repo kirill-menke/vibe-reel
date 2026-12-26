@@ -77,7 +77,7 @@ test('tv browse: chart index → IMDb\'s Top 250 with rank badges, movies first,
     assert.deepEqual(got.map((x) => x.k).sort(), want.map((x) => x.k).sort(), 'one card per category');
     for (const w of want) assert.equal(got.find((x) => x.k === w.k).title, w.title, 'card title of ' + w.k);
     // the lead row: one Top 250 per ranker, its name the card's kicker
-    assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-imdb-top', 'IMDb'], ['cat-letterboxd-top', 'Letterboxd']], 'lead row');
+    assert.deepEqual(await page.eval(cardsIn, '#search .cats.lead'), [['cat-imdb-top', 'IMDb'], ['cat-letterboxd-top', 'Letterboxd'], ['cat-metacritic-top', 'Metacritic']], 'lead row');
     // then one heading per row over its own cards: a list's kicker is its source, a genre has none
     assert.deepEqual(await page.eval(headedRows), [
       { head: 'Best by genre', cards: ['Drama', 'Comedy', 'Thriller'].map((g) => ['cat-genre-' + g, null]) },

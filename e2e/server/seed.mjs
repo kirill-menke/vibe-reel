@@ -361,12 +361,13 @@ function createMl(world, { now, iso, date, bigCharts }) {
    * them per request, so `added` is re-derived every time (as reel-api does).
    * The charts in reel-api's display order (charts.py), at least one per
    * browse row (`group`), each with who publishes it (`source`): the lead
-   * row's Top 250s (IMDb's, Letterboxd's: movies and shows in one chart), the
-   * genres, then a critics' & awards' list (the Best Picture winners —
-   * chronological: `ranked: false` serves rank null). */
+   * row's Top 250s (IMDb's, Letterboxd's, Metacritic's: movies and shows in one
+   * chart), the genres, then a critics' & awards' list (the Best Picture winners
+   * — chronological: `ranked: false` serves rank null). */
   const charts = {
     'imdb-top': { key: 'imdb-top', title: 'Top 250', source: 'IMDb', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(0, bigCharts ? 250 : 60) }, { type: 'tv', title: 'Shows', entries: allShows }] },
-    'letterboxd-top': { key: 'letterboxd-top', title: 'Top 250', source: 'Letterboxd', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(30, 70) }, { type: 'tv', title: 'Miniseries', entries: allShows.slice(0, 4) }] }
+    'letterboxd-top': { key: 'letterboxd-top', title: 'Top 250', source: 'Letterboxd', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(30, 70) }, { type: 'tv', title: 'Miniseries', entries: allShows.slice(0, 4) }] },
+    'metacritic-top': { key: 'metacritic-top', title: 'Top 250', source: 'Metacritic', group: 'top', sections: [{ type: 'movie', title: 'Movies', entries: allMovies.slice(20, 50) }, { type: 'tv', title: 'Shows', entries: allShows.slice(1) }] }
   };
   for (const g of ['Drama', 'Comedy', 'Thriller']) {
     const mv = allMovies.filter((e) => e.genres.includes(g)).slice(0, 100);

@@ -31,7 +31,15 @@ icons (`src/lib/icons.js`, `phone/src/lib/icons.js`,
 `public/refresh60.mp4` (one second of black 60p video made with ffmpeg) and the
 apps' list and background pictures (`public/charts/`, `phone/src/charts/`,
 `public/bg-*.webp`, made for this project with an AI image generator; they show
-no real person, title or brand).
+no real person or title).
+
+Six of the list pictures show the logo of whoever publishes the list, to say
+whose it is: IMDb (IMDb.com, Inc.), Letterboxd (Letterboxd Limited), Metacritic
+(Fandom, Inc.), Sight and Sound (British Film Institute), AFI (American Film
+Institute) and Oscars (Academy of Motion Picture Arts and Sciences). These logos
+are trademarks of their owners and are not covered by this project's license.
+VibeReel is a personal, non-commercial project, not affiliated with or endorsed
+by any of them.
 The design mock-ups in `docs/ios/vibereel-iphone/` load Instrument Serif from
 Google Fonts at view time; nothing from there is checked in.
 

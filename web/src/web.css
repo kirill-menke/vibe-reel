@@ -715,7 +715,7 @@ html, body { overflow: hidden; }
 /* Search's browse categories: the genres in as many columns as the window
    holds and none left alone on the last row (19 of them: 4, 5 or 7 across, not
    6); a phone's browser has the app's two. The few other lists share one row of
-   wide cards, from the width where each can hold its name beside its subject. */
+   wide cards; where three get narrow they grow taller, the name under the logo. */
 .wapp .srch .catgrid { grid-template-columns: repeat(var(--genre-cols, 2), minmax(0, 1fr)); gap: var(--grid-gap); }
 @media (min-width: 700px) { .wapp .srch .catgrid { --genre-cols: 4; } }
 @media (min-width: 1000px) { .wapp .srch .catgrid { --genre-cols: 5; } }
@@ -724,10 +724,11 @@ html, body { overflow: hidden; }
 .wapp .srch .catgrid--lists .catcard--art { aspect-ratio: 3 / 1; height: auto; max-height: 300px; }
 @media (min-width: 760px) {
   .wapp .srch .catgrid--lists { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-  .wapp .srch .catgrid--lists .catcard--art { min-height: 130px; }
+  .wapp .srch .catgrid--lists .catcard--art { min-height: 172px; }
+  .wapp .srch .catgrid--lists .catcard__title { max-width: none; }
 }
-@media (min-width: 1100px) {
-  .wapp .catgrid--lists .catcard__title { font-size: calc(20 * var(--tu)); }
+@media (min-width: 1280px) {
+  .wapp .srch .catgrid--lists .catcard__title { max-width: 50%; font-size: calc(20 * var(--tu)); }
 }
 .wapp .srch .catcard { --catcard-poster-w: 64px; }
 @media (hover: hover) and (pointer: fine) {

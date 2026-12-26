@@ -205,7 +205,7 @@ test('phone search: chart cards open the Chart screen with ranks, its movies or 
     return c.length >= 3 && c;
   }, { what: 'chart cards', timeout: 10000 });
   // one card per ranker, named by it; then the genres, then the critics', whose cards say their source
-  assert.deepEqual(cards.slice(0, 2), ['IMDb Top 250', 'Letterboxd Top 250'], 'the Top 250 cards: ' + JSON.stringify(cards));
+  assert.deepEqual(cards.slice(0, 3), ['IMDb Top 250', 'Letterboxd Top 250', 'Metacritic Top 250'], 'the Top 250 cards: ' + JSON.stringify(cards));
   const labels = await page.eval(() => [...document.querySelectorAll('.screen.srch .group__label')].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim()));
   assert.deepEqual(labels, ['Charts', 'Best rated by genre', 'Critics & awards'], 'the rows');
   const subOf = (title) => page.eval((t) => [...document.querySelectorAll('.catcard')].find((e) => e.querySelector('.catcard__title')?.textContent.trim() === t)?.querySelector('.catcard__sub')?.textContent.trim(), title);

@@ -766,10 +766,18 @@ button.navbar__title { min-width: 0; min-height: var(--tap); }
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .catcard--art .catcard__sub { color: var(--text-dim); }
-/* the lists that aren't genres are few: one wide card a row */
+/* the lists that aren't genres are few: one wide card a row. Their publisher's
+   logo stands in the right half of the picture, down to two thirds of its height
+   (public/charts and phone/src/charts, made for that), so only the corner with
+   the text and the foot of the card are darkened, and the name keeps to its half. */
 .catgrid--lists { grid-template-columns: minmax(0, 1fr); }
 .catgrid--lists .catcard--art { width: 100%; aspect-ratio: 3 / 1; }
-.catgrid--lists .catcard__title { max-width: 60%; font-size: calc(17 * var(--tu)); text-wrap: balance; }
+.catgrid--lists .catcard__art::after {
+  background:
+    linear-gradient(0deg, rgba(10, 10, 12, 0.66), rgba(10, 10, 12, 0.56) calc(26 * var(--tu)), rgba(10, 10, 12, 0) calc(46 * var(--tu))),
+    radial-gradient(56% 150% at 0 100%, rgba(10, 10, 12, 0.66), rgba(10, 10, 12, 0.5) 55%, rgba(10, 10, 12, 0));
+}
+.catgrid--lists .catcard__title { max-width: 50%; font-size: calc(17 * var(--tu)); text-wrap: balance; }
 /* …and the posters of one without a picture stand at the right as well */
 .catgrid--lists .catcard__fan { left: auto; right: calc(var(--catcard-poster-w) + var(--s-6)); }
 

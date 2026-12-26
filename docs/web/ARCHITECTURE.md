@@ -121,8 +121,9 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   state drops its width floor; under 480 px an episode's still takes a third of the card and
   the poster grids have the phone's three columns.
 - Search's genre cards stand 2, 4, 5 or 7 across (never a number that leaves the last of the
-  19 alone on its row), the few other lists in one row from 760 px, one below the other
-  under it. A chart with movies and shows has a tab list over its grid.
+  19 alone on its row), the few other lists in one row from 760 px (taller cards with the name
+  under the publisher's logo, from 1280 px beside it), one below the other under it. A chart
+  with movies and shows has a tab list over its grid.
 - `screens.js` / `sheets.js` hold the phone's registries, minus Downloads and the offline
   sheet. Settings is the web's own; it has no My library row (the avatar's menu is the one
   way there), no subtitle size row (the player's Audio & Subtitles panel is the one

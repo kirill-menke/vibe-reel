@@ -71,8 +71,8 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 
 /* ---------- lists: cards (Browse.svelte) ----------
    A list is a picture of its own (public/charts), in one colour that tells it
-   from its neighbours, the subject at the right and the name at the left: two
-   across for the Top 250s, five for the genres, three for the critics' lists.
+   from its neighbours, the subject at the right and the name at the left: the
+   Top 250s in one row, five across for the genres, three for the critics' lists.
    A list without a picture wears its leading posters on the right of a solid
    card. While a list loads, the cards dim and the pressed one shows the gold
    bars.
@@ -85,7 +85,7 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
 .browse.dim .catcard:not(.busy) { opacity: .45; }
 .bhead { margin: 48px 0 22px; font-size: 32px; line-height: 42px; font-weight: 700; letter-spacing: -.015em; }
 .cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-.cats.lead { grid-template-columns: repeat(2, 1fr); }
+.cats.lead { grid-template-columns: repeat(var(--n), 1fr); }
 .cats.genres { grid-template-columns: repeat(5, 1fr); }
 /* Every card is its own compositor layer (will-change), and the focus ring is a
    second, pre-rastered layer inside it whose opacity flips — so a D-pad move is
@@ -99,7 +99,7 @@ body.search-on .screen { opacity: 0; visibility: hidden; pointer-events: none;
    is scaled up. The clip the pictures need lives on .ccart — overflow:hidden on
    the card would clip the ring, which sits outside it. */
 .catcard { position: relative; height: 220px; border-radius: 18px; will-change: transform; background: #1a1a1f; transition: opacity .15s ease; }
-.cats.lead .catcard { height: 272px; }
+.cats.lead .catcard { height: 244px; }
 .cats.genres .catcard { height: 187px; }
 .catcard .ccart { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; }
 .catcard .ccart img { position: absolute; top: calc(16% + var(--i) * 7%); right: calc(5% + var(--i) * 12.5%); height: 100%; aspect-ratio: 2 / 3;
