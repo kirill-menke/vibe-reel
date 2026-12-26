@@ -15,7 +15,7 @@
   height: 230px;
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.7) 96px, rgba(0, 0, 0, 0.36) 160px, rgba(0, 0, 0, 0.1) 205px, rgba(0, 0, 0, 0) 230px);
 }
-.wplayer__top .player__show { color: var(--wp-text-2); }
+.wplayer__top .player__show { font: var(--t-callout); letter-spacing: 0; text-transform: none; color: var(--wp-text-2); }
 .wplayer__dur { color: var(--wp-text-2); }
 .wplayer__top .player__titles, .wplayer__time { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 

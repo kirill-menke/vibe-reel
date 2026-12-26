@@ -148,6 +148,7 @@
 /* Watched: a dark disc with a gold check — on a poster the solid gold one
    outshone the artwork of a library that is mostly watched. */
 .tick:not(.tick--hollow) { background: rgba(10, 10, 12, 0.84); color: var(--gold); }
+.pill .tick:not(.tick--hollow) { background: none; box-shadow: none; }
 
 /* Downloading is white, how far you have watched is gold: the two are never
    the same line. */

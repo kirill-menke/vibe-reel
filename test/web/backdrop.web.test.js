@@ -20,6 +20,8 @@ beforeEach(() => {
   R.booted = true;
   switchTab('home');
   vi.useFakeTimers();
+  // what is on the page when, not how it fades (happy-dom's animations reject on unmount)
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
     'Image',
     class {
@@ -124,15 +126,47 @@ describe('the layer behind the pages', () => {
     await settle();
     switchTab('movies');
     flushSync();
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(150);
     flushSync();
     expect(pics()).toEqual(['http://web.test/home.jpg']); // a cached one would cross straight over
-    await vi.advanceTimersByTimeAsync(40);
+    await vi.advanceTimersByTimeAsync(60);
     flushSync();
     expect(pics()).toEqual([]); // another title's picture under this page's name: gone
     asked[1].ok();
     await settle();
     expect(pics()).toEqual(['http://web.test/movies.jpg']);
+  });
+
+  it('the same picture on the next page (Home’s hero → its title page) stays as it is', async () => {
+    setArt(top('home').key, { src: 'http://web.test/film.jpg', owner: artOwner() });
+    put(Backdrop, document.body);
+    asked[0].ok();
+    await settle();
+    const img = document.querySelector('.wback__pic > img');
+    switchTab('movies'); // …mounts, loads, then knows its picture
+    flushSync();
+    await vi.advanceTimersByTimeAsync(120);
+    setArt(top('movies').key, { src: 'http://web.test/film.jpg', owner: artOwner() });
+    flushSync();
+    await vi.advanceTimersByTimeAsync(1000);
+    flushSync();
+    expect(document.querySelector('.wback__pic > img')).toBe(img);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('a picture the page has scrolled past does not come back for the next page', async () => {
+    vi.stubGlobal('innerHeight', 1000);
+    const scroller = route('home-1');
+    setArt(top('home').key, { src: 'http://web.test/home.jpg', owner: artOwner() });
+    put(Backdrop, document.body, { scroller });
+    asked[0].ok();
+    await settle();
+    scroller.scrollTop = 900;
+    scroller.dispatchEvent(new Event('scroll'));
+    switchTab('movies');
+    flushSync();
+    await settle();
+    expect(document.querySelector('.wback__pic')).toBeNull(); // no hold, no fade
   });
 
   it('a page without artwork, or with a broken one, stands on black', async () => {

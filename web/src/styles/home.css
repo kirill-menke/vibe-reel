@@ -8,7 +8,7 @@
    facts and the synopsis (components/HeroFacts.svelte, put into place here),
    how far along it is, the buttons. */
 .homehero { background: none; }
-.homehero > :is(.homehero__media, .hero__scrim) { display: none; }
+.home > .hero > :is(.homehero__media, .hero__scrim, .skel) { display: none; }
 .homehero__body { opacity: 1; }
 .hero__body { max-width: min(760px, 52vw); }
 .hero__body > .hfacts { order: 1; }
@@ -23,7 +23,7 @@
 .hfacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .hfacts__genres { font: var(--t-callout); color: var(--text-dim); }
 .hfacts__text {
-  max-width: 64ch; font: var(--t-body); color: var(--text-dim); text-wrap: pretty;
+  max-width: 64ch; font: var(--t-body); color: var(--text); opacity: 0.86; text-wrap: pretty;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 /* the phone's one line of facts is the episode's name, or a second copy of
@@ -31,7 +31,8 @@
 .hero__body .hero__meta { margin: 0; max-width: 640px; font: 600 calc(16 * var(--tu))/1.35 var(--font-ui); color: var(--text); }
 .hero__body:has(> .hfacts--title) > .hero__meta { display: none; }
 .hero__body .hero__progress { font: var(--t-callout); }
-.hero__body .hero__progress .progress { width: 220px; }
+.hero__body .hero__progress .progress { flex: 0 1 220px; width: auto; }
+.hero__body .hero__progress > span { white-space: nowrap; }
 
 /* ---- hero height ----------------------------------------------------------
    --hero-h (web.css tokens) leaves the first rail whole under it. Never shorter
@@ -57,6 +58,12 @@
 /* a low window has no room for reading: the title and the buttons stay */
 @media (max-height: 620px) { .hfacts__text { -webkit-line-clamp: 2; line-clamp: 2; } }
 @media (max-height: 480px) { .hero__body > :is(.hfacts__text, .hfacts) { display: none; } }
+
+/* While it loads the page counts as hero-less (`screen--below-topbar`, for the
+   error and empty cards), which pushed the skeleton hero 116 px down —
+   everything jumped up when the real one replaced it. A hero, skeleton or not,
+   runs under the navigation. */
+.wapp .home.screen--below-topbar:has(> .hero) { padding-top: 0; }
 
 /* ---- Home as a hidden route ------------------------------------------------
    Home stays mounted under every other route (display: none) and its rails

@@ -1,5 +1,6 @@
 /* Arrow keys in the poster grids (Library, Search results, charts, a
- * person's filmography): on the phone a grid is for thumbs, and on the desktop
+ * person's filmography) and in a season's episodes, which are cards in a grid
+ * here too: on the phone a grid is for thumbs, and on the desktop
  * ← → ↑ ↓ on a tile did nothing (↓ only nudged the page 40 px). Every tile
  * stays a Tab stop — this adds the 2-D moves on top, the WAI-ARIA grid keys:
  *
@@ -16,7 +17,8 @@
  * The tile glides into view clear of the navigation (scroll-margin in
  * browse.css). Rails have their own ← → (web/src/components/Rail.svelte). */
 
-const TILE = '.tile[tabindex]';
+const TILE = ':is(.tile, .episode)[tabindex]';
+const GRID = '.grid, .detail__episodes';
 
 /** @param {Element} grid @returns {HTMLElement[]} */
 const tilesOf = (grid) => /** @type {HTMLElement[]} */ ([...grid.children].filter((c) => c.matches(TILE)));
@@ -31,7 +33,7 @@ export function columns(grid) {
 function nextGrid(grid, dir) {
   const page = grid.closest('.screen');
   if (!page) return null;
-  const all = [...page.querySelectorAll('.grid')].filter((g) => tilesOf(g).length);
+  const all = [...page.querySelectorAll(GRID)].filter((g) => tilesOf(g).length);
   return all[all.indexOf(grid) + dir] || null;
 }
 
@@ -78,7 +80,7 @@ function onKey(e) {
   const from = e.target instanceof HTMLElement ? e.target : null;
   const tile = from?.classList.contains('tileplay') ? /** @type {HTMLElement | null} */ (from.closest(TILE)) : from;
   const grid = tile?.parentElement;
-  if (!tile || !grid || !tile.matches(TILE) || !grid.classList.contains('grid')) return;
+  if (!tile || !grid || !tile.matches(TILE) || !grid.matches(GRID)) return;
   const tiles = tilesOf(grid);
   const cols = columns(grid);
   const to = target(e.key, e.ctrlKey, tiles.indexOf(tile), tiles.length, cols);

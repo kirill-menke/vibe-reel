@@ -30,8 +30,8 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   phone's). The phone's three apply: `nav.svelte.js` becomes the phone router shim,
   `focus.js` the no-op shim, and `lifecycle.js` becomes `web/src/lib/lifecycle.js`.
   `WEB_SWAPS` turns phone-only machinery into inert stubs (`offline`, `homesnap`, `push`,
-  `restore`). The desktop variants of `gestures.js`, `Sheet`, `TopBar`, `NavBar` and
-  `Rail` keep the phone props.
+  `restore`). The desktop variants of `gestures.js`, `Sheet`, `TopBar`, `NavBar`, `Rail`,
+  `carousel.js` and `DetailHero` keep the phone's exports and props.
 - **Stylesheets.** `web/src/web.css` re-proportions the phone's stylesheets for a desktop
   window; after it, one file per owner in cascade order: `styles/look.css` (tokens' use,
   focus rings, states, type, the font), then `shell`, `ctx`, `home`, `pages`, `browse`,
@@ -39,7 +39,7 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
 - **Shared markup can't grow.** A new element, attribute or `{#if __WEB__}` block in a phone
   component compiles into the phone bundle even when false. Web-only DOM work therefore
   lives in web-only modules started from `main.js` (MutationObserver / event delegation:
-  `tiletips.js`, `ctxmenu.js` + `ctxmore.js` + `heromore.js`, `roving.js`,
+  `tiletips.js`, `ctxmenu.js` + `ctxmore.js` + `heromore.js`, `herofacts.js`, `roving.js`,
   `pagesa11y.js`), in web variants swapped in by REDIRECTS, and in `__PHONE__ && __WEB__`
   branches of component *scripts*. A shared phone screen may import a web-only module by
   relative path for such a branch; Rollup drops it from the phone bundle only if the module
@@ -68,17 +68,22 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   Search's field bar. Pages render the phone's `NavBar`, which the web swaps for
   `components/NavBar.svelte`: it draws nothing and publishes `{title, solid, onback,
   trailing}` for its route to `lib/pagebar.svelte.js`. WebNav renders the active tab's
-  stack as a breadcrumb trail after the sections:
-  - "‹ Movies" is Back (`aria-label` "Back to Movies"), the first Tab stop after the
-    sections; it calls the page's `onback`, else `pop()`.
+  stack as a breadcrumb trail after the sections (Home · Movies · Shows):
+  - A round "‹" is Back (`aria-label` "Back to Movies"), the first Tab stop after the
+    sections; it calls the page's `onback`, else `pop()`. It carries the parent's name
+    ("‹ Pulp Fiction", "‹ Search") unless the parent is the section lit beside it, and the
+    trail leaves that section out for the same reason.
   - Earlier crumbs pop to their level; longer trails collapse to "root › … › parent".
-  - Once the page has scrolled past its h1 (`solid`), its title joins as "› Title", a
-    button that scrolls to the top (`aria-current="page"`).
+  - Once the page has scrolled past its h1 (`solid`), its title joins, a button that
+    scrolls to the top (`aria-current="page"`).
   - The trail is a size container: under 360 / 240 / 110 px it drops the earlier crumbs,
-    then the title, then the words ("‹ Back"). Below 640 px the sections fold into a menu
+    then the title, then Back's words. Below 640 px the sections fold into a menu
     button, below 900 px the wordmark becomes the VR monogram, and under 420 px of height
     the nav is 48 px.
-  - The current section is gold on `--gold-soft`. Settings and My library belong to the
+  - Search stands at the right, drawn as the field it opens, with its key ("/"); below
+    1100 px it is its glass alone, and on Search itself (which has the real field) the lit
+    section. It is an `<a href="/search">` like the sections.
+  - The current section is white glass. Settings and My library belong to the
     account, so no section is current there and the avatar wears the ring.
 - **Glass and scrollbar.** The nav's glass comes from an IntersectionObserver on a 24 px
   `.wtopmark` App appends to the active page scroller (no scroll-event reads). Search's
@@ -116,14 +121,17 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
   only its title.
 - **Short and narrow windows** (200 % / 400 % zoom). Under 600 px of height the season bar
   scrolls with the page (`position: relative; top: auto`); it always ends where the nav ends
-  (the overlay-scrollbar strip). In a landscape window ≤ 500 px tall a title page's text
-  rides up over the backdrop no further than the nav's foot; under 640 px the live download
-  state drops its width floor; under 480 px an episode's still takes a third of the card and
-  the poster grids have the phone's three columns.
-- Search's genre cards stand 2, 4, 5 or 7 across (never a number that leaves the last of the
-  19 alone on its row), the few other lists in one row from 760 px (taller cards with the name
-  under the publisher's logo, from 1280 px beside it), one below the other under it. A chart
-  with movies and shows has a tab list over its grid.
+  (the overlay-scrollbar strip). A title page's text and Home's hero never leave the window's
+  top, whatever the zoom: the first screen's row grows with them. Under 640 px the live download
+  state drops its width floor; under 700 px a season's episodes are a list again (still
+  beside name) and under 480 px the poster grids have the phone's three columns.
+- Search's 19 genre cards fill their rows to the page's edge: a first row of wider ones and
+  even ones under it, 5 + 7 + 7, 4 + 5 × 3 below 1500 px, 3 + 4 × 4 below 1100 px, 1 + 2 × 9
+  below 700 px (column spans over `--cat-tracks`, `styles/browse.css`). The few other lists
+  stand in one row from 760 px (taller cards with the name under the publisher's logo, from
+  1280 px beside it), one below the other under it. A chart with movies and shows has a tab
+  list; it and the All / Not in library / In library control share the heading's line from
+  1000 px.
 - `screens.js` / `sheets.js` hold the phone's registries, minus Downloads and the offline
   sheet. Settings is the web's own; it has no My library row (the avatar's menu is the one
   way there), no subtitle size row (the player's Audio & Subtitles panel is the one
@@ -305,24 +313,74 @@ npx vite --config web/vite.config.js           # dev server, http://127.0.0.1:89
     English DD+ 5.1"). While an error card is up, the busy ✕ is "Close trailer" / "Close
     player" and out of the Tab order.
 
+## The artwork and the pages (`components/Backdrop.svelte`, `styles/{home,pages,browse}.css`)
+
+The look is the TV app's: artwork over the whole window, gold for the main action, the
+keyboard's ring and the line of what you have watched, white glass for what is selected,
+white for downloads.
+
+- **One layer behind every route.** Home's hero and the title pages draw no picture. The web
+  variants of `carousel.js` (`heroArt`) and `DetailHero` publish its URL under their route's
+  key (`ART` in `lib/backdrop.svelte.js`; only the current publisher may take it away), and
+  `Backdrop.svelte`, mounted once in `App.svelte` under the pages, draws the shown route's:
+  - the picture at the top, masked into nothing at its foot, with the shades the text needs
+    (left, top, foot; from the foot up under 900 px of width). Its opacity follows the
+    page's scroll and it is hidden from 62 % of a window's height on;
+  - under it the glow, the same picture drawn 12 px wide and stretched over the window, so a
+    scrolled page is lit in the title's colours. `glowFor()` keeps it equally quiet for a
+    night scene and a white poster; a grain keeps the gradients from banding.
+- **From page to page** the next picture fades in over the last one. It isn't known at once
+  (the page mounts, the item loads, the picture decodes), so the last one stays for up to
+  200 ms and then leaves; the same picture (Home's hero → its title page) never moves. One the
+  page had scrolled past goes at once.
+- ⚠️ **`.screen` has `will-change: transform`.** The pages have no ground of their own, and
+  under 1.5 device px per px Chrome paints a scroller without an opaque ground anew on every
+  frame (it keeps subpixel text). Home down and up twice at 2048 × 1100, scale 1.25: 5.3 s of
+  raster without it, 0.05 s with it, 2.3 s in the version before.
+- **Surfaces** (`--surface-1…3`, `--glass`, `--selected`) are white over the page, so the glow
+  comes through. What floats (popovers, dialogs, menus) is `--panel`, solid.
+- **First screens** (tokens in `web.css` §1): Home's hero (`--hero-h`) leaves one whole rail
+  under it, a film's page (`--backdrop-h`) the head of its cast, a show's
+  (`--backdrop-h-show`) its seasons and the first row of episodes. The text stands at the
+  foot of that height in one grid row, so whatever its length nothing below it overlaps.
+  `DetailHero` reports the heading's foot as its height, which is where the title joins the
+  trail.
+- **Home's hero** says what the TV's says: facts, badges and synopsis come from
+  `components/HeroFacts.svelte`, which `lib/herofacts.js` mounts into the shared text column
+  when Home announces its title (a `vr-hero` event from its `__WEB__` branch); home.css orders
+  the column. The Recently Added headings are links to /movies and /shows (`Rail.svelte`).
+- **Title pages** (one CSS `order`, the DOM is the phone's): title or logo, year · runtime ·
+  rating · certificate with genres and badges on the same line, synopsis, resume line,
+  buttons, note. From 1200 px a film's facts stand at the right, foot to foot with the text,
+  on a soft shade of their own; below that they follow the cast.
+- **Episodes** are cards, still on top, as many a row as fit at `--still-w`; name, number ·
+  length · state, two lines of synopsis. A click plays, as on Continue Watching.
+- **Movies / Shows**: title, count, sort, Unwatched and Genre on one bar that sticks under the
+  navigation (from 760 px; it spans the grid's rows, which is what a sticky grid item can
+  travel over). Genre opens `sheets/Genres.svelte`, a list under its control: a click filters
+  the grid at once and the list stays up, so a second genre is one more click.
+- **Person**: portrait at the left, sticky, everything else beside it (from 900 px).
+  **My library**: the titles as cards side by side.
+
 ## Look (`styles/look.css`, `lib/tiletips.js`)
 
 - **Focus rings, one language.** A 2 px solid gold outline 2 px off the edge
   (`--ring-w`, `--ring-gap`, `--ring`); gold-filled controls wear `--ring-on-gold` (the light
   text colour); list items (`.row`, `.notif`, `.ctx__item`, `.option`) ring inside their
   edge, because `.list` / `.ctx__menu` clip; Settings' invisible `<select>` rows ring the
-  row (`:has()`); fields ring their box; tiles ring their art (a background gap + gold, and
-  a gold title); the position slider rings its thumb. Other code makes things focusable;
+  row (`:has()`); fields ring their box; tiles and episodes ring their art (a background gap
+  + gold); the position slider rings its thumb. Other code makes things focusable;
   look.css makes them visible. The forced-colors block is the last thing in look.css; the
   selected set uses `Highlight` / `HighlightText` there, hover included.
 - **States.** Hover is one `--hover-tint` overlay (.08, a background-image) on controls and
   interactive rows, `--hover-tint-media` (.16) on glass over artwork or video (the hero's
-  group, the nav's back pill, a tile's ⋯, the player's controls and cards), a gold-line ring
-  on artwork, brightness only on gold fills; selected items keep gold-soft (.22) under the
-  pointer. Lane files add no hovers of their own, and only interactive rows get the pointer
+  group, the nav's back pill, a tile's ⋯, the player's controls and cards), a light ring
+  (`--hover-ring`) on artwork, which grows a little, brightness only on gold fills. Lane files
+  add no hovers of their own, and only interactive rows get the pointer
   cursor and the tint. `:active`
-  scales button-like controls to .97 (rows take `--surface-press`). Selected is gold on
-  `--gold-soft` everywhere except the segmented thumb. Disabled is `--disabled-opacity`
+  scales button-like controls to .97 (rows take `--surface-press`). Selected is white glass
+  (`--selected`), in a list a gold tick beside it. Watched is a gold check on a dark disc.
+  Disabled is `--disabled-opacity`
   (0.4). `html.wscrolling` (tiletips.js, from the first scroll event to 150 ms after the
   last) drops the tile hover lift; so does reduced motion. A forced-colors block keeps tile
   focus, switches, the selected option and progress fills in system colours.
@@ -366,7 +424,8 @@ is not wired on the web): a click of any length stays a click.
   (or, when an item removed it, to its neighbour). MODAL `ctx` while open.
 - **The ⋯:** on tiles a glass button at the art's top-right, shown on hover / focus-within,
   `tabindex=-1` (the tile advertises Shift+F10 in `aria-keyshortcuts` and its description);
-  on episode rows a permanent Tab stop (the keyboard path to a pending row's Cancel); after
+  on episodes the same button on the still, a Tab stop (the keyboard path to a pending row's
+  Cancel), always visible where they are a list; after
   the season pills, one for the selected season; in Home's hero, one after Details (below).
 - **Tiles** that open a page are `role=link` (Continue Watching tiles play, and stay
   buttons) and open in a new tab by a link's gestures (`lib/newtab.js`, above) and by
@@ -411,8 +470,9 @@ is not wired on the web): a click of any length stays a click.
   stop (the selected option); arrows move and select (radios all four, tabs ← →), Home /
   End. Tab lists get `aria-controls` → a `role=tabpanel` (the season's episodes, the person's
   grid). The Accounts radios only move focus (a pick switches account).
-- `.grid`s get 2-D arrows by their computed columns (Home / End per row, Ctrl+Home / End for
-  the grid; ↑ ↓ cross into the next grid on the page). Tiles stay Tab stops.
+- `.grid`s and a season's episodes get 2-D arrows by their computed columns (Home / End per
+  row, Ctrl+Home / End for the grid; ↑ ↓ cross into the next grid on the page). Tiles and
+  episodes stay Tab stops.
 - Rails: ← → step between a rail's cells (tiles, Home cells, cast members); Tab onto a
   half-visible cell glides it into view as ← → do. A mouse pages a rail with the edge
   paddles over its track: dimmed at rest, full while the pointer is over the track,
@@ -420,7 +480,7 @@ is not wired on the web): a click of any length stays a click.
   tooltip); none at the end the track has reached. The rail's head carries no buttons
   (the ◀ ▶ there did the same job and went on 2026-11-28).
   Region names include the sub line.
-- The Genres dialog (the Library's Genre chip) lands on the picked genre (else All). Home has a
+- The genre list (the Library's Genre chip) lands on the picked genre (else All). Home has a
   visually hidden h1 "Home"; the slides' titles are level-2 headings.
 - Two live regions on `body`: an error card's title and reason are said once (its
   `role=alert` is removed, so Retry doesn't chatter); Search's count, with the note of a kind
@@ -534,12 +594,11 @@ is not wired on the web): a click of any length stays a click.
   `e2e/scenarios/89-web-home-pending.test.mjs`, `test/web/home-pending.web.test.js`.
 - The hero is a grid: the text sits in one cell at its foot, with `padding-top` =
   nav + 8 and `min-height: var(--hero-h)`, so it grows past `--hero-h` only when the text
-  needs it (a 320 px window); primary buttons get their 200 px minimum from 640 px wide.
+  needs it (a 320 px window); primary buttons get their 184 px minimum from 640 px wide.
 - The text column sits on the page gutter (`max-width: min(760px, 52vw)`); the hero height
-  floor is `min(480px, 78vh)` so 200 % zoom shows the first rail.
-- Images: the backdrop is window-sized (below) and loads at `fetchpriority=high`, the blur
-  source afterwards at low priority; nothing loads while Home is hidden; blurred copies use
-  `ctx.filter`.
+  floor is `min(480px, 78svh)` so 200 % zoom shows the first rail.
+- Its picture is window-sized (below) and `Backdrop.svelte` loads it at `fetchpriority=high`;
+  nothing loads while Home is hidden.
 - `[hidden] .home__rail { height: 0 }` keeps Svelte's slide from building NaN keyframes on a
   hidden route.
 
@@ -590,8 +649,8 @@ is not wired on the web): a click of any length stays a click.
 `pickSize(px, steps)` returns the smallest step that covers `px` CSS pixels at the window's
 devicePixelRatio (within 10 %), else the largest. It is only called from `__WEB__` branches,
 so the TV and phone bundles drop it. Steps: Jellyfin backdrops `[1920, 2880, 3840]` (Home,
-title pages, the player's loading card), episode stills `[320, 640]`, person photos
-`[280, 560]`, TMDB posters `w342 / w500 / w780` (TVDB original above 342). TMDB backdrops on
+title pages, the player's loading card), episode stills `[320, 640]` (a card is up to 18.5 %
+of the window wide), person photos `[280, 560]`, TMDB posters `w342 / w500 / w780` (TVDB original above 342). TMDB backdrops on
 lookup/pending pages paint `w1280` first and swap in `original` after `decode()` above 1440
 device pixels. Every new Jellyfin size misses its resize cache once (~0.7 s for a 2880
 backdrop): pre-render the sizes over the library after a change.

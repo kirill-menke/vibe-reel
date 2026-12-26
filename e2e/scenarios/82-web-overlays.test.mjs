@@ -1,5 +1,5 @@
 /* Desktop web client: what opens over a page — the header's Accounts and
- * Notifications popovers, the library's sort menu and Genres dialog, a tile's
+ * Notifications popovers, the library's sort menu and genre list, a tile's
  * context menu (right-click) and the player (a fixture trailer; a Jellyfin
  * movie's start up to its first segment).
  * Each opens from a real mouse click, shows its content from the fake world,
@@ -72,7 +72,7 @@ test('web popovers: the bell opens Notifications with the world\'s new seasons; 
   assert.equal((await webState(page)).route, 'home');
 });
 
-test('web sort & filter: the sort control opens a menu under it and a click on Title re-queries Jellyfin by SortName at once; the Genre control opens the Genres dialog on its genres', { app: 'web' }, async (t) => {
+test('web sort & filter: the sort control opens a menu under it and a click on Title re-queries Jellyfin by SortName at once; the Genre control opens its list under it, where each click filters the grid at once', { app: 'web' }, async (t) => {
   const { page, srv } = t;
   const BAR = '[role="toolbar"][aria-label="Sort and filter"] button';
   await bootWeb(t, { path: '/movies' });
@@ -111,13 +111,30 @@ test('web sort & filter: the sort control opens a menu under it and a click on T
   }, { what: 'the menu gone, the control reads Title, is collapsed and has focus again', timeout: 5000 }, BAR);
   assert.equal((await webState(page)).route, 'movies', 'still the Movies grid');
 
-  // Genre: the Genres dialog, focus on its genres
-  await clickOn(page, BAR + '[aria-haspopup="dialog"]', /^Genre/);
+  // Genre: a list under the control, focus on "All"; nothing to apply
+  const GENRE = BAR + '[aria-haspopup="dialog"]';
+  const count = () => page.eval(() => document.querySelectorAll('.route[data-route="movies"] .lib__grid > .tile').length);
+  const all = await count();
+  await clickOn(page, GENRE, /^Genre/);
   await dialogUp(page, 'Genres');
-  await page.waitFor(() => document.activeElement?.matches('[role="dialog"] .chip') && document.activeElement.textContent.trim() === 'All', { what: 'focus on the All genre chip', timeout: 5000 });
-  assert.equal(await page.eval(() => document.querySelectorAll('[role="dialog"] [role="radio"], [role="dialog"] [role="switch"]').length), 0, 'no sort rows and no Unwatched switch in the dialog');
+  await page.waitFor(() => document.activeElement?.matches('[role="dialog"] button[aria-pressed="true"]') && document.activeElement.textContent.trim() === 'All', { what: 'focus on All, the picked one', timeout: 5000 });
+  const at = await page.eval((css) => {
+    const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.checkVisibility()).getBoundingClientRect();
+    const b = [...document.querySelectorAll(css)].find((x) => x.checkVisibility()).getBoundingClientRect();
+    return { below: Math.round(d.top - b.bottom), edge: Math.min(Math.abs(Math.round(d.left - b.left)), Math.abs(Math.round(d.right - b.right))), in: d.left >= 0 && d.right <= innerWidth && d.bottom <= innerHeight };
+  }, GENRE);
+  assert(at.below >= 0 && at.below <= 12 && at.edge <= 1 && at.in, `the list hangs under the control: ${JSON.stringify(at)}`);
+  const asked = () => srv.log.filter((e) => e.origin === 'jf' && e.path === '/Items' && /[?&]Genres=/.test(e.search)).map((e) => decodeURIComponent(/[?&]Genres=([^&]*)/.exec(e.search)[1])).at(-1);
+  await clickOn(page, 'button[aria-pressed]', /^Drama$/, { scope: 'dialog' });
+  assert.equal(await until(() => asked(), 'a query by genre', 5000), 'Drama', 'one click filters the grid');
+  await page.waitFor((css) => [...document.querySelectorAll(css)].some((x) => x.checkVisibility() && x.textContent.trim() === 'Drama'), { what: 'the control reads Drama', timeout: 5000 }, GENRE);
+  await clickOn(page, 'button[aria-pressed]', /^Comedy$/, { scope: 'dialog' }); // the list stayed up
+  assert.equal(await until(() => (asked() === 'Drama' ? null : asked()), 'the second query', 5000), 'Drama|Comedy', 'a second click adds its genre');
+  await clickOn(page, 'button[aria-pressed]', /^All$/, { scope: 'dialog' });
+  await page.waitFor((n) => document.querySelectorAll('.route[data-route="movies"] .lib__grid:not(.lib__dim) > .tile').length === n, { what: 'All brings every movie back', timeout: 5000 }, all);
   await webKey(page, 'Escape');
   await dialogGone(page, 'Genres');
+  assert.equal(await page.eval((css) => document.activeElement?.matches(css), GENRE), true, 'Esc gives the control its focus back');
 });
 
 test('web context menu: a right-click on a tile opens its menu (Open, Mark as watched …); Esc closes it without a write', { app: 'web', fast: true }, async (t) => {

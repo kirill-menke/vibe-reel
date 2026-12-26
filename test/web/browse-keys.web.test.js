@@ -94,6 +94,25 @@ describe('grid arrows in the DOM', () => {
     expect(document.activeElement.id).toBe('g0-4');
   });
 
+  it('a season’s episodes are a grid too; one that cannot be played is no stop', () => {
+    const page = grids(0);
+    const g = page.querySelector('.grid');
+    g.className = 'episodes detail__episodes';
+    for (let i = 0; i < 6; i++) {
+      const e = document.createElement('div');
+      e.className = 'episode';
+      e.id = 'e' + i;
+      if (i !== 3) e.tabIndex = 0; // queued: only informs
+      g.append(e);
+    }
+    const t = /** @type {HTMLElement} */ (g.children[1]);
+    t.focus();
+    key(t, 'ArrowRight');
+    expect(document.activeElement.id).toBe('e2');
+    key(document.activeElement, 'ArrowDown');
+    expect(document.activeElement.id).toBe('e5');
+  });
+
   it('past the last grid the key is the page’s (it scrolls)', () => {
     const page = grids(3);
     const t = /** @type {HTMLElement} */ (page.querySelector('#g0-1'));

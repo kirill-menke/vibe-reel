@@ -40,7 +40,7 @@
   .wapp .lib > :is(.lib__countrow, .count) { grid-column: 2; padding: 6px 0 0; }
   .wapp .lib > .lib__countrow > .count { flex: none; padding: 0; }
   .wapp .lib > .lib__countrow > .lib__clear { margin: 0 0 0 var(--s-2); }
-  .wapp .lib > .chips { grid-column: 3; }
+  .wapp .lib > .chips { grid-column: 3; padding-left: var(--s-3); }
   .wapp .lib > .wtopbar::before {
     content: ""; position: absolute; left: 0; top: 0; z-index: -1; width: 100vw; height: 100%; pointer-events: none; opacity: 0;
     background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
@@ -48,6 +48,7 @@
   }
   .wapp:has(> .wnav--solid) .lib > .wtopbar::before { opacity: 1; }
 }
+@media (max-width: 480px) { .wapp .lib .chips { gap: 6px; } .wapp .lib .chip { padding: 0 11px; } }
 .wapp .count { font: var(--t-callout); color: var(--text-dim); }
 /* one glass band, not two: no hairline between the navigation and the bar
    under it (the Library's, Search's field) */
@@ -160,25 +161,41 @@
   .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(-n + 5) { grid-column: span 1; }
   .wapp .srch .catgrid:not(.catgrid--lists) > .catcard:nth-child(1) { grid-column: 1 / -1; }
 }
-/* the lists that aren't genres: their publisher's logo at the right */
-.wapp .srch .catgrid--lists .catcard--art { height: clamp(112px, 7.4vw, 152px); }
-@media (max-width: 700px) {
-  .wapp .srch .catgrid--lists { grid-template-columns: minmax(0, 1fr); }
-  .wapp .srch .catgrid--lists .catcard--art { height: 104px; }
-}
+/* the lists that aren't genres, side by side: their publisher's logo stands in
+   the upper right of the picture, between a fifth and two thirds of its height,
+   so what a flatter card cuts off is mostly its foot */
+.wapp .srch .catgrid--lists { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.wapp .srch .catgrid--lists .catcard--art { height: auto; min-height: 172px; aspect-ratio: 3.5 / 1; }
+.wapp .srch .catgrid--lists .catcard__art > img { object-position: 100% 22%; }
 .wapp .catcard__title { font: 650 calc(17 * var(--tu))/1.2 var(--font-ui); }
+.wapp .srch .catgrid--lists .catcard__title { font-size: calc(20 * var(--tu)); }
+/* three in a narrow window: the name goes under the logo, over the whole card */
+@media (max-width: 1279.98px) { .wapp .srch .catgrid--lists .catcard__title { max-width: none; font-size: calc(17 * var(--tu)); } }
+@media (max-width: 759.98px) {
+  .wapp .srch .catgrid--lists { grid-template-columns: minmax(0, 1fr); }
+  .wapp .srch .catgrid--lists .catcard--art { min-height: 0; max-height: 300px; aspect-ratio: 3 / 1; }
+  .wapp .srch .catgrid--lists .catcard__title { max-width: 50%; }
+}
+.wapp .srch .catcard { --catcard-poster-w: 64px; }   /* (a list without a picture: a fan of its posters) */
+@media (hover: hover) and (pointer: fine) {
+  .catcard { transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-fast) linear; }
+}
 
 /* ================================================================ a chart */
-/* its heading at the left and what is shown of it at the right, foot to foot */
+/* its heading at the left and what is shown of it at the right, foot to foot;
+   in a narrower window under it, the Movies / Shows switch beside the three
+   words where both fit */
 .wapp .chart .pagehead { padding-bottom: var(--s-4); }
-.wapp .chart__seg { width: min(100%, 520px); }
+.wapp .chart__bar { display: flex; flex-wrap: wrap; align-items: center; }
+.wapp .chart__bar > .pills { flex: none; padding: 0 0 var(--s-4) var(--gutter); }
+.wapp .chart__bar > .chart__seg { flex: 0 1 calc(520px + 2 * var(--gutter)); min-width: 0; --seg-h: 32px; }
 @media (min-width: 1000px) {
   .wapp .screen.chart { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: max-content; }
   .wapp .chart > * { grid-column: 1 / -1; min-width: 0; }
   .wapp .chart > .pagehead { grid-area: 2 / 1; }
-  .wapp .chart > .chart__bar { grid-area: 2 / 2; align-self: end; display: flex; align-items: center; }
-  .wapp .chart > .chart__bar > .pills { padding: 0 0 var(--s-4); }
-  .wapp .chart > .chart__bar > .chart__seg { width: 440px; padding: 0 var(--gutter) var(--s-4) var(--s-4); --seg-h: 32px; }
+  .wapp .chart > .chart__bar { grid-area: 2 / 2; align-self: end; flex-wrap: nowrap; }
+  .wapp .chart > .chart__bar > .pills { padding-left: 0; }
+  .wapp .chart > .chart__bar > .chart__seg { flex: none; width: calc(440px + var(--gutter)); padding-left: var(--s-4); }
 }
 
 /* ================================================================== grids */
@@ -201,3 +218,9 @@
 /* a finished title in a library that is mostly finished: its tick says so,
    the poster keeps its colours */
 .wapp .tile--watched .tile__frame > .art { opacity: 0.86; }
+
+/* the quick-add "+" on a poster (Trending, Search, charts) answers the
+   pointer before the click: gold, like the action it starts */
+@media (hover: hover) and (pointer: fine) {
+  .tile__add:not([aria-disabled]):hover { background: var(--gold); color: var(--text-on-gold); box-shadow: none; }
+}
