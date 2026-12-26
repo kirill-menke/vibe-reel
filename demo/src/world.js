@@ -89,6 +89,11 @@ export function createDemoWorld(lib, media, { base, now = Date.now() }) {
     it.RemoteTrailers ??= [];
     world.items.set(it.Id, it);
   }
+  /* of the posters without lettering Jellyfin lists for a title, the one the app would choose
+   * (demo/upright.mjs); every size of it is one file (public/sw.js) */
+  for (const id of lib.upright || []) {
+    world.items.get(id).RemoteImages = [{ ProviderName: 'TheMovieDb', Type: 'Primary', RatingType: 'Score', Url: `${base}jf/t/p/original/${id}.webp`, Width: 2000, Height: 3000, CommunityRating: 5, VoteCount: 1, Language: null }];
+  }
   const series = world.list('Series');
   const seasons = world.list('Season');
   const episodes = world.list('Episode');

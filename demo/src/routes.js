@@ -29,14 +29,15 @@ function wrap(router, method, tpl, fn) {
   replace(router, method, tpl, (ctx) => fn(ctx, orig));
 }
 
-/** The MediaSource of a trailer file, as Jellyfin would describe it. */
-export function trailerSource(it, t) {
+/** The MediaSource of a trailer file, as Jellyfin would describe it. `audio` is the index of its one
+ * audio track: the one asked for, which the app chose from the title's own file. */
+export function trailerSource(it, t, audio = 1) {
   return {
     Protocol: 'File', Id: t.id, Path: undefined, Type: 'Default', Container: 'mp4', Size: t.size || 0, Name: it.Name,
     IsRemote: false, RunTimeTicks: Math.round(t.duration * TICKS), ReadAtNativeFramerate: false, IgnoreDts: false,
     IgnoreIndex: false, GenPtsInput: false, SupportsTranscoding: false, SupportsDirectStream: true, SupportsDirectPlay: true,
     IsInfiniteStream: false, RequiresOpening: false, RequiresClosing: false, RequiresLooping: false, SupportsProbing: true,
-    VideoType: 'VideoFile', MediaAttachments: [], Formats: [], Bitrate: 600_000, DefaultAudioStreamIndex: 1,
+    VideoType: 'VideoFile', MediaAttachments: [], Formats: [], Bitrate: 600_000, DefaultAudioStreamIndex: audio,
     DefaultSubtitleStreamIndex: -1, HasSegments: false,
     MediaStreams: [
       {
@@ -45,8 +46,8 @@ export function trailerSource(it, t) {
         DisplayTitle: t.height + 'p H264 SDR', AverageFrameRate: 23.976, RealFrameRate: 23.976, Profile: 'High', Level: 40
       },
       {
-        Index: 1, Type: 'Audio', Codec: 'aac', Channels: 2, ChannelLayout: 'stereo', BitRate: 96_000, SampleRate: 48000,
-        DisplayTitle: 'AAC - Stereo - Default', IsDefault: true, IsForced: false, IsExternal: false
+        Index: audio, Type: 'Audio', Codec: 'aac', Channels: 2, ChannelLayout: 'stereo', BitRate: 96_000, SampleRate: 48000,
+        Language: 'eng', DisplayTitle: 'English - AAC - Stereo - Default', IsDefault: true, IsForced: false, IsExternal: false
       }
     ]
   };
@@ -68,7 +69,7 @@ export function applyDemoRoutes(srv, { jf, ml }, { playback = true } = {}) {
     if (!t) return { MediaSources: [], PlaySessionId: '' };
     const sess = gid('play', it.Id, Date.now(), Math.random());
     W().playSessions.set(sess, { itemId: it.Id, userId: ctx.userId, body: ctx.body || {} });
-    return { MediaSources: [trailerSource(it, t)], PlaySessionId: sess };
+    return { MediaSources: [trailerSource(it, t, ctx.body?.AudioStreamIndex)], PlaySessionId: sess };
   });
 
   /* trailer time → title time */
@@ -105,7 +106,7 @@ export function applyDemoRoutes(srv, { jf, ml }, { playback = true } = {}) {
   replace(ml, 'GET', '/api/charts/{key}', (ctx) => {
     const c = ML().snap.charts.entries[ctx.params.key];
     if (!c) return ctx.json(404, { error: 'no_such_chart', detail: 'no_such_chart' });
-    return { key: c.key, title: c.title, sections: (c.sections || []).map((s) => ({ ...s, results: s.results.map(shaped) })) };
+    return { ...c, sections: (c.sections || []).map((s) => ({ ...s, results: s.results.map(shaped) })) };
   });
   replace(ml, 'GET', '/api/news', () => ({
     items: (ML().snap.news.items || []).map((n) => ({ ...n, poster: url(n.poster), fanart: url(n.fanart) }))

@@ -3,6 +3,7 @@
  * <video> — mapped onto the static files next to it.
  *
  *   <base>jf/Items/<id>/Images/<Primary|Backdrop|Thumb|Logo>[/<n>]?…  → img/<id>-<Type>.webp
+ *   <base>jf/t/p/<size>/<id>.webp   (the phone's upright pictures)  → img/<id>-Upright.webp
  *   <base>jf/Videos/<id>/stream[.<ext>]?mediaSourceId=<trailer>    → media/<trailer>.mp4
  *
  * Any size the app asks for gets the one stored. A Range request goes through
@@ -25,6 +26,11 @@ self.addEventListener('fetch', (e) => {
   let m = /^\/Items\/([0-9a-f]{32})\/Images\/(Primary|Backdrop|Thumb|Logo)(?:\/\d+)?$/i.exec(p);
   if (m) {
     e.respondWith(fetch(BASE + 'img/' + m[1].toLowerCase() + '-' + m[2] + '.webp'));
+    return;
+  }
+  m = /^\/t\/p\/\w+\/([0-9a-f]{32})\.webp$/.exec(p);
+  if (m) {
+    e.respondWith(fetch(BASE + 'img/' + m[1] + '-Upright.webp'));
     return;
   }
   m = /^\/Videos\/[^/]+\/stream(?:\.\w+)?$/i.exec(p);

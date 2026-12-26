@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
-import { cpSync, existsSync, readdirSync, rmSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { licenses } from '../vite.licenses.js';
 import { svelteConsts } from '../vite.svelte-consts.js';
@@ -110,6 +111,9 @@ const assemble = {
 };
 
 const shim = (n) => path.join(demo, 'shims', n);
+/* The files whose names stay, by their content: kirill.es's are cached for four hours, at the edge
+ * and in browsers, and a new build must not run on the last one's worker or library. */
+const version = (/** @type {string} */ f) => (existsSync(f) ? createHash('md5').update(readFileSync(f)).digest('hex').slice(0, 8) : '');
 
 export default defineConfig({
   root: here,
@@ -126,7 +130,11 @@ export default defineConfig({
     licenses,
     assemble
   ],
-  define: { __PHONE__: true, __WEB__: false },
+  define: {
+    __PHONE__: true,
+    __WEB__: false,
+    __DEMO_V__: JSON.stringify({ sw: version(path.join(here, 'public/sw.js')), data: version(path.join(DATA, 'library.json')) })
+  },
   resolve: {
     alias: {
       $lib: tvLib,

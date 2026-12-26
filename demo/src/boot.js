@@ -21,15 +21,14 @@ const tell = (vibereel) => window.parent !== window && window.parent.postMessage
 
 async function takeOver() {
   if (!('serviceWorker' in navigator)) throw new Error('This browser has no service workers here');
-  const reg = await navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE });
+  const taken = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  const reg = await navigator.serviceWorker.register(BASE + 'sw.js?v=' + __DEMO_V__.sw, { scope: BASE });
+  const coming = reg.installing || reg.waiting; // a first visit, or the last build's worker is still in charge
   await navigator.serviceWorker.ready;
-  if (navigator.serviceWorker.controller) return;
-  // first visit (the worker claims us when it activates) or a hard reload (we ask)
-  await new Promise((resolve, reject) => {
-    navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
-    (reg.active || navigator.serviceWorker.controller)?.postMessage('claim');
-    setTimeout(() => reject(new Error('The service worker did not take the page')), 5000);
-  });
+  if (navigator.serviceWorker.controller && !coming) return;
+  // the new worker claims us when it activates; after a hard reload we ask
+  if (!coming) reg.active?.postMessage('claim');
+  await Promise.race([taken, new Promise((_, reject) => setTimeout(() => reject(new Error('The service worker did not take the page')), 5000))]);
 }
 
 function signIn(world) {
@@ -77,7 +76,7 @@ async function boot() {
   try {
     initDevice();
     await takeOver();
-    const [lib, media] = await Promise.all(['data/library.json', 'media/index.json'].map((f) => fetch(BASE + f).then((r) => {
+    const [lib, media] = await Promise.all(['data/library.json', 'media/index.json'].map((f) => fetch(BASE + f + '?v=' + __DEMO_V__.data).then((r) => {
       if (!r.ok) throw new Error(f + ': HTTP ' + r.status);
       return r.json();
     })));

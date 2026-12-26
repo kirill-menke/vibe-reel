@@ -2,6 +2,8 @@
 /* Snapshot of the real library for the demo build (demo/README.md).
  *
  *   node demo/snapshot.mjs                 → $DEMO_DATA (default demo/data)
+ *   node demo/snapshot.mjs lists           reel-api's part alone (trending, Search's lists,
+ *                                          news), around the library that is there
  *
  * Reads Jellyfin and reel-api as they are in .env.local (VITE_JELLYFIN_URL,
  * VITE_MEDIALIB_URL), signed in with phone/.devcreds.json. GET requests only:
@@ -18,7 +20,7 @@
  *   img/           one WebP per item and image type (<id>-<Type>.webp), sized
  *                  for a phone screen; ml/ the reel-api posters and fanart.
  * Existing images are kept (delete img/ to fetch them again). */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -231,9 +233,64 @@ async function saveRemote(url, file, width = 342) {
   return true;
 }
 
+/* --------------------------------------------------------------- reel-api */
+/* Trending, Search's lists (the first 30 titles of each, 15 of a genre's), news and
+ * the pages of trending titles; artwork saved locally (ml/), the URLs replaced by
+ * file names. `items` is the demo's library: what it lacks gets a page of its own,
+ * and the bell speaks of its shows only. */
+async function reelApi(items) {
+  const have = new Set(items.map((i) => (i.Type === 'Movie' ? 'movie:' + i.ProviderIds?.Tmdb : i.Type === 'Series' ? 'tv:' + i.ProviderIds?.Tvdb : '')));
+  const used = new Set();
+  const mlImg = async (url, key) => {
+    if (!url) return null;
+    const name = key.replace(/[^\w.-]/g, '_') + '.webp';
+    const width = key.startsWith('fanart') ? 1280 : 300;
+    if (!(await saveRemote(url, path.join(OUT, 'ml', name), width).catch(() => null))) return null;
+    used.add(name);
+    return name;
+  };
+  const shape = async (e) => ({ ...e, poster: await mlImg(e.poster, `poster-${e.type}-${e.id}`) });
+  const trending = {};
+  for (const type of ['movie', 'tv']) trending[type] = await pool((await ml(`/api/trending?type=${type}`)).results, 6, shape);
+  const { categories } = await ml('/api/charts');
+  const charts = { categories, entries: {} };
+  for (const c of categories) {
+    const full = await ml(`/api/charts/${c.key}`);
+    for (const s of full.sections || []) s.results = await pool(s.results.slice(0, c.group === 'genre' ? 15 : 30), 6, shape);
+    charts.entries[c.key] = full;
+    c.count = (full.sections || []).reduce((n, s) => n + s.results.length, 0);
+    c.posters = (await pool(c.posters || [], 3, (u, i) => mlImg(u, `cat-${c.key}-${i}`))).filter(Boolean);
+  }
+  const news = await ml('/api/news');
+  news.items = news.items.filter((n) => have.has('tv:' + n.media_id));
+  for (const n of news.items) {
+    n.poster = await mlImg(n.poster, `poster-tv-${n.media_id}`);
+    n.fanart = await mlImg(n.fanart, `fanart-tv-${n.media_id}`);
+  }
+  const metadata = {};
+  await pool([...trending.movie, ...trending.tv].filter((e) => !have.has(e.type + ':' + e.id)), 4, async (e) => {
+    try {
+      const m = await ml(`/api/metadata/${e.type}/${e.id}`);
+      m.poster = e.poster;
+      m.fanart = await mlImg(m.fanart, `fanart-${e.type}-${e.id}`);
+      metadata[e.type + ':' + e.id] = m;
+    } catch {}
+  });
+  for (const f of readdirSync(path.join(OUT, 'ml'))) if (!used.has(f)) rmSync(path.join(OUT, 'ml', f)); // an earlier snapshot's
+  return { trending, charts, news, metadata };
+}
+
 /* ------------------------------------------------------------------- main */
 mkdirSync(path.join(OUT, 'img'), { recursive: true });
 mkdirSync(path.join(OUT, 'ml'), { recursive: true });
+
+if (process.argv[2] === 'lists') {
+  const lib = JSON.parse(readFileSync(path.join(OUT, 'library.json'), 'utf8'));
+  lib.ml = await reelApi(lib.items);
+  writeFileSync(path.join(OUT, 'library.json'), JSON.stringify(lib));
+  console.log(`lists: ${lib.ml.charts.categories.length}, trending ${lib.ml.trending.movie.length} + ${lib.ml.trending.tv.length}, news ${lib.ml.news.items.length}, ${fetched} pictures fetched now`);
+  process.exit(0);
+}
 
 const FIELDS = 'Overview,Genres,People,Studios,Taglines,ProviderIds,RemoteTrailers,MediaSources,DateCreated,PremiereDate,ProductionYear,OfficialRating,CommunityRating,CriticRating,RunTimeTicks,Status,EndDate,ImageBlurHashes,SeriesStudio,OriginalTitle,SortName,AirTime,AirDays';
 const top = (await jf(`/Users/${U}/Items?Recursive=true&IncludeItemTypes=Movie,Series&SortBy=SortName`)).Items;
@@ -341,50 +398,12 @@ for (const x of EXTRAS) {
   if (m.trailer) trailers[id] = { youtube: m.trailer, title: m.title };
 }
 
-/* reel-api: trending, charts (the first 30 of a Top 250, 15 of a genre), news;
- * artwork saved locally (ml/), the URLs replaced by file names */
-const mlImg = async (url, key) => {
-  if (!url) return null;
-  const name = key.replace(/[^\w.-]/g, '_') + '.webp';
-  const width = key.startsWith('fanart') ? 1280 : 300;
-  return (await saveRemote(url, path.join(OUT, 'ml', name), width).catch(() => null)) ? name : null;
-};
-const shape = async (e) => ({ ...e, poster: await mlImg(e.poster, `poster-${e.type}-${e.id}`) });
-const trending = {};
-for (const type of ['movie', 'tv']) trending[type] = await pool((await ml(`/api/trending?type=${type}`)).results, 6, shape);
-const chartList = await ml('/api/charts');
-const charts = { categories: chartList.categories, entries: {} };
-for (const c of chartList.categories) {
-  const full = await ml(`/api/charts/${c.key}`);
-  const keep = c.key.startsWith('top-') ? 30 : 15;
-  for (const s of full.sections || []) s.results = await pool(s.results.slice(0, keep), 6, shape);
-  charts.entries[c.key] = full;
-  c.count = (full.sections || []).reduce((n, s) => n + s.results.length, 0);
-  c.posters = (await pool(c.posters || [], 3, (u, i) => mlImg(u, `cat-${c.key}-${i}`))).filter(Boolean);
-}
-const news = await ml('/api/news');
-for (const n of news.items) {
-  n.poster = await mlImg(n.poster, `poster-tv-${n.media_id}`);
-  n.fanart = await mlImg(n.fanart, `fanart-tv-${n.media_id}`);
-}
-/* the detail page of a title the library doesn't have: reel-api's metadata */
-const metadata = {};
-const outside = [...trending.movie, ...trending.tv].filter((e) => !e.added);
-await pool(outside, 4, async (e) => {
-  try {
-    const m = await ml(`/api/metadata/${e.type}/${e.id}`);
-    m.poster = e.poster;
-    m.fanart = await mlImg(m.fanart, `fanart-${e.type}-${e.id}`);
-    metadata[e.type + ':' + e.id] = m;
-  } catch {}
-});
-
 const library = {
   snapshot: new Date().toISOString(),
   items: [...items, ...extras],
   people,
   trailers,
-  ml: { trending, charts, news, metadata }
+  ml: await reelApi([...items, ...extras])
 };
 writeFileSync(path.join(OUT, 'library.json'), JSON.stringify(library));
 console.log(`wrote ${path.join(OUT, 'library.json')}: ${library.items.length} items, ${people.length} people, ${Object.keys(trailers).length} trailers`);
