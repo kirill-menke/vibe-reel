@@ -6,10 +6,13 @@
  * seconds (each fetched fragment's tfdt is written back into the playlist);
  * the master lists the HDR copy first even for an SDR-only profile (the SDR
  * H.264 re-encode is picked on an SDR display); Firefox refuses a dvh1 sample
- * entry (retagged hvc1 unless the browser takes DV). A segment that fails on
- * the network, times out, or answers 5xx/404/429 is retried, 401/403 is not; a
- * far seek drops the segment in flight; stop() stops the server job
- * (DELETE /Videos/ActiveEncodings). Web project only. */
+ * entry (retagged hvc1 unless the browser takes DV); asking for the init segment
+ * starts a job at 0:00, so at a resume point the segment there goes first
+ * (2026-12-29); MaxWidth ends the copy of a wider file, so only a re-encode gets
+ * the screen's size and short segments, two on their way at a time. A segment
+ * that fails on the network, times out, or answers 5xx/404/429 is retried,
+ * 401/403 is not; a far seek drops what is on its way; stop() stops the server
+ * job (DELETE /Videos/ActiveEncodings). Web project only. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { freshImport } from '../helpers/modules.js';
 import { installMSE } from '../helpers/mse.js';
@@ -131,6 +134,7 @@ async function run(ms = 0) {
 const sb = () => mse.last.sb;
 const mediaStarts = () => sb().appends.filter((a) => !a.init).map((a) => Math.round(a.start * 1000) / 1000);
 const deletes = () => net.callsTo('/Videos/ActiveEncodings', 'DELETE');
+const aborted = (i) => net.callsTo('/videos/abc/hls1/main/' + i + '.mp4').at(-1).signal.aborted;
 
 afterEach(() => {
   feed?.stop();
@@ -278,10 +282,47 @@ describe('createJfFeed: start', () => {
     expect(net.unmatched).toEqual([]);
   });
 
-  it('a resume point: the first segment fetched is the one holding it (Jellyfin starts its job there)', async () => {
+  it('a resume point: the segment holding it goes before the header, and is fetched once', async () => {
     await setup({ pos: 100 });
     await run(10);
-    expect(segFetched[0]).toBe(16);
+    const order = net.calls.map((c) => c.path.match(/hls1\/main\/(-?\d+)\.mp4$/)?.[1]).filter(Boolean);
+    expect(order.slice(0, 3)).toEqual(['16', '-1', '17']);
+    expect(sb().appends[0].init).toBe(true);
+    expect(mediaStarts().slice(0, 2)).toEqual([96, 102]);
+    expect(segFetched.filter((i) => i === 16)).toHaveLength(1);
+  });
+
+  it('a far seek while that segment is on its way: the one at the new position goes first', async () => {
+    await setup({ pos: 60, seg: (i) => (i === 10 ? net.hang() : frag(i * 6, 6)) });
+    await run(10);
+    expect(segFetched).toEqual([10]);
+    pos = 100;
+    media.dispatchEvent(new Event('seeking'));
+    await run(10);
+    expect(onFail).not.toHaveBeenCalled();
+    expect(segFetched[1]).toBe(16);
+    expect(mediaStarts()[0]).toBe(96);
+  });
+
+  it('a position that moves while the header is on its way: the segment there is appended, not the one fetched ahead', async () => {
+    let answer;
+    await setup({ pos: 60, init: () => new Promise((res) => (answer = () => res(initBuf()))) });
+    await run(10);
+    expect(segFetched).toEqual([10]);
+    pos = 100;
+    answer();
+    await run(10);
+    expect(mediaStarts()[0]).toBe(96);
+    expect(mediaStarts()).not.toContain(60);
+  });
+
+  it('stopped while the resume segment is on its way: the header is not asked for, no failure', async () => {
+    await setup({ pos: 100, seg: () => net.hang() });
+    await run(10);
+    feed.stop();
+    await run(1000);
+    expect(net.callsTo('/videos/abc/hls1/main/-1.mp4')).toEqual([]);
+    expect(onFail).not.toHaveBeenCalled();
   });
 
   it('an HDR copy on an SDR display: the SDR H.264 variant’s playlist instead', async () => {
@@ -359,6 +400,109 @@ describe('createJfFeed: start', () => {
     feed.stop();
     await run(100);
     expect(onFail).not.toHaveBeenCalled();
+  });
+});
+
+describe('streamUrl(): what a re-encode is asked for', () => {
+  const url = (why, more = '') => MAIN + '&VideoBitrate=7360000&TranscodeReasons=' + why + more;
+  const added = (why, { screen = [2048, 1152, 1.25], hdr = false, video = 0, more } = {}) => {
+    vi.stubGlobal('screen', { width: screen[0], height: screen[1] });
+    vi.stubGlobal('devicePixelRatio', screen[2]);
+    const out = jf.streamUrl(url(why, more), hdr, video);
+    expect(out.startsWith(url(why, more))).toBe(true);
+    return out.slice(url(why, more).length);
+  };
+  const QHD = '&SegmentLength=1&MaxWidth=2560&MaxHeight=1440';
+  const FHD = '&SegmentLength=1&MaxWidth=1920&MaxHeight=1080';
+  beforeEach(async () => ({ jf } = await freshImport({ modules: { jf: 'src/lib/jfhls.js' } })));
+
+  it('a copied video keeps Jellyfin’s URL: with MaxWidth a 4K file would no longer be copied', () => {
+    for (const why of ['ContainerNotSupported', 'ContainerNotSupported,AudioCodecNotSupported', 'VideoCodecTagNotSupported']) expect(added(why)).toBe('');
+  });
+
+  it('no more pixels than the screen has, whichever way it stands; nothing to save above 1440p', () => {
+    const why = 'ContainerNotSupported,VideoCodecNotSupported';
+    expect(added(why)).toBe(QHD);                                          // 2560 × 1440 at 125 %
+    expect(added(why, { screen: [1152, 2048, 1.25] })).toBe(QHD);
+    expect(added(why, { screen: [1707, 960, 1.5] })).toBe(QHD);            // 2560.5 after the scale's rounding
+    expect(added(why, { screen: [1366, 768, 1] })).toBe(FHD);
+    expect(added(why, { screen: [2560, 1440, 1.5] })).toBe('&SegmentLength=1');   // 4K at 150 %
+  });
+
+  it('a page zoomed out does not get a softer picture', () => {
+    expect(added('VideoCodecNotSupported', { screen: [2048, 1152, 0.625] })).toBe(QHD);
+  });
+
+  it('HDR: re-encoded for an SDR display, perhaps still copied for an HDR one', () => {
+    expect(added('ContainerNotSupported,VideoRangeTypeNotSupported')).toBe(QHD);
+    expect(added('ContainerNotSupported,VideoRangeTypeNotSupported', { hdr: true })).toBe('');
+  });
+
+  it('over the quality cap: its own box stays, and a file whose video alone fits is left a copy', () => {
+    const more = '&MaxWidth=1280&MaxHeight=720';
+    expect(added('ContainerBitrateExceedsLimit', { video: 9000000, more })).toBe('&SegmentLength=1');
+    expect(added('ContainerBitrateExceedsLimit', { video: 7000000, more })).toBe('');
+    expect(added('ContainerBitrateExceedsLimit', { more })).toBe('');
+  });
+
+  it('a feed asks for both playlists that way', async () => {
+    vi.stubGlobal('screen', { width: 1920, height: 1080 });
+    await setup({ url: url('VideoCodecNotSupported') });
+    await run(10);
+    expect(net.calls.filter((c) => /m3u8$/.test(c.path)).map((c) => c.url)).toEqual(['master', 'main'].map((n) => url('VideoCodecNotSupported').replace('main.m3u8', n + '.m3u8') + FHD));
+  });
+});
+
+describe('createJfFeed: the short segments of a re-encode', () => {
+  const SHORT = MAIN + '&TranscodeReasons=VideoCodecNotSupported';
+
+  it('with one here the next two are on their way; they land in order, each asked for once', async () => {
+    let second;
+    await setup({ url: SHORT, seg: (i) => (i === 2 ? new Promise((res) => (second = () => res(frag(12, 6)))) : i > 3 ? net.hang() : frag(i * 6, 6)) });
+    await run(10);
+    expect(segFetched).toEqual([0, 1, 2, 3]);
+    expect(mediaStarts()).toEqual([0, 6]);   // 3 is here before 2
+    second();
+    await run(10);
+    expect(mediaStarts()).toEqual([0, 6, 12, 18]);
+    expect(segFetched).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('a copy’s segments are asked for one at a time', async () => {
+    await setup({ seg: (i) => (i > 1 ? net.hang() : frag(i * 6, 6)) });
+    await run(10);
+    expect(segFetched).toEqual([0, 1, 2]);
+  });
+
+  it('a far seek drops both, and the segment there goes alone: the one behind it could start the job first', async () => {
+    let there;
+    await setup({ url: SHORT, seg: (i) => (i === 11 ? new Promise((res) => (there = () => res(frag(66, 6)))) : i > 2 && i < 11 ? net.hang() : frag(i * 6, 6)) });
+    await run(10);
+    expect(segFetched).toEqual([0, 1, 2, 3, 4]);
+    pos = 70;
+    media.dispatchEvent(new Event('seeking'));
+    expect([aborted(3), aborted(4)]).toEqual([true, true]);
+    await run(300);
+    expect(segFetched.slice(5)).toEqual([11]);
+    there();
+    await run(10);
+    expect(segFetched.slice(5, 8)).toEqual([11, 12, 13]);
+    expect(mediaStarts().slice(3, 5)).toEqual([66, 72]);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('one that failed while the buffer was full is asked for again once it is wanted', async () => {
+    let down = true;
+    await setup({ url: SHORT, seg: (i) => (i > 7 && down ? net.networkError() : frag(i * 6, 6)) });
+    await run(10);    // 0–7 fill the window ahead, 8 and 9 are on their way
+    await run(700);   // and out of retries
+    expect(segFetched.filter((i) => i === 8)).toHaveLength(4);
+    down = false;
+    pos = 20;
+    media.dispatchEvent(new Event('waiting'));
+    await run(10);
+    expect(onFail).not.toHaveBeenCalled();
+    expect(mediaStarts()).toContain(48);
   });
 });
 
@@ -459,6 +603,17 @@ describe('createJfFeed: seeking', () => {
     expect(onFail).not.toHaveBeenCalled();
     expect(segFetched[4]).toBe(11);
     expect(mediaStarts()).toContain(66);
+  });
+
+  it('…and one that waits for its next try', async () => {
+    await setup({ seg: (i) => (i === 3 ? net.status(503) : frag(i * 6, 6)), retryMs: [1000] });
+    await run(10);
+    expect(segFetched).toEqual([0, 1, 2, 3]);
+    pos = 100;
+    media.dispatchEvent(new Event('seeking'));
+    await run(2000);
+    expect(segFetched[4]).toBe(16);
+    expect(segFetched.filter((i) => i === 3)).toHaveLength(1);
   });
 
   it('a near seek lets it finish', async () => {

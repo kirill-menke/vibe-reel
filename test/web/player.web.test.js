@@ -70,6 +70,7 @@ describe('a remux plays through a MediaSource feed', () => {
     expect(o.media).toBe(h.video);
     expect(o.hdr).toBe(false);
     expect(o.bitrate).toBe(25000000);
+    expect(o.videoBitrate).toBe(20000000);   // the video alone: what the quality cap is held against
     expect(h.video.src).toBe('blob:jf-1');
     expect(h.P.playMethod).toBe('DirectStream');
     expect(h.P.pending).toBe(false);

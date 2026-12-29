@@ -521,6 +521,7 @@ function openJfFeed(createJfFeed, url, start) {
     jump: (t) => seekTo(t, true),
     media: video,
     bitrate: phoneStreamBps(),
+    videoBitrate: videoStream(P.source)?.BitRate || 0,
     hdr: webCaps().hdr,
     onFail: (e) => {
       if (jfFeed !== f || S.screen !== 'player' || P.error) return;

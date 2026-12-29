@@ -1027,6 +1027,8 @@ declare namespace VR {
     onFail: (e: ApiError) => void;
     media?: HTMLMediaElement | null;
     bitrate?: number;
+    /** The file's video alone (bit/s): over the quality cap it is re-encoded (streamUrl()). */
+    videoBitrate?: number;
     /** The display is HDR (webCaps().hdr): keep an HDR stream copy instead of an SDR variant. */
     hdr?: boolean;
     /** Retry waits for a failed segment (ms); default jfhls.js SEG_RETRY_MS. */

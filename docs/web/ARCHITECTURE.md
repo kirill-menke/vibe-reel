@@ -653,15 +653,18 @@ so the TV and phone bundles drop it. Steps: Jellyfin backdrops `[1920, 2880, 384
 title pages, the player's loading card), episode stills `[320, 640]` (a card is up to 18.5 %
 of the window wide), person photos `[280, 560]`, TMDB posters `w342 / w500 / w780` (TVDB original above 342). TMDB backdrops on
 lookup/pending pages paint `w1280` first and swap in `original` after `decode()` above 1440
-device pixels. Every new Jellyfin size misses its resize cache once (~0.7 s for a 2880
-backdrop): pre-render the sizes over the library after a change.
+device pixels. Jellyfin resizes a picture on the first request for a size (1.4 s for a 2880
+backdrop, measured over the library) and drops it again after 30 days, so the NAS asks for
+every title's backdrop at 1920 and 2880 once an hour (`prewarm-artwork`, in its NixOS
+config). A change of these two sizes or of `imgUrl()`'s quality has to be made there too.
 
 ## Hosting: `vr.kirill.es`
 
 The NAS serves `/var/lib/vibereel-web/current` (a symlink to `releases/<stamp>/`) through
 nginx. Jellyfin is at `/jf`, reel-api at `/ml`, and every unknown path falls back to
 `index.html`. The nginx/ACME/tunnel configuration lives in the NAS's NixOS config, not in
-this repo.
+this repo. It has to compress `application/vnd.apple.mpegurl`: Jellyfin doesn't, and the
+playlist of a long re-encoded film is 8 MB (0.2 MB compressed).
 
 - **At home**, an AdGuard Home DNS rewrite points the name at the NAS. nginx terminates TLS
   with an ACME certificate for the name, so the LAN path has no Cloudflare in it.
@@ -708,6 +711,15 @@ it differs in two places:
    - feeds Jellyfin's VOD media playlist `main.m3u8` (it reads `master.m3u8` once, as
      text, for the codec string — never plays it) and fetches the segments around the
      playhead;
+   - at a resume point fetches the segment there before the init segment. A request
+     for the init segment alone starts Jellyfin's job at 0:00, and the segment then
+     made it start a second one: every resume, audio switch and Retry waited for both;
+   - has a video that Jellyfin re-encodes cut into 1 s segments instead of 3 s ones,
+     and no larger than the screen the window is on (1080p, 1440p, above that the
+     file's own size). `streamUrl()` adds that to Jellyfin's URL, going by its
+     `TranscodeReasons`. A copied video keeps the URL: with a `MaxWidth` Jellyfin
+     would re-encode a wider file it can copy. Two of the short segments are on their
+     way at a time, so that their round trips don't eat into the buffer;
    - rewrites a `dvh1` sample entry to `hvc1`;
    - writes each fragment's real start back into the playlist after a job restart;
    - stops the server job (`DELETE /Videos/ActiveEncodings`) when it ends.
