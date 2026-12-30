@@ -266,10 +266,9 @@ in
         ) "qbittorrent-api-key:${toString cfg.qbittorrentApiKeyFile}";
         DynamicUser = true;
         # The stream/probe endpoints read qBittorrent's in-progress files
-        # straight off disk; the download dirs are group-`users` (0775), so the
-        # dynamic user needs that group. Read-only: ProtectSystem=strict below
-        # already forbids writes everywhere.
-        SupplementaryGroups = [ "users" ];
+        # straight off disk. They have to be readable for everyone (qBittorrent
+        # with UMask 0002 or 0022): a group that opens them, like `users`, tends
+        # to open much more on the same box.
         # /var/cache/reel-api: remuxed trailers (HLS), LRU-capped by the app.
         CacheDirectory = "reel-api";
         # /var/lib/reel-api: Web Push subscriptions + the watcher's state
@@ -280,12 +279,32 @@ in
         Restart = "on-failure";
         RestartSec = 5;
 
-        # Outbound HTTP only; writes nothing but its CacheDirectory.
+        # Outbound HTTP only; writes nothing but its Cache- and StateDirectory.
+        # ffmpeg and ffprobe read files strangers made (torrents), yt-dlp runs
+        # YouTube's JavaScript in deno. No MemoryDenyWriteExecute: deno compiles.
         ProtectSystem = "strict";
         ProtectHome = true;
         PrivateTmp = true;
+        PrivateDevices = true;
         NoNewPrivileges = true;
+        CapabilityBoundingSet = "";
+        ProtectClock = true;
+        ProtectControlGroups = true;
+        ProtectHostname = true;
+        ProtectKernelLogs = true;
+        ProtectKernelModules = true;
+        ProtectKernelTunables = true;
+        ProtectProc = "invisible";
+        LockPersonality = true;
+        RemoveIPC = true;
         RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        SystemCallArchitectures = "native";
+        SystemCallErrorNumber = "EPERM";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+        UMask = "0077";
       };
     };
 
