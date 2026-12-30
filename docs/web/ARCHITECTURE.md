@@ -658,23 +658,32 @@ backdrop, measured over the library) and drops it again after 30 days, so the NA
 every title's backdrop at 1920 and 2880 once an hour (`prewarm-artwork`, in its NixOS
 config). A change of these two sizes or of `imgUrl()`'s quality has to be made there too.
 
-## Hosting: `vr.kirill.es`
+## Hosting: `reel.kirill.es`
 
-The NAS serves `/var/lib/vibereel-web/current` (a symlink to `releases/<stamp>/`) through
-nginx. Jellyfin is at `/jf`, reel-api at `/ml`, and every unknown path falls back to
-`index.html`. The nginx/ACME/tunnel configuration lives in the NAS's NixOS config, not in
-this repo. It has to compress `application/vnd.apple.mpegurl`: Jellyfin doesn't, and the
-playlist of a long re-encoded film is 8 MB (0.2 MB compressed).
+One address for every device. The NAS's nginx picks the build by User-Agent: iPhones and
+Android phones get the phone app (`/var/lib/vibereel-phone/current`), everything else, iPads
+and tablets included, this one (`/var/lib/vibereel-web/current`, a symlink to
+`releases/<stamp>/`). An iPhone that asks for the desktop site gets it. Jellyfin is at `/jf`,
+reel-api at `/ml`, and every unknown path falls back to `index.html`. The nginx/ACME/tunnel
+configuration lives in the NAS's NixOS config, not in this repo. It has to compress
+`application/vnd.apple.mpegurl`: Jellyfin doesn't, and the playlist of a long re-encoded film
+is 8 MB (0.2 MB compressed).
 
+- **`/sw.js`** differs by device too. The phone's service worker serves the app from its own
+  cache, so a browser that once got the phone app would keep it. `web/sw.js` is what such a
+  browser finds when it looks for an update: it drops that cache, unregisters and reloads.
+  Signing in and settings stay (localStorage).
 - **At home**, an AdGuard Home DNS rewrite points the name at the NAS. nginx terminates TLS
-  with an ACME certificate for the name, so the LAN path has no Cloudflare in it.
-- **Away**, a Cloudflare Tunnel carries the name, with Cloudflare Access in front.
-  `lib/access.js` wraps `fetch` before anything else runs: when an expired Access session
-  turns a `/jf` or `/ml` call into a network error, it asks `/net.json` with
-  `redirect: 'manual'`. On a redirect to the Access login, it reloads the page so Access
-  can sign the user in again, at most once a minute.
-- **`/net.json`** answers `{"via":"lan"}` or `{"via":"tunnel"}`. `lib/net.svelte.js` keeps
-  the streaming quality per network (localStorage `reel.web.qualityBy`): home (`lan`, or no
+  with an ACME certificate, so the LAN path has no Cloudflare in it.
+- **Away**, a Cloudflare Tunnel carries the name, open to everyone. Jellyfin's sign-in is the
+  only one, and Jellyfin alone would hand films, subtitles and pictures to anyone who knows an
+  item's id. So on the tunnel nginx asks Jellyfin who is there (`/Users/Me`) before anything of
+  `/jf` but the sign-in, and passes on only the calls the apps make.
+  ⚠️ **A new Jellyfin call in the app has to be added to that list** (`$jf_allowed`), or it
+  works at home and answers 403 away. Pictures carry no token; they go by a cookie that nginx
+  sets on the first signed-in answer.
+- **`/net.json`** answers `{"via":"lan"}` or `{"via":"tunnel"}`. the phone's `lib/net.svelte.js`
+  keeps the streaming quality per network (localStorage `reel.web.qualityBy`): home (`lan`, or no
   `/net.json` as on the dev server) and away (`tunnel`) each hold their own pick, else
   Original at home and 8 Mbit/s away. At start, and when the tab comes back after more
   than a minute on the other network, that value becomes the engine's cap
@@ -767,8 +776,7 @@ The deploy is atomic, like the phone's:
 1. rsync into `releases/<stamp>/`, hard-linking unchanged files from the live release.
 2. md5-check the staged tree, then swap `current` with a rename. The last 3 releases are
    kept.
-3. Verify through the real name pinned to the NAS's address, so Cloudflare and Access are
-   not involved: `index.html` and every script and stylesheet it references must
+3. Verify through the real name pinned to the NAS's address, so Cloudflare is not involved: `index.html` and every script and stylesheet it references must
    md5-match. A deep link must return `index.html`, and `/net.json` must answer (these two
    only warn).
 

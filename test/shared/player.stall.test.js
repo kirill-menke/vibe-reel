@@ -331,7 +331,7 @@ describe('stall watchdog: "The video never started"', () => {
     expect(h.P.error).toBe(null);
     await h.clock.tick(500);
     expect(h.P.error).toMatchObject({ title: 'The video never started' });
-    expect(h.P.error.detail).toContain(PHONE ? 'Check that the iPhone can reach it' : 'Check that the TV can reach it');
+    expect(h.P.error.detail).toContain(PHONE ? 'Check your connection' : 'Check that the TV can reach it');
     expect(h.P.loading).toBe(false);
     expect(h.video.paused).toBe(true);
   });

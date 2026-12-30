@@ -2,17 +2,17 @@
 # Build the desktop web client and publish it on the NAS.
 #
 # The NAS serves /var/lib/vibereel-web/current (a symlink) through nginx as
-# https://vr.kirill.es — with /jf (Jellyfin) and /ml (reel-api) on the same
+# https://reel.kirill.es — with /jf (Jellyfin) and /ml (reel-api) on the same
 # origin, /net.json saying whether a request came in over the LAN or the
 # Cloudflare tunnel, and every unknown path falling back to index.html (the
-# app routes /movie/<id> etc. itself). Away from home Cloudflare Access sits
-# in front; the verify below goes to the NAS directly, so it needs no Access
-# session.
+# app routes /movie/<id> etc. itself). Phones get the phone's build at the same
+# address (phone/deploy.sh); by User-Agent, and curl's counts as a computer. The
+# verify below goes to the NAS directly: Cloudflare adds a script to the page.
 #
 #   ./web/deploy.sh                 build + publish + verify
 #   NO_BUILD=1 ./web/deploy.sh      publish the existing web/dist (DIST=… another dir)
 #   NAS=user@host [WEB_ORIGIN=https://…] [WEB_IP=<NAS LAN address>] ./web/deploy.sh
-#   (or set them in .env.local; WEB_ORIGIN defaults to https://vr.kirill.es,
+#   (or set them in .env.local; WEB_ORIGIN defaults to https://reel.kirill.es,
 #   WEB_IP to the host part of NAS)
 #
 # Atomic like the phone deploy: the build is rsynced into releases/<stamp>/
@@ -31,7 +31,7 @@ trap 'echo "!! web deploy FAILED at line $LINENO: $BASH_COMMAND" >&2' ERR
 # shellcheck source=../env.sh
 . ./env.sh
 [ -n "${NAS:-}" ] || { echo "!! set NAS=<ssh target> (or put it in .env.local)" >&2; exit 1; }
-WEB_ORIGIN=${WEB_ORIGIN:-https://vr.kirill.es}
+WEB_ORIGIN=${WEB_ORIGIN:-https://reel.kirill.es}
 host=${WEB_ORIGIN#https://}; host=${host%%/*}; hn=${host%%:*}; port=${host##*:}
 [ "$port" = "$hn" ] && port=443
 WEB_IP=${WEB_IP:-${NAS#*@}}
@@ -73,7 +73,7 @@ LOCAL_SUM=$(cd "$DIST" && find . -type f -print0 | sort -z | xargs -0 md5sum | m
   cd '$ROOT/releases' && ls -1d */ | sed 's#/\$##' | sort | head -n -$KEEP | xargs -r rm -rf"
 echo "== live: releases/$STAMP =="
 
-# Verify through the real name, pinned to the NAS (no Cloudflare, no Access).
+# Verify through the real name, pinned to the NAS (no Cloudflare).
 fetch() { curl -fsS --max-time 30 --resolve "$hn:$port:$WEB_IP" "$WEB_ORIGIN$1"; }
 echo "== verify $WEB_ORIGIN via $WEB_IP =="
 if ! fetch /index.html >/dev/null 2>&1; then

@@ -2,10 +2,10 @@
   /* Settings — pushed from the Accounts sheet (design screens/11-settings.html).
    * The TV's SettingsMenu on the phone: every value lives in
    * src/lib/settings.svelte.js (SET / setSetting, localStorage reel.settings),
-   * read at the next playback start. "Streaming quality" is the engine's
-   * per-device cap (getQualityCap / setQualityCap / QUALITY_CAPS in
-   * player.svelte.js). iOS Safari can't tell cellular from Wi-Fi, so it is one
-   * cap for every network (the design's separate cellular / Wi-Fi rows merged). */
+   * read at the next playback start. "Streaming quality" is the engine's cap
+   * (QUALITY_CAPS in player.svelte.js), which lib/net.svelte.js keeps per
+   * network: at home and away. iOS Safari can't tell cellular from Wi-Fi, but
+   * the server knows which way a request came in. */
   import NavBar from '../components/NavBar.svelte';
   import List from '../components/List.svelte';
   import Row from '../components/Row.svelte';
@@ -14,7 +14,8 @@
   import Icon from '../components/Icon.svelte';
   import { scrollPast } from '../lib/gestures.js';
   import { SET, setSetting, LANGS, SUB_MODES } from '$lib/settings.svelte.js';
-  import { getQualityCap, setQualityCap, QUALITY_CAPS } from '$lib/player.svelte.js';
+  import { QUALITY_CAPS } from '$lib/player.svelte.js';
+  import { NET, pickQuality } from '../lib/net.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
   import { pushSupport, permission, pushPrefs, pushServerState, setPush, sendTestPush } from '../lib/push.js';
@@ -89,11 +90,7 @@
   ];
   const modeHint = $derived((SUB_MODES.find(([v]) => v === SET.subMode) || SUB_MODES[0])[2]);
 
-  let quality = $state(getQualityCap());
-  // the player's Quality picker writes the same setting while this page stays mounted
-  $effect(() => {
-    if (active) quality = getQualityCap();
-  });
+  const quality = $derived(NET.cap);
   const mbit = (/** @type {number | 'original'} */ v) => (v === 'original' ? 'Original' : Math.round(v / 1e6) + ' Mbit/s');
   const QUALITY = QUALITY_CAPS.map((v) => ({ value: v, label: mbit(v) }));
   /* what the picked cap does (phoneProfile / PHONE_CAP_BOX in the engine) */
@@ -103,6 +100,14 @@
       : quality === 8000000
         ? 'Larger files are converted on the server to 1080p at 8 Mbit/s: HDR plays as SDR and it starts a little slower. Smaller files play as they are.'
         : 'Larger files are converted on the server to 720p at 4 Mbit/s with stereo sound: HDR plays as SDR and it starts a little slower. Smaller files play as they are.'
+  );
+
+  const where = $derived(
+    NET.via === 'tunnel'
+      ? ' You’re connected from outside home: this applies away from home. At home keeps its own choice.'
+      : NET.via === 'lan'
+        ? ' You’re on the home network: this applies at home. Away from home keeps its own choice.'
+        : ' Applies on Wi-Fi and mobile data alike.'
   );
 
   const langName = (/** @type {string} */ code) => (LANGS.find(([c]) => c === code) || [code, code])[1];
@@ -146,17 +151,9 @@
     </Row>
   </List>
 
-  <List group label="Streaming" foot="{qualityHint} Applies on Wi-Fi and mobile data alike.">
+  <List group label="Streaming" foot="{qualityHint}{where}">
     <Row column title="Quality">
-      <Segmented
-        options={QUALITY}
-        value={quality}
-        label="Streaming quality"
-        onchange={(v) => {
-          quality = v;
-          setQualityCap(v);
-        }}
-      />
+      <Segmented options={QUALITY} value={quality} label="Streaming quality" onchange={pickQuality} />
     </Row>
   </List>
 

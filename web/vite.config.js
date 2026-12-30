@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
-import { rmSync } from 'node:fs';
+import { copyFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { webDev } from './dev/plugin.js';
 import { fontLicense, licenses } from '../vite.licenses.js';
@@ -96,7 +96,8 @@ const lazyLibpgs = {
 
 /* The phone's public/ (fonts, favicon) is shared; what only an installed iPhone
  * app reads — the service worker, launch images, manifest and touch icons —
- * is dropped from web/dist (no service worker for the web MVP). */
+ * is dropped from web/dist. Its sw.js is another one: it takes the phone app's
+ * service worker off a browser that has it (web/sw.js). */
 let outDir = path.join(here, 'dist');
 const prunePublic = {
   name: 'web-prune-public',
@@ -108,6 +109,7 @@ const prunePublic = {
   closeBundle() {
     for (const p of ['sw.js', 'splash', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'])
       rmSync(path.join(outDir, p), { recursive: true, force: true });
+    copyFileSync(path.join(here, 'sw.js'), path.join(outDir, 'sw.js'));
   }
 };
 

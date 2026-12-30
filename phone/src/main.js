@@ -19,6 +19,7 @@ import { initBadge } from './lib/badge.svelte.js';
 import { initOffline } from './lib/offline.svelte.js';
 import { initViewport } from './lib/viewport.js';
 import { initPress } from './lib/press.js';
+import { initQuality } from './lib/net.svelte.js';
 import { restoreRoute } from './lib/restore.svelte.js';
 import './lib/playclose.svelte.js'; // for its effect: a trailer's close doesn't bump R.playerClosed
 
@@ -37,6 +38,7 @@ initPushLinks();   // notification taps: /?open=… and messages from sw.js
 initOffline();     // offline downloads: resume them, sync positions watched offline
 initViewport();    // pan back to 0,0 when the keyboard leaves the viewport shifted
 
+initQuality();     // this network's streaming quality: its own pick, else Original at home / 8 Mbit/s away
 initPress();       // press feedback: delayed, scroll-safe `.pressing` (replaces :active)
 
 /* No pinch / double-tap zoom of the shell (PWA-04). app.css's

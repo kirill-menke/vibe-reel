@@ -8,7 +8,7 @@
    * names the host: 'In this browser · host') and with desktop wording.
    * Every value is the shared one: src/lib/settings.svelte.js (SET /
    * setSetting) and the engine's per-device streaming cap, which
-   * lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
+   * the phone's lib/net.svelte.js keeps per network (NET.cap; a pick here or in the
    * player holds for the network it was made on). */
   import NavBar from '$p/components/NavBar.svelte';
   import List from '$p/components/List.svelte';
@@ -20,7 +20,7 @@
   import { QUALITY_CAPS } from '$lib/player.svelte.js';
   import { cfg } from '$lib/config.js';
   import appinfo from '../../../public/appinfo.json';
-  import { NET, pickQuality } from '../lib/net.svelte.js';
+  import { NET, pickQuality } from '$p/lib/net.svelte.js';
 
   let solid = $state(false);
 

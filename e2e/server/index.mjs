@@ -4,7 +4,7 @@
  *   ml     reel-api                (TV: VITE_MEDIALIB_URL)
  *   tv     the TV build, static    (http://127.0.0.1:<tv>/index.html)
  *   phone  the phone build + /jf + /ml on one origin, like production
- *   web    the desktop web build, the same shape (vr.kirill.es: /jf, /ml, an
+ *   web    the desktop web build, the same shape (reel.kirill.es: /jf, /ml, an
  *          SPA fallback) plus the NAS's /net.json ({"via":"lan"})
  *   pic    the TV's picture-mode companion service; the harness maps the
  *          app's hard-coded http://127.0.0.1:8791 onto it (lib/chrome.mjs)
@@ -397,6 +397,9 @@ export async function startFakeServer(opts = {}) {
     if (/^\/jf(\/|$)/.test(p)) return handleJellyfin(req, res, p.slice(3) || '/', 'jf');
     if (/^\/ml(\/|$)/.test(p)) return handleReelApi(req, res, p.slice(3) || '/', 'ml');
     if (p === '/__e2e_blank') return send(res, 200, BLANK, { 'Content-Type': 'text/html; charset=utf-8' }), true;
+    /* the NAS answers /net.json {"via":"lan"} at home: phone/src/lib/net.svelte.js
+     * reads it for the quality default */
+    if (p === '/net.json') return send(res, 200, { via: srv.world.webVia || 'lan' }, { 'Cache-Control': 'no-store' }), true;
     if (/^\/__/.test(p)) return send(res, 404, 'dev-only route ' + p + ' is not part of a build'), true;
     return null;
   };
@@ -409,11 +412,7 @@ export async function startFakeServer(opts = {}) {
     tmdb: (req, res, p) => handleTmdb(req, res, p),
     tv: (req, res, p) => p === '/__e2e_blank' ? send(res, 200, BLANK, { 'Content-Type': 'text/html; charset=utf-8' }) : (tvDir && existsSync(tvDir) ? serveStatic(req, res, tvDir, p) : send(res, 503, 'TV build missing')),
     phone: (req, res, p) => sameOrigin(req, res, p) ?? (phoneDir && existsSync(phoneDir) ? serveStatic(req, res, phoneDir, p, { fallback: 'index.html' }) : send(res, 503, 'phone build missing')),
-    /* the NAS (vibereel-web.nix) answers /net.json {"via":"lan"} at home: web/src/lib/net.js
-     * reads it at start for the quality default, lib/access.js when an API call fails */
-    web: (req, res, p) => sameOrigin(req, res, p) ?? (p === '/net.json'
-      ? send(res, 200, { via: srv.world.webVia || 'lan' }, { 'Cache-Control': 'no-store' })
-      : webDir && existsSync(webDir) ? serveStatic(req, res, webDir, p, { fallback: 'index.html' }) : send(res, 503, 'web build missing'))
+    web: (req, res, p) => sameOrigin(req, res, p) ?? (webDir && existsSync(webDir) ? serveStatic(req, res, webDir, p, { fallback: 'index.html' }) : send(res, 503, 'web build missing'))
   };
   const servers = [];
   const sockets = new Set();

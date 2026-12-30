@@ -170,7 +170,7 @@ npx vite build --config web/vite.config.js      # → web/dist
 ./web/deploy.sh                                 # rsync to the server (NAS= in .env.local), atomic swap, md5-verify
 ```
 
-The server has to serve `web/dist` at `/` (unknown paths falling back to `index.html`: the app routes `/movie/<id>` and friends itself), Jellyfin at `/jf` and the backend at `/ml`. An optional `/net.json` answering `{"via":"lan"}` or `{"via":"tunnel"}` sets the default streaming quality. `web/deploy.sh` expects releases under `/var/lib/vibereel-web/` with a `current` symlink. Details in [`docs/web/ARCHITECTURE.md`](docs/web/ARCHITECTURE.md).
+The server has to serve `web/dist` at `/` (unknown paths falling back to `index.html`: the app routes `/movie/<id>` and friends itself), Jellyfin at `/jf` and the backend at `/ml`. An optional `/net.json` answering `{"via":"lan"}` or `{"via":"tunnel"}` sets the default streaming quality. Both builds can share one address: serve `phone/dist` to phones and `web/dist` to everything else, by User-Agent (`web/dist/sw.js` clears the phone app out of a browser that once got it there). `web/deploy.sh` expects releases under `/var/lib/vibereel-web/` with a `current` symlink. Details in [`docs/web/ARCHITECTURE.md`](docs/web/ARCHITECTURE.md).
 
 </details>
 

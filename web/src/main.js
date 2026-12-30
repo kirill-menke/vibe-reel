@@ -1,5 +1,4 @@
 import { mount } from 'svelte';
-import { installAccessGuard } from './lib/access.js';
 import '$p/styles/tokens.css';
 import '$p/styles/components.css';
 import '$p/styles/app.css';
@@ -21,7 +20,7 @@ import './styles/player.css';
 import App from './App.svelte';
 import { initLifecycle } from './lib/lifecycle.js';
 import { initUrl } from './lib/urlsync.svelte.js';
-import { initQuality } from './lib/net.svelte.js';
+import { initQuality } from '$p/lib/net.svelte.js';
 import { initSearchUrl } from './lib/searchurl.js';
 import { initTileTips } from './lib/tiletips.js';
 import { initCtxMenu } from './lib/ctxmenu.js';
@@ -31,10 +30,6 @@ import { initPagesA11y } from './lib/pagesa11y.js';
 import { initRoving } from './lib/roving.js';
 import { initConfirmTab } from './lib/confirmtab.js';
 import { initNewTab } from './lib/newtab.js';
-
-/* Cloudflare Access: an expired session turns API calls into network errors
- * — wrap fetch first, before anything can fetch (lib/access.js). */
-installAccessGuard();
 
 /* Dev only: /?devlogin signs in with the account the dev server serves from
  * the gitignored phone/.devcreds.json (web/dev/plugin.js) and reloads.

@@ -16,11 +16,14 @@ Project conventions: the TV app's `src/lib` (api(), the async/epoch patterns, th
   Safari can take it (AAC, AC3, E-AC3, FLAC, ALAC, MP3, Opus), otherwise converted by Jellyfin
   (TrueHD/DTS → E-AC3 or AAC). VobSub/DVB still burn in (then video is transcoded — as on TV).
   The TV's no-transcode device profile is untouched. The *Streaming quality* cap (Settings and
-  the player's Quality picker, one per-device setting: Original / 8 / 4 Mbit/s — iOS can't tell
-  cellular from Wi-Fi, so it applies everywhere) makes Jellyfin re-encode files above it:
+  the player's Quality picker: Original / 8 / 4 Mbit/s) is kept per network, at home and away
+  (`lib/net.svelte.js`, shared with the web: the server's `/net.json` says which; without a pick
+  Original at home, 8 Mbit/s away). It makes Jellyfin re-encode files above it:
   H.264 boxed to 1080p / 720p, HDR tone-mapped to SDR, AAC stereo at 4 Mbit/s
   (`PHONE_CAP_BOX` in `tracks.js`; measured in `MEDIA-TEST.md` → "Quality cap").
-- **Hosting**: one HTTPS origin on the NAS via `tailscale serve` — **https://nas.&lt;tailnet&gt;.ts.net:9443/**
+- **Hosting**: https://reel.kirill.es, the address it shares with the web build
+  (`docs/web/ARCHITECTURE.md` → "Hosting"), and an HTTPS origin on the NAS via `tailscale serve` —
+  **https://nas.&lt;tailnet&gt;.ts.net:9443/**. To an iPhone these are two apps.
   (optional LAN http fallback, no service worker there; deploy: `phone/deploy.sh`;
   details and the tested iOS device profile: `docs/ios/MEDIA-TEST.md`):
   `/` → the built PWA (`phone/dist`), `/jf` → Jellyfin `127.0.0.1:8096`, `/ml` → reel-api

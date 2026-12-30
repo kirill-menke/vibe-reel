@@ -1,7 +1,7 @@
 /* Desktop web client helpers (app 'web'). The web build (web/vite.config.js)
  * is served by the fake's web origin with /jf (Jellyfin) and /ml (reel-api)
  * on the same origin, an SPA fallback and the NAS's /net.json — the
- * production shape of vr.kirill.es — so cfg.server is origin + '/jf' and
+ * production shape of reel.kirill.es — so cfg.server is origin + '/jf' and
  * nothing needs configuring. The page runs with desktop metrics (1440×900,
  * dpr 1, no touch, a hovering fine pointer, a desktop Chrome UA: lib/page.mjs
  * DESKTOP) and is driven with trusted mouse clicks and keys.

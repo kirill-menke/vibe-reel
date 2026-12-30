@@ -1,4 +1,4 @@
-/* Streaming quality per network (web/src/lib/net.svelte.js). /net.json says
+/* Streaming quality per network (phone/src/lib/net.svelte.js). /net.json says
  * whether the browser is at home ({"via":"lan"}; no answer counts as home) or
  * away ({"via":"tunnel"}). Each network keeps its own pick, else its default
  * (Original at home, 8 Mbit/s away), and that value becomes the engine's cap
@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mockFetch } from '../helpers/fetch.js';
 import { captureListeners, visibility } from '../helpers/pwa.js';
 
-const ROOT = '../../web/src/lib/net.svelte.js';
+const ROOT = '../../phone/src/lib/net.svelte.js';
 const ENGINE = '../../src/lib/player.svelte.js';
 
 /** A page load on `via` (null: no /net.json): fresh modules, storage kept. */

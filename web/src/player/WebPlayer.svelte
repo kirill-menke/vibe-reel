@@ -55,7 +55,7 @@
     skipVisible, skipSegment, upNextVisible, playNext, playerTouched, dismissUpNext, retryPlayback, exitPlayer, closePanel, pmSetSub, pmSetQuality, QUALITY_CAPS,
     trailerId
   } from '$lib/player.svelte.js';
-  import { pickQuality } from '../lib/net.svelte.js';
+  import { pickQuality } from '$p/lib/net.svelte.js';
   import { holdInert, releaseInert } from '../lib/modal.svelte.js';
   import { SEEK_STEP, VOL_STEP, stepSpeed, keyAction, shortcutRows, wheelSteps, clampVolume, loadVolume, saveVolume, loadClock, saveClock } from './shortcuts.js';
   import { SPEEDS, speedText, speedName, endClock } from '$lib/speed.js';

@@ -34,7 +34,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (/^\/(jf|ml)(\/|$)/.test(url.pathname)) return; // network-only
-  if (url.pathname === '/sw.js') return;
+  if (url.pathname === '/sw.js' || url.pathname === '/net.json') return; // the server's word of the moment
   // navigations get the cached shell (a SPA: every path is index.html)
   const key = req.mode === 'navigate' ? '/index.html' : url.pathname;
   e.respondWith(

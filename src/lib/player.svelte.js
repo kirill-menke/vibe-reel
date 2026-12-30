@@ -77,9 +77,8 @@ export const SEEK_FWD = 30;
 
 /* ---------------- phone: streaming quality cap ----------------
  * Settings → "Streaming quality" (and the player's Quality picker, pmSetQuality):
- * 'original' | 8000000 | 4000000 (bit/s). iOS Safari has no
- * navigator.connection, so the app can't tell cellular from Wi-Fi: a chosen cap
- * applies to every stream until set back to Original. A file above the cap is
+ * 'original' | 8000000 | 4000000 (bit/s). The cap in force applies to every
+ * stream; phone/src/lib/net.svelte.js keeps one for home and one for away. A file above the cap is
  * re-encoded on the NAS — H.264, boxed to 1080p / 720p, HDR tone-mapped to SDR
  * (tracks.js PHONE_CAP_BOX has the measurements); a file under it still plays
  * as it is. Stored per device (localStorage reel.qualityCellular — the key
@@ -1241,7 +1240,7 @@ function startStallWatch() {
         stallFail('The video never started', __PHONE__
           ? __WEB__
             ? 'The server stopped answering before the first frame arrived. Check that this computer can reach it, then Retry.'
-            : 'The server stopped answering before the first frame arrived. Check that the iPhone can reach it (Wi-Fi or Tailscale), then Retry.'
+            : 'The server stopped answering before the first frame arrived. Check your connection, then Retry.'
           : 'The server stopped answering before the first frame arrived. Check that the TV can reach it, then Retry.');
       movedAt = now;
       return;

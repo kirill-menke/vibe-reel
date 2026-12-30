@@ -115,7 +115,7 @@
           shake(pwEl);
           pwEl?.select();
         } else if (e.network || e.status >= 502 || e.status === 404) {
-          serverErr = __WEB__ ? 'Couldn’t reach the server. Check the address and your connection.' : 'Couldn’t reach the server. Check the address and that Tailscale is on.';
+          serverErr = __WEB__ ? 'Couldn’t reach the server. Check the address and your connection.' : 'Couldn’t reach the server. Check the address and your connection, and Tailscale if you use it.';
           showServer = true;
           tick().then(() => shake(srvEl));
         } else {

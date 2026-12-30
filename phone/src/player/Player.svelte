@@ -51,6 +51,7 @@
     skipVisible, skipSegment, upNextVisible, upNextHeld, playNext, playerTouched, retryPlayback, exitPlayer, closePanel,
     getQualityCap, pmSetQuality, QUALITY_CAPS
   } from '$lib/player.svelte.js';
+  import { pickQuality } from '../lib/net.svelte.js';
 
   const SEEK_STEP = 10;      // the design's ⏪10 / ⏩10 and double-tap step
   const TAP_WAIT = 300;      // single vs double tap
@@ -1188,7 +1189,7 @@
           {#if slowHint}<p class="pcard__hint">{slowHint}</p>{/if}
           {#if fitCap}
             <div class="pcard__actions">
-              <button class="btn btn--glass btn--sm" type="button" onclick={() => pmSetQuality(fitCap)}><span>Switch to {fitCap / 1e6} Mbit/s</span></button>
+              <button class="btn btn--glass btn--sm" type="button" onclick={() => (pmSetQuality(fitCap), pickQuality(fitCap))}><span>Switch to {fitCap / 1e6} Mbit/s</span></button>
             </div>
           {/if}
         </div>

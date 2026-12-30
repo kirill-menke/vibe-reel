@@ -1051,7 +1051,7 @@
     <LoadError
       title={failed.status === 401 || failed.status === 403 ? 'Jellyfin didn’t accept this sign-in' : __WEB__ && !failed.network && /** @type {number} */ (failed.status) < 502 ? 'Couldn’t load Home' : 'Couldn’t reach the server'}
       reason={failed.network || /** @type {number} */ (failed.status) >= 502
-        ? new URL(cfg.server, location.href).host + (__WEB__ ? ' didn’t answer. Check your connection, then try again.' : ' didn’t answer. Check that Tailscale is on, then try again.')
+        ? new URL(cfg.server, location.href).host + (__WEB__ ? ' didn’t answer. Check your connection, then try again.' : ' didn’t answer. Check your connection, and Tailscale if you use it, then try again.')
         : ''}
       error={failed}
       {retry}

@@ -1,4 +1,4 @@
-/* Desktop web client: streaming quality per network (web/src/lib/net.svelte.js).
+/* Desktop web client: streaming quality per network (phone/src/lib/net.svelte.js).
  * The fake's /net.json answers like the NAS ({"via":"lan"}) or like the
  * Cloudflare tunnel (srv.world.webVia = 'tunnel'). Away from home starts at
  * 8 Mbit/s, home at Original; a pick in Settings holds for the network it was

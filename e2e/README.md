@@ -62,7 +62,7 @@ Tests with `app: 'web'` drive the desktop web client (`web/vite.config.js`,
 when a selected test needs it (cached like the others, its stamp covering
 `web/src`, `web/index.html`, `web/vite.config.js`, `web/dev` on top of the
 phone's inputs). The fake serves it on its own origin (`srv.urls.web`) in the
-production shape of vr.kirill.es: `/jf` → fake Jellyfin, `/ml` → fake
+production shape of reel.kirill.es: `/jf` → fake Jellyfin, `/ml` → fake
 reel-api, every other path the build with an SPA fallback to `index.html`, and
 the NAS's `/net.json` (`{"via":"lan"}`; `srv.world.webVia = 'tunnel'` answers
 like the Cloudflare tunnel — the quality default then is 8 Mbit/s). Requests
