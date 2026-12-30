@@ -161,7 +161,7 @@ try {
   const tv = await loadClient('tv', { server: 'http://127.0.0.1:9', deviceId: 'reel-selftest' });
   ok(JSON.stringify(tv.deviceProfile(false)) === JSON.stringify(tvProfile(false)), "TV deviceProfile(false) equals e2e/lib/bodies.mjs's copy");
   ok(JSON.stringify(tv.deviceProfile(true)) === JSON.stringify(tvProfile(true)), "TV deviceProfile(true) equals e2e/lib/bodies.mjs's copy");
-  ok(typeof tv.api.api === 'function' && /MediaSources/.test(tv.api.GRID_FIELDS), 'api.js loads (api, GRID_FIELDS)');
+  ok(typeof tv.api.api === 'function' && /UserData/.test(tv.api.GRID_FIELDS), 'api.js loads (api, GRID_FIELDS)');
   await tv.close();
   const phone = await loadClient('phone', { server: 'http://127.0.0.1:9', deviceId: 'reelphone-selftest' });
   const pp = phone.deviceProfile(false, 200000000);

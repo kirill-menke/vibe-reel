@@ -84,11 +84,10 @@ export async function runContract({ jf, proxy, setupInfo, log = () => {} }) {
       for (const it of r.Items) {
         must(it.UserData && typeof it.UserData.Played === 'boolean', `${it.Name}: UserData.Played missing`);
         must(typeof it.ProductionYear === 'number', `${it.Name}: ProductionYear missing (folder year)`);
-        must(it.MediaSources?.[0]?.MediaStreams?.length, `${it.Name}: MediaSources[0].MediaStreams missing`);
         must(it.ImageTags && typeof it.ImageTags === 'object', `${it.Name}: ImageTags missing`);
+        must(it.ProviderIds && typeof it.ProviderIds === 'object', `${it.Name}: ProviderIds missing (what ties a tile to its download)`);
       }
-      const badge = tv.tracks.tileTechBadge(r.Items.find((i) => i.Id === items.movie.Id));
-      return `2 tiles; tileTechBadge(Contract Movie) = ${JSON.stringify(badge)}`;
+      return `2 tiles, ${Math.round(JSON.stringify(r.Items).length / r.Items.length)} bytes each`;
     });
 
     await check('item-detail-tracks', "Detail: /Items/{id} → describeTracks()/heroBadges() read the MKV's streams", async () => {

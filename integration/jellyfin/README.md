@@ -65,7 +65,7 @@ legacy auth forms are refused, and any 4xx/5xx answer fails the scenario that ca
 | `auth-header`, *real tv login* | sign-in with `Authorization: MediaBrowser Client=…, Token=…` | api.js |
 | `auth-guard-users-me` | `GET /Users/Me` with `Authorization: MediaBrowser Token="…"` alone → 200 `{Id}`; an unknown token → 401 (the scenarios' reel-api calls pass the same check: `proxy.mjs` admits a token into the fake reel-api only after the real server confirms it) | backend `security.py` |
 | `auth-legacy-header` | `X-Emby-Authorization` alone → 400 (why api() doesn't send it; a change only warns) | CLAUDE.md |
-| `items-grid-fields`, *real tv library* | `/Items` with `GRID_FIELDS,ProviderIds` returns UserData, year, MediaStreams | Library.svelte |
+| `items-grid-fields`, *real tv library* | `/Items` with `GRID_FIELDS,ProviderIds` returns UserData, year, ImageTags, ProviderIds | Library.svelte |
 | `item-detail-tracks`, *movie detail* | `describeTracks()` on real MediaStreams: E-AC3 5.1 default, AAC `ger`, SRT + ASS | tracks.js |
 | `series-paths`, *series detail* | Seasons / Episodes / NextUp builders | api.js |
 | `playbackinfo-tv` | `deviceProfile(false)` → DirectPlay, no `TranscodingUrl` (MKV, MP4, episode) | the no-transcode contract |
@@ -93,6 +93,6 @@ One PASS/FAIL/WARN/INFO line per check and scenario, then the verdict with timin
 a request log in `.out/`, a failing run the server's log as `.out/jellyfin.log`.
 `.cache/` (fixtures) and `.build/` (bundles pointed at the proxy, cached) are git-ignored.
 
-Measured 2026-10-04 against the NAS pin (nixpkgs e94cb152, Jellyfin 12.1.0): 29/29 passed,
-~115 requests, 87–102 s wall (server start ~25 s, setup ~11 s, probe ~10 s, browser ~41 s).
+Measured 2026-12-31 against the NAS pin (Jellyfin 12.4.0): 30/30 passed, 123 requests, 65 s
+wall (setup ~6 s, probe ~5 s, browser ~40 s).
 Also run against nixos-25.05 (Jellyfin 10.10.7): passes, with WARNs for the two 12.x-only behaviours.

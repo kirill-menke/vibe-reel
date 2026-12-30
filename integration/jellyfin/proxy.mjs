@@ -6,8 +6,8 @@
  *          incl. EXTRA_ROUTES / KNOWN_DEVIATIONS), plus the legacy-auth checks
  *          (X-Emby-Authorization, api_key= on Trickplay). Any 4xx/5xx answer to an
  *          app request is a violation too (tests list the ones they provoke).
- *   phone  the phone build + /jf (→ the same recorder) + /ml (→ the fake reel-api),
- *          one origin like production
+ *   phone  the phone build + /jf (→ the same recorder) + /ml (→ the fake reel-api)
+ *          + /net.json as the NAS answers it at home, one origin like production
  *   ml     → the fake reel-api, through its request guard's one real-world step: a
  *          token is admitted only after the REAL Jellyfin confirms it (GET /Users/Me
  *          with a Token-only header, as backend/src/reel_api/security.py asks) —
@@ -153,20 +153,24 @@ export async function startRealEnv({ jfTarget, spec, tvDir, phoneDir, ports = {}
   const mlTarget = new URL(fake.urls.ml);
   /* reel-api's guard (security.py) asks Jellyfin who a token belongs to. The fake
    * reel-api's guard knows only the fake Jellyfin's tokens; here the real server
-   * answers, once per token, and a confirmed token joins the fake's world (again
-   * after every reset). A token the real server refuses stays unknown: 401, as in
-   * production. */
-  const confirmed = new Map(); // token → Promise<user id | null>
+   * answers, once per token, and a confirmed token joins the fake's world with its
+   * user (again after every reset): routes like /api/me answer for that user. A
+   * token the real server refuses stays unknown: 401, as in production. */
+  const confirmed = new Map(); // token → Promise<{ Id, Name, admin } | null>
   const admit = async (req, search) => {
     const token = tokenFrom(req.headers, new URLSearchParams(search));
     if (!token) return;
     if (!confirmed.has(token)) {
       confirmed.set(token, fetch(jfTarget + '/Users/Me', { headers: { Authorization: `MediaBrowser Token="${token}"` }, signal: AbortSignal.timeout(5000) })
-        .then(async (r) => (r.status === 200 ? (await r.json()).Id || null : null))
+        .then(async (r) => (r.status === 200 ? r.json() : null))
+        .then((u) => (u?.Id ? { Id: u.Id, Name: u.Name, admin: !!u.Policy?.IsAdministrator } : null))
         .catch(() => null));
     }
-    const uid = await confirmed.get(token);
-    if (uid && !fake.world.tokens.has(token)) fake.world.tokens.set(token, { userId: uid, deviceId: 'real-jellyfin', client: 'Reel', device: 'real Jellyfin' });
+    const u = await confirmed.get(token);
+    if (u && !fake.world.tokens.has(token)) {
+      fake.world.users.set(u.Id, u);
+      fake.world.tokens.set(token, { userId: u.Id, deviceId: 'real-jellyfin', client: 'Reel', device: 'real Jellyfin' });
+    }
   };
   const forwardMl = async (req, res, p, search) => {
     await admit(req, search);
@@ -209,6 +213,7 @@ export async function startRealEnv({ jfTarget, spec, tvDir, phoneDir, ports = {}
     if (/^\/jf(\/|$)/.test(p)) return recorder(req, res, p.slice(3) || '/', search, 'jf');
     if (/^\/ml(\/|$)/.test(p)) return forwardMl(req, res, p.slice(3) || '/', search);
     if (p === '/__e2e_blank') return send(res, 200, BLANK, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (p === '/net.json') return send(res, 200, { via: 'lan' }, { 'Cache-Control': 'no-store' });
     if (/^\/__/.test(p)) return send(res, 404, 'not part of a build');
     return phoneDir && existsSync(phoneDir) ? serveStatic(req, res, phoneDir, p, { fallback: 'index.html' }) : send(res, 503, 'phone build missing');
   }, ports.phone);
